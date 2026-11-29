@@ -14,7 +14,7 @@
         h2 { font-size: 14px; margin: 0 0 10px; font-weight: bold; }
         .header { width: 100%; border-bottom: 1px solid #ccc; padding-bottom: 12px; margin-bottom: 18px; }
         .header td { vertical-align: top; }
-        .muted { color: #666; font-size: 11px; }
+        .muted { color: #666; font-size: 11px; line-height: 1.7; }
         .box { border: 1px solid #ddd; padding: 12px; margin-bottom: 16px; }
         .grid td { padding: 4px 0; width: 50%; vertical-align: top; }
         .qr { text-align: center; }
@@ -30,6 +30,20 @@
                 <div class="muted">{{ __('app.admission_code') }}: {{ $repair->admission_code }}</div>
                 <div class="muted">{{ __('app.status') }}: {{ $statusLabel }}</div>
                 <div class="muted">{{ __('app.date') }}: {{ $createdAt }}</div>
+                <div class="muted">{{ __('app.owner_name') }}: {{ $repair->owner_name }}</div>
+                <div class="muted">{{ __('app.owner_mobile') }}: {{ $repair->owner_mobile }}</div>
+                @if ($repair->owner_organization)
+                    <div class="muted">{{ __('app.owner_organization') }}: {{ $repair->owner_organization }}</div>
+                @endif
+                @if ($repair->owner_email)
+                    <div class="muted">{{ __('app.owner_email') }}: {{ $repair->owner_email }}</div>
+                @endif
+                @if ($repair->owner_national_code)
+                    <div class="muted">{{ __('app.owner_national_code') }}: {{ $repair->owner_national_code }}</div>
+                @endif
+                @if ($repair->owner_address)
+                    <div class="muted">{{ __('app.owner_address') }}: {{ $repair->owner_address }}</div>
+                @endif
             </td>
             <td class="qr" width="140">
                 <img src="{{ $qrDataUri }}" alt="QR">
@@ -37,18 +51,6 @@
                 <div class="muted" style="word-break: break-all;">{{ $shortUrl }}</div>
             </td>
         </tr>
-    </table>
-
-    <table class="grid" width="100%">
-        <tr>
-            <td><span class="muted">{{ __('app.owner_name') }}:</span> {{ $repair->owner_name }}</td>
-            <td><span class="muted">{{ __('app.owner_mobile') }}:</span> {{ $repair->owner_mobile }}</td>
-        </tr>
-        @if ($repair->owner_organization)
-            <tr>
-                <td colspan="2"><span class="muted">{{ __('app.owner_organization') }}:</span> {{ $repair->owner_organization }}</td>
-            </tr>
-        @endif
     </table>
 
     <div class="box">

@@ -43,35 +43,42 @@ new #[Layout('layouts.panels.service-center')] class extends Component {
         </div>
     </div>
 
-    @include('pdf.service-center.repair-content', [
-        'repair' => $repair,
-        'shortUrl' => $shortUrl,
-        'qrDataUri' => $qrDataUri,
-        'createdAt' => $repair->created_at
-            ? Jalalian::fromCarbon($repair->created_at)->format('Y/m/d H:i')
-            : '-',
-        'statusLabel' => $repair->status_enum->label(),
-        'forScreen' => true,
-    ])
+    <div id="repair-print-area">
+        @include('pdf.service-center.repair-content', [
+            'repair' => $repair,
+            'shortUrl' => $shortUrl,
+            'qrDataUri' => $qrDataUri,
+            'createdAt' => $repair->created_at
+                ? Jalalian::fromCarbon($repair->created_at)->format('Y/m/d H:i')
+                : '-',
+            'statusLabel' => $repair->status_enum->label(),
+            'forScreen' => true,
+        ])
+    </div>
 </div>
 
 <style>
     @media print {
-        .panel-shell-sidebar,
-        [data-flux-sidebar],
-        nav,
-        aside {
-            display: none !important;
+        body * {
+            visibility: hidden !important;
+        }
+
+        #repair-print-area,
+        #repair-print-area * {
+            visibility: visible !important;
+        }
+
+        #repair-print-area {
+            position: absolute;
+            inset: 0;
+            width: 100%;
+            margin: 0 !important;
+            padding: 0 !important;
+            background: white !important;
         }
 
         body {
             background: white !important;
-        }
-
-        main, .print\:p-0 {
-            margin: 0 !important;
-            padding: 0 !important;
-            max-width: none !important;
         }
     }
 </style>
