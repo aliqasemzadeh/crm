@@ -119,9 +119,9 @@ new #[Layout('layouts.panels.service-center')] class extends Component {
     }
 
     #[On('panels.service-center.repair.index.render')]
-    public function render()
+    public function refreshList(): void
     {
-        return view('pages.panels.service-center.repair.index');
+        unset($this->repairs, $this->stats);
     }
 };
 ?>
