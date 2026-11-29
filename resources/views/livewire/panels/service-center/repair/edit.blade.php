@@ -134,15 +134,7 @@
                         :placeholder="__('app.device_problem')"
                     >
                         <x-slot name="actionsLeading">
-                            <flux:tooltip content="{{ __('app.repair_attach_files') }}">
-                                <flux:button
-                                    type="button"
-                                    size="sm"
-                                    variant="subtle"
-                                    icon="paper-clip"
-                                    wire:click="$upload('attachments', { accept: 'image/*,audio/*,.pdf,.doc,.docx,.zip', multiple: true })"
-                                />
-                            </flux:tooltip>
+                            @include('livewire.panels.service-center.repair.partials.attach-files-button')
                             @include('livewire.panels.service-center.repair.partials.whiteboard')
                         </x-slot>
                         <x-slot name="actionsTrailing">
