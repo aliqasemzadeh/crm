@@ -111,45 +111,43 @@
             </div>
         @endif
 
-        <template x-teleport="body">
-            <div
-                x-show="previewOpen"
-                x-cloak
-                style="display: none;"
-                class="fixed inset-0 z-[80] flex items-center justify-center bg-black/70 p-4"
-                @keydown.escape.window="previewOpen && closePreview()"
-                @keydown.arrow-right.window="previewOpen && next()"
-                @keydown.arrow-left.window="previewOpen && prev()"
-                @click.self="closePreview()"
-            >
-                <div class="relative max-h-[90vh] w-full max-w-4xl overflow-hidden rounded-xl bg-white p-3 shadow-xl dark:bg-zinc-900">
-                    <div class="mb-2 flex items-center justify-between gap-2">
-                        <flux:heading size="sm">{{ __('app.repair_device_photos') }}</flux:heading>
-                        <flux:button type="button" size="xs" variant="ghost" icon="x-mark" :loading="false" @click="closePreview()">
-                            {{ __('app.close') }}
-                        </flux:button>
-                    </div>
+        <div
+            x-show="previewOpen"
+            x-cloak
+            style="display: none;"
+            class="fixed inset-0 z-[100] flex items-center justify-center bg-black/70 p-4"
+            @keydown.escape.window="previewOpen && closePreview()"
+            @keydown.arrow-right.window="previewOpen && next()"
+            @keydown.arrow-left.window="previewOpen && prev()"
+            @click.self="closePreview()"
+        >
+            <div class="relative max-h-[90vh] w-full max-w-4xl overflow-hidden rounded-xl bg-white p-3 shadow-xl dark:bg-zinc-900">
+                <div class="mb-2 flex items-center justify-between gap-2">
+                    <flux:heading size="sm">{{ __('app.repair_device_photos') }}</flux:heading>
+                    <flux:button type="button" size="xs" variant="ghost" icon="x-mark" :loading="false" @click="closePreview()">
+                        {{ __('app.close') }}
+                    </flux:button>
+                </div>
 
-                    <img
-                        x-show="previewUrl"
-                        :src="previewUrl"
-                        alt=""
-                        class="max-h-[75vh] w-full rounded-lg object-contain"
-                    >
+                <img
+                    x-show="previewUrl"
+                    :src="previewUrl"
+                    alt=""
+                    class="max-h-[75vh] w-full rounded-lg object-contain"
+                >
 
-                    <div class="mt-3 flex items-center justify-between gap-2" x-show="photos.length > 1" style="display: none;">
-                        <flux:button type="button" size="sm" variant="filled" icon="chevron-right" :loading="false" @click="prev()">
-                            {{ __('app.previous') }}
-                        </flux:button>
-                        <flux:text class="text-xs text-zinc-500">
-                            <span x-text="currentIndex + 1"></span> / <span x-text="photos.length"></span>
-                        </flux:text>
-                        <flux:button type="button" size="sm" variant="filled" icon:trailing="chevron-left" :loading="false" @click="next()">
-                            {{ __('app.next') }}
-                        </flux:button>
-                    </div>
+                <div class="mt-3 flex items-center justify-between gap-2" x-show="photos.length > 1" style="display: none;">
+                    <flux:button type="button" size="sm" variant="filled" icon="chevron-right" :loading="false" @click="prev()">
+                        {{ __('app.previous') }}
+                    </flux:button>
+                    <flux:text class="text-xs text-zinc-500">
+                        <span x-text="currentIndex + 1"></span> / <span x-text="photos.length"></span>
+                    </flux:text>
+                    <flux:button type="button" size="sm" variant="filled" icon:trailing="chevron-left" :loading="false" @click="next()">
+                        {{ __('app.next') }}
+                    </flux:button>
                 </div>
             </div>
-        </template>
+        </div>
     </div>
 @endif

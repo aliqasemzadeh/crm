@@ -53,56 +53,55 @@
                 </flux:button>
             </flux:tooltip>
 
-            <template x-teleport="body">
-                <div
-                    x-show="isOpen"
-                    x-cloak
-                    style="display: none;"
-                    class="fixed inset-0 z-[90] flex items-center justify-center bg-black/60 p-4"
-                    @keydown.escape.window="isOpen && close()"
-                >
-                    <div class="flex w-full max-w-2xl flex-col gap-3 rounded-xl bg-white p-4 shadow-xl dark:bg-zinc-900" @click.stop>
-                        <div class="flex items-center justify-between gap-2">
-                            <flux:heading size="sm">{{ __('app.repair_camera') }}</flux:heading>
-                            <flux:button type="button" size="xs" variant="ghost" icon="x-mark" :loading="false" @click="close()">
-                                {{ __('app.close') }}
-                            </flux:button>
-                        </div>
-
-                        <div
-                            x-show="error"
-                            x-cloak
-                            style="display: none;"
-                            class="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700 dark:border-red-800 dark:bg-red-950/40 dark:text-red-300"
-                            x-text="error"
-                        ></div>
-
-                        <div class="aspect-video overflow-hidden rounded-lg bg-zinc-950">
-                            <video x-ref="video" playsinline autoplay muted class="h-full w-full object-contain"></video>
-                        </div>
-
-                        <div class="flex flex-wrap gap-2">
-                            <flux:button
-                                type="button"
-                                class="w-full"
-                                variant="primary"
-                                color="teal"
-                                icon="camera"
-                                :loading="false"
-                                @click="capture()"
-                                x-bind:disabled="!!error"
-                            >
-                                {{ __('app.repair_capture_photo') }}
-                            </flux:button>
-                            <flux:button type="button" class="w-full" variant="filled" :loading="false" @click="close()">
-                                {{ __('app.close') }}
-                            </flux:button>
-                        </div>
-
-                        <flux:text class="text-xs text-zinc-500">{{ __('app.repair_camera_help') }}</flux:text>
+            <div
+                x-show="isOpen"
+                x-cloak
+                wire:ignore.self
+                style="display: none;"
+                class="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 p-4"
+                @keydown.escape.window="isOpen && close()"
+            >
+                <div class="flex w-full max-w-2xl flex-col gap-3 rounded-xl bg-white p-4 shadow-xl dark:bg-zinc-900" @click.stop>
+                    <div class="flex items-center justify-between gap-2">
+                        <flux:heading size="sm">{{ __('app.repair_camera') }}</flux:heading>
+                        <flux:button type="button" size="xs" variant="ghost" icon="x-mark" :loading="false" @click="close()">
+                            {{ __('app.close') }}
+                        </flux:button>
                     </div>
+
+                    <div
+                        x-show="error"
+                        x-cloak
+                        style="display: none;"
+                        class="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700 dark:border-red-800 dark:bg-red-950/40 dark:text-red-300"
+                        x-text="error"
+                    ></div>
+
+                    <div class="aspect-video overflow-hidden rounded-lg bg-zinc-950" wire:ignore>
+                        <video x-ref="video" playsinline autoplay muted class="h-full w-full object-contain"></video>
+                    </div>
+
+                    <div class="flex flex-wrap gap-2">
+                        <flux:button
+                            type="button"
+                            class="w-full"
+                            variant="primary"
+                            color="teal"
+                            icon="camera"
+                            :loading="false"
+                            @click="capture()"
+                            x-bind:disabled="!!error"
+                        >
+                            {{ __('app.repair_capture_photo') }}
+                        </flux:button>
+                        <flux:button type="button" class="w-full" variant="filled" :loading="false" @click="close()">
+                            {{ __('app.close') }}
+                        </flux:button>
+                    </div>
+
+                    <flux:text class="text-xs text-zinc-500">{{ __('app.repair_camera_help') }}</flux:text>
                 </div>
-            </template>
+            </div>
         </div>
     </div>
 
@@ -173,29 +172,27 @@
         </div>
     @endif
 
-    <template x-teleport="body">
-        <div
-            x-show="previewOpen"
-            x-cloak
-            style="display: none;"
-            class="fixed inset-0 z-[80] flex items-center justify-center bg-black/70 p-4"
-            @keydown.escape.window="previewOpen && closePreview()"
-            @click.self="closePreview()"
-        >
-            <div class="relative max-h-[90vh] max-w-4xl overflow-hidden rounded-xl bg-white p-3 shadow-xl dark:bg-zinc-900">
-                <div class="mb-2 flex items-center justify-between gap-2">
-                    <flux:heading size="sm">{{ __('app.repair_device_photos') }}</flux:heading>
-                    <flux:button type="button" size="xs" variant="ghost" icon="x-mark" :loading="false" @click="closePreview()">
-                        {{ __('app.close') }}
-                    </flux:button>
-                </div>
-                <img
-                    x-show="previewUrl"
-                    :src="previewUrl"
-                    alt=""
-                    class="max-h-[80vh] w-full rounded-lg object-contain"
-                >
+    <div
+        x-show="previewOpen"
+        x-cloak
+        style="display: none;"
+        class="fixed inset-0 z-[100] flex items-center justify-center bg-black/70 p-4"
+        @keydown.escape.window="previewOpen && closePreview()"
+        @click.self="closePreview()"
+    >
+        <div class="relative max-h-[90vh] max-w-4xl overflow-hidden rounded-xl bg-white p-3 shadow-xl dark:bg-zinc-900">
+            <div class="mb-2 flex items-center justify-between gap-2">
+                <flux:heading size="sm">{{ __('app.repair_device_photos') }}</flux:heading>
+                <flux:button type="button" size="xs" variant="ghost" icon="x-mark" :loading="false" @click="closePreview()">
+                    {{ __('app.close') }}
+                </flux:button>
             </div>
+            <img
+                x-show="previewUrl"
+                :src="previewUrl"
+                alt=""
+                class="max-h-[80vh] w-full rounded-lg object-contain"
+            >
         </div>
-    </template>
+    </div>
 </div>
