@@ -148,6 +148,8 @@ new #[Layout('layouts.panels.service-center')] class extends Component {
                 </flux:button>
                 <flux:button
                     variant="primary"
+                    color="emerald"
+                    icon="plus"
                     wire:click="$dispatch('panels.service-center.repair.admission.open-manual')"
                 >
                     {{ __('app.admission') }}
@@ -324,68 +326,87 @@ new #[Layout('layouts.panels.service-center')] class extends Component {
                             {{ \Morilog\Jalali\Jalalian::fromCarbon($repair->created_at)->format('%Y-%m-%d %H:%M') }}
                         </flux:table.cell>
                         <flux:table.cell>
-                            @can('service_center_repair_view')
-                            <flux:tooltip content="{{ __('app.view') }}">
-                                <flux:button
-                                    size="xs"
-                                    variant="primary"
-                                    color="sky"
-                                    icon="eye"
-                                    icon:variant="outline"
-                                    wire:click="$dispatch('panels.service-center.repair.view.assign-data', { id: {{ $repair->id }} })"
-                                />
-                            </flux:tooltip>
-                            <flux:tooltip content="{{ __('app.print') }}">
-                                <flux:button
-                                    size="xs"
-                                    variant="primary"
-                                    color="zinc"
-                                    icon="printer"
-                                    icon:variant="outline"
-                                    href="{{ route('panels.service-center.repair.print', $repair) }}"
-                                    wire:navigate
-                                />
-                            </flux:tooltip>
-                            <flux:tooltip content="{{ __('app.download_pdf') }}">
-                                <flux:button
-                                    size="xs"
-                                    variant="primary"
-                                    color="teal"
-                                    icon="download"
-                                    icon:variant="outline"
-                                    href="{{ route('panels.service-center.repair.pdf', $repair) }}"
-                                />
-                            </flux:tooltip>
-                            <flux:button
-                                size="xs"
-                                variant="danger"
-                                wire:click="$dispatch('panels.service-center.repair.problem.assign-data', { id: {{ $repair->id }} })"
-                            >
-                                {{ __('app.problem') }}
-                            </flux:button>
-                            @endcan
-                            @can('service_center_repair_services')
-                            <flux:button size="xs" variant="primary" color="orange"
-                                         wire:click="$dispatch('panels.service-center.repair.services.assign-data', { id: {{ $repair->id }} })"
-                            >
-                                {{ __('app.services') }}
-                            </flux:button>
-                            @endcan
-                            @can('service_center_repair_logs')
-                            <flux:button size="xs" variant="primary" color="lime"
-                                         wire:click="$dispatch('panels.service-center.repair.logs.assign-data', { id: {{ $repair->id }} })"
-                            >
-                                {{ __('app.logs') }}
-                            </flux:button>
-                            @endcan
-
-                                @can('service_center_repair_edit')
-                                    <flux:button size="xs" variant="primary" color="blue"
-                                                 wire:click="$dispatch('panels.service-center.repair.edit.assign-data', { id: {{ $repair->id }} })"
-                                    >
-                                        {{ __('app.edit') }}
-                                    </flux:button>
+                            <div class="flex flex-wrap items-center gap-1">
+                                @can('service_center_repair_view')
+                                <flux:tooltip content="{{ __('app.view') }}">
+                                    <flux:button
+                                        size="xs"
+                                        variant="primary"
+                                        color="sky"
+                                        icon="eye"
+                                        icon:variant="outline"
+                                        wire:click="$dispatch('panels.service-center.repair.view.assign-data', { id: {{ $repair->id }} })"
+                                    />
+                                </flux:tooltip>
+                                <flux:tooltip content="{{ __('app.print') }}">
+                                    <flux:button
+                                        size="xs"
+                                        variant="primary"
+                                        color="zinc"
+                                        icon="printer"
+                                        icon:variant="outline"
+                                        href="{{ route('panels.service-center.repair.print', $repair) }}"
+                                        wire:navigate
+                                    />
+                                </flux:tooltip>
+                                <flux:tooltip content="{{ __('app.download_pdf') }}">
+                                    <flux:button
+                                        size="xs"
+                                        variant="primary"
+                                        color="teal"
+                                        icon="download"
+                                        icon:variant="outline"
+                                        href="{{ route('panels.service-center.repair.pdf', $repair) }}"
+                                    />
+                                </flux:tooltip>
+                                <flux:tooltip content="{{ __('app.problem') }}">
+                                    <flux:button
+                                        size="xs"
+                                        variant="primary"
+                                        color="red"
+                                        icon="triangle-alert"
+                                        icon:variant="outline"
+                                        wire:click="$dispatch('panels.service-center.repair.problem.assign-data', { id: {{ $repair->id }} })"
+                                    />
+                                </flux:tooltip>
                                 @endcan
+                                @can('service_center_repair_services')
+                                <flux:tooltip content="{{ __('app.services') }}">
+                                    <flux:button
+                                        size="xs"
+                                        variant="primary"
+                                        color="orange"
+                                        icon="wrench"
+                                        icon:variant="outline"
+                                        wire:click="$dispatch('panels.service-center.repair.services.assign-data', { id: {{ $repair->id }} })"
+                                    />
+                                </flux:tooltip>
+                                @endcan
+                                @can('service_center_repair_logs')
+                                <flux:tooltip content="{{ __('app.logs') }}">
+                                    <flux:button
+                                        size="xs"
+                                        variant="primary"
+                                        color="lime"
+                                        icon="history"
+                                        icon:variant="outline"
+                                        wire:click="$dispatch('panels.service-center.repair.logs.assign-data', { id: {{ $repair->id }} })"
+                                    />
+                                </flux:tooltip>
+                                @endcan
+                                @can('service_center_repair_edit')
+                                <flux:tooltip content="{{ __('app.edit') }}">
+                                    <flux:button
+                                        size="xs"
+                                        variant="primary"
+                                        color="amber"
+                                        icon="pencil"
+                                        icon:variant="outline"
+                                        wire:click="$dispatch('panels.service-center.repair.edit.assign-data', { id: {{ $repair->id }} })"
+                                    />
+                                </flux:tooltip>
+                                @endcan
+                            </div>
                         </flux:table.cell>
                     </flux:table.row>
                 @endforeach
