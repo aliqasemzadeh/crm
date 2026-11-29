@@ -30,16 +30,16 @@ new #[Layout('layouts.print')] class extends Component {
 
 <div class="mx-auto max-w-4xl p-4 sm:p-6">
     <div class="print-actions mb-4 flex flex-wrap items-center justify-between gap-2">
-        <flux:button variant="ghost" href="{{ route('panels.service-center.repair.index') }}" wire:navigate icon="arrow-right">
-            {{ __('app.back') }}
-        </flux:button>
+        <flux:tooltip content="{{ __('app.back') }}">
+            <flux:button variant="ghost" icon="arrow-right" icon:variant="outline" href="{{ route('panels.service-center.repair.index') }}" wire:navigate />
+        </flux:tooltip>
         <div class="flex flex-wrap items-center gap-2">
-            <flux:button variant="primary" color="teal" icon="download" href="{{ route('panels.service-center.repair.pdf', $repair) }}">
-                {{ __('app.download_pdf') }}
-            </flux:button>
-            <flux:button variant="primary" color="sky" icon="printer" x-on:click="window.print()">
-                {{ __('app.print') }}
-            </flux:button>
+            <flux:tooltip content="{{ __('app.download_pdf') }}">
+                <flux:button variant="primary" color="teal" icon="download" icon:variant="outline" href="{{ route('panels.service-center.repair.pdf', $repair) }}" />
+            </flux:tooltip>
+            <flux:tooltip content="{{ __('app.print') }}">
+                <flux:button variant="primary" color="sky" icon="printer" icon:variant="outline" x-on:click="window.print()" />
+            </flux:tooltip>
         </div>
     </div>
 

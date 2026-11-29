@@ -15,25 +15,27 @@
                 </div>
 
                 <div class="flex flex-wrap items-center gap-2">
-                    <flux:button
-                        size="xs"
-                        variant="primary"
-                        color="sky"
-                        icon="printer"
-                        href="{{ route('panels.service-center.repair.print', $repair) }}"
-                        wire:navigate
-                    >
-                        {{ __('app.print') }}
-                    </flux:button>
-                    <flux:button
-                        size="xs"
-                        variant="primary"
-                        color="teal"
-                        icon="download"
-                        href="{{ route('panels.service-center.repair.pdf', $repair) }}"
-                    >
-                        {{ __('app.download_pdf') }}
-                    </flux:button>
+                    <flux:tooltip content="{{ __('app.print') }}">
+                        <flux:button
+                            size="xs"
+                            variant="primary"
+                            color="sky"
+                            icon="printer"
+                            icon:variant="outline"
+                            href="{{ route('panels.service-center.repair.print', $repair) }}"
+                            wire:navigate
+                        />
+                    </flux:tooltip>
+                    <flux:tooltip content="{{ __('app.download_pdf') }}">
+                        <flux:button
+                            size="xs"
+                            variant="primary"
+                            color="teal"
+                            icon="download"
+                            icon:variant="outline"
+                            href="{{ route('panels.service-center.repair.pdf', $repair) }}"
+                        />
+                    </flux:tooltip>
                 </div>
             </div>
 
