@@ -6,7 +6,7 @@ use Livewire\Attributes\Layout;
 use Livewire\Component;
 use Morilog\Jalali\Jalalian;
 
-new #[Layout('layouts.panels.service-center')] class extends Component {
+new #[Layout('layouts.print')] class extends Component {
     public Repair $repair;
 
     public string $shortUrl = '';
@@ -28,8 +28,8 @@ new #[Layout('layouts.panels.service-center')] class extends Component {
     {{ __('app.print') }} #{{ $repair->admission_code }}
 </x-slot>
 
-<div class="print:p-0">
-    <div class="mb-4 flex flex-wrap items-center justify-between gap-2 print:hidden">
+<div class="mx-auto max-w-4xl p-4 sm:p-6">
+    <div class="print-actions mb-4 flex flex-wrap items-center justify-between gap-2">
         <flux:button variant="ghost" href="{{ route('panels.service-center.repair.index') }}" wire:navigate icon="arrow-right">
             {{ __('app.back') }}
         </flux:button>
@@ -56,29 +56,3 @@ new #[Layout('layouts.panels.service-center')] class extends Component {
         ])
     </div>
 </div>
-
-<style>
-    @media print {
-        body * {
-            visibility: hidden !important;
-        }
-
-        #repair-print-area,
-        #repair-print-area * {
-            visibility: visible !important;
-        }
-
-        #repair-print-area {
-            position: absolute;
-            inset: 0;
-            width: 100%;
-            margin: 0 !important;
-            padding: 0 !important;
-            background: white !important;
-        }
-
-        body {
-            background: white !important;
-        }
-    }
-</style>
