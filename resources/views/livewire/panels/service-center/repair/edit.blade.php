@@ -1,5 +1,6 @@
 <flux:modal name="panels.service-center.repair.edit.modal" class="w-full md:w-2/3" flyout position="right">
     @include('livewire.panels.service-center.repair.partials.voice-recorder-script')
+    @include('livewire.panels.service-center.repair.partials.camera-capture-script')
 
     <div class="space-y-6 pb-20">
         <div>

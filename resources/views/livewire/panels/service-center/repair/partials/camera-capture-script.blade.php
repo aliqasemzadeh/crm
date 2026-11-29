@@ -14,10 +14,16 @@
             },
             async start() {
                 try {
+                    if (! navigator.mediaDevices || ! navigator.mediaDevices.getUserMedia) {
+                        this.error = @js(__('app.repair_camera_denied'));
+                        return;
+                    }
+
                     this.stream = await navigator.mediaDevices.getUserMedia({
                         video: { facingMode: { ideal: 'environment' } },
                         audio: false,
                     });
+
                     if (this.$refs.video) {
                         this.$refs.video.srcObject = this.stream;
                         await this.$refs.video.play();
@@ -43,7 +49,7 @@
             },
             async capture() {
                 const video = this.$refs.video;
-                if (!video || !video.videoWidth) {
+                if (! video || ! video.videoWidth) {
                     return;
                 }
 
@@ -54,7 +60,7 @@
                 ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
 
                 const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.92));
-                if (!blob) {
+                if (! blob) {
                     return;
                 }
 
