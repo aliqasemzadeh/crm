@@ -107,6 +107,12 @@ class Repair extends Model implements HasMedia
             $repair->ensureShortUrl();
             $repair->sendAdmissionSms();
         });
+
+        static::updated(function (Repair $repair) {
+            if ($repair->wasChanged('status')) {
+                $repair->sendStatusChangedSms();
+            }
+        });
     }
 
     /**
@@ -145,7 +151,31 @@ class Repair extends Model implements HasMedia
         $message = __('app.repair_admission_sms', [
             'admission_code' => $this->admission_code,
             'link' => $this->ensureShortUrl(),
-        ]).PHP_EOL.'لغو 11';
+        ]);
+
+        SendSmsMessageJob::dispatch($this->owner_mobile, $message);
+    }
+
+    /**
+     * Send SMS when repair status changes.
+     */
+    public function sendStatusChangedSms(): void
+    {
+        if (! $this->owner_mobile || ! $this->admission_code) {
+            return;
+        }
+
+        if ($this->status === StatusEnum::Completed->value) {
+            $this->sendCompletedSms();
+
+            return;
+        }
+
+        $message = __('app.repair_status_changed_sms', [
+            'admission_code' => $this->admission_code,
+            'status' => $this->status_enum->label(),
+            'link' => $this->ensureShortUrl(),
+        ]);
 
         SendSmsMessageJob::dispatch($this->owner_mobile, $message);
     }

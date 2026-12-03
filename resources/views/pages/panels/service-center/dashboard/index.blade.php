@@ -52,7 +52,6 @@ new #[Layout('layouts.panels.service-center')] class extends Component
             $repair->status = $targetStatus->value;
             $repair->status_date = now();
             $repair->save();
-            $repair->sendCompletedSms();
         }
     }
 
