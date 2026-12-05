@@ -11,6 +11,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class InvoiceProfit extends Model
 {
+    protected $connection = 'mysql';
+
     protected $fillable = [
         'invoice_ref',
         'invoice_item_ref',

@@ -13,6 +13,8 @@ class DocumentUsdtPrice extends Model
 
     public const TYPE_INVENTORY_RECEIPT = 'inventory_receipt';
 
+    protected $connection = 'mysql';
+
     protected $fillable = [
         'document_type',
         'sepidar_document_id',

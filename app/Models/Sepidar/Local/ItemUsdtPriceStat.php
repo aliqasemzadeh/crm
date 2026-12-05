@@ -8,6 +8,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class ItemUsdtPriceStat extends Model
 {
+    protected $connection = 'mysql';
+
     protected $fillable = [
         'item_id',
         'purchase_avg_usdt',

@@ -22,6 +22,8 @@ class ItemUsdtPrice extends Model
 
     public const LAST_RECORD_INVENTORY_RECEIPT_ITEM = 'ItemUsdtPrice:inventory_receipt_item';
 
+    protected $connection = 'mysql';
+
     protected $fillable = [
         'item_type',
         'sepidar_item_id',

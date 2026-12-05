@@ -10,6 +10,8 @@ use Illuminate\Support\Collection;
 
 class Cluster extends Model
 {
+    protected $connection = 'mysql';
+
     protected $fillable = [
         'title',
         'description',
