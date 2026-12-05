@@ -4,6 +4,8 @@ use App\Models\Sepidar\FMK\FiscalYear;
 use App\Models\Sepidar\Local\DocumentUsdtPrice;
 use App\Models\Sepidar\Local\SLS\InvoiceProfit;
 use App\Models\Sepidar\SLS\Invoice;
+use App\Services\Sepidar\SyncItemUsdtPricesService;
+use Flux\Flux;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
 use Livewire\Attributes\Computed;
@@ -34,6 +36,39 @@ new #[Layout('layouts.panels.administrator')] class extends Component
     {
         $this->selectedMonth = $month;
         unset($this->monthInvoices);
+    }
+
+    public function resyncInvoice(int $invoiceId, SyncItemUsdtPricesService $service): void
+    {
+        $result = $service->syncInvoiceById($invoiceId);
+
+        Cache::forget("admin_performance_invoice_stats_v2_{$this->fiscalYearRef}");
+        unset($this->monthlyStats);
+        unset($this->monthInvoices);
+
+        if (! $result['found']) {
+            Flux::toast(__('app.not_found'), variant: 'danger');
+
+            return;
+        }
+
+        if (! ($result['document'] ?? false)) {
+            $message = __('app.usdt_price_sync_failed');
+
+            if (($result['skip_reasons']['missing_rate'] ?? 0) > 0) {
+                $message = __('app.usdt_price_missing_rate');
+            } elseif (($result['skip_reasons']['missing_date'] ?? 0) > 0) {
+                $message = __('app.usdt_price_missing_date');
+            } elseif (($result['skip_reasons']['zero_amount'] ?? 0) > 0) {
+                $message = __('app.usdt_price_zero_amount');
+            }
+
+            Flux::toast($message, variant: 'danger');
+
+            return;
+        }
+
+        Flux::toast(__('app.usdt_price_updated'));
     }
 
     #[Computed]
@@ -307,6 +342,18 @@ new #[Layout('layouts.panels.administrator')] class extends Component
                     <flux:table.row :key="$invoice->InvoiceId">
                         <flux:table.cell class="w-1 whitespace-nowrap">
                             <div class="flex items-center gap-2">
+                                <flux:tooltip content="{{ __('app.recalculate_profit_and_rate') }}">
+                                    <flux:button
+                                        size="xs"
+                                        variant="primary"
+                                        color="emerald"
+                                        icon="refresh-cw"
+                                        icon:variant="outline"
+                                        wire:click="resyncInvoice({{ $invoice->InvoiceId }})"
+                                        wire:loading.attr="disabled"
+                                        wire:target="resyncInvoice({{ $invoice->InvoiceId }})"
+                                    />
+                                </flux:tooltip>
                                 <flux:tooltip content="{{ __('app.view') }}">
                                     <flux:button
                                         size="xs"

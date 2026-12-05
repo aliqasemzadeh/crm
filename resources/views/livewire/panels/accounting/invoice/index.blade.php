@@ -109,10 +109,7 @@
         </div>
     </flux:modal>
 
-    <livewire:panels.accounting.grouping.item.invoice />
-    <livewire:panels.accounting.grouping.item.receipt />
     <livewire:panels.accounting.invoice.view />
-    <livewire:panels.accounting.inventory-receipt.view />
 
 
     <div class="flex flex-wrap items-center justify-between gap-4 mb-4">

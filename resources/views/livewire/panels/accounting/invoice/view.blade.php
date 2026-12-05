@@ -121,8 +121,28 @@
                             @endphp
                             <flux:table.row>
                                 <flux:table.cell>
-                                    <flux:button size="xs" variant="primary" color="sky" wire:click="$dispatch('panels.accounting.grouping.item.invoice.assign-data', { id: '{{ $item->ItemRef}}' })">{{ __('app.invoices') }}</flux:button>
-                                    <flux:button size="xs" variant="primary" color="green" wire:click="$dispatch('panels.accounting.grouping.item.receipt.assign-data', { id: '{{ $item->ItemRef }}' })">{{ __('app.receipts') }}</flux:button>
+                                    <div class="inline-flex items-center gap-1">
+                                        <flux:tooltip content="{{ __('app.invoices') }}">
+                                            <flux:button
+                                                size="xs"
+                                                variant="primary"
+                                                color="sky"
+                                                icon="file-text"
+                                                icon:variant="outline"
+                                                wire:click="$dispatch('panels.accounting.grouping.item.invoice.assign-data', { id: '{{ $item->ItemRef }}' })"
+                                            />
+                                        </flux:tooltip>
+                                        <flux:tooltip content="{{ __('app.receipts') }}">
+                                            <flux:button
+                                                size="xs"
+                                                variant="primary"
+                                                color="green"
+                                                icon="clipboard-list"
+                                                icon:variant="outline"
+                                                wire:click="$dispatch('panels.accounting.grouping.item.receipt.assign-data', { id: '{{ $item->ItemRef }}' })"
+                                            />
+                                        </flux:tooltip>
+                                    </div>
                                     {{ $item->item->Title }}
                                 </flux:table.cell>
 
@@ -206,3 +226,7 @@
         @endcan
     </div>
 </flux:modal>
+
+<livewire:panels.accounting.grouping.item.invoice />
+<livewire:panels.accounting.grouping.item.receipt />
+<livewire:panels.accounting.inventory-receipt.view />

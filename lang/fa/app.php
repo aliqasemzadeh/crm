@@ -1871,6 +1871,7 @@ return [
     'toman' => 'تومان',
     'usdt' => 'تتر',
     'update_usdt_price' => 'به‌روزرسانی قیمت تتر',
+    'recalculate_profit_and_rate' => 'محاسبه مجدد سود و نرخ',
     'usdt_price_updated' => 'قیمت تتر با موفقیت محاسبه شد.',
     'usdt_price_already_exists' => 'قیمت تتر قبلاً ثبت شده است.',
     'usdt_price_sync_failed' => 'محاسبه قیمت تتر انجام نشد.',

@@ -86,8 +86,5 @@
     </div>
 
     <livewire:panels.accounting.item.usdt-price />
-    <livewire:panels.accounting.grouping.item.invoice />
-    <livewire:panels.accounting.grouping.item.receipt />
     <livewire:panels.accounting.invoice.view />
-    <livewire:panels.accounting.inventory-receipt.view />
 </div>

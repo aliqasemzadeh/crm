@@ -68,8 +68,6 @@
     <livewire:panels.accounting.party.addresses/>
     <livewire:panels.accounting.party.invoices/>
     <livewire:panels.accounting.party.phones/>
-    <livewire:panels.accounting.grouping.item.invoice/>
-    <livewire:panels.accounting.grouping.item.receipt/>
     <livewire:panels.accounting.invoice.view/>
 
     <flux:table :paginate="$this->customers">
