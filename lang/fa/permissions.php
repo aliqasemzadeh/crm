@@ -124,6 +124,8 @@ return [
         'administrator_item_day_check' => 'ادمین بررسی روزانه کالاها',
 
         'administrator_currency_rate_index' => 'فهرست نرخ ارز',
+
+        'administrator_performance_invoice_index' => 'عملکرد فاکتورها',
     ],
 
     'crm' => [

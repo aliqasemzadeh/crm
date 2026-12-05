@@ -1,0 +1,300 @@
+<?php
+
+use App\Models\Sepidar\FMK\FiscalYear;
+use App\Models\Sepidar\Local\SLS\InvoiceProfit;
+use App\Models\Sepidar\SLS\Invoice;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Cache;
+use Livewire\Attributes\Computed;
+use Livewire\Attributes\Layout;
+use Livewire\Component;
+use Morilog\Jalali\Jalalian;
+
+new #[Layout('layouts.panels.administrator')] class extends Component
+{
+    public int|string $fiscalYearRef;
+
+    public int $selectedMonth = 0;
+
+    public function mount(): void
+    {
+        $this->authorize('administrator_performance_invoice_index');
+        $this->fiscalYearRef = (int) config('sepidar.FiscalYearRef');
+    }
+
+    public function updatedFiscalYearRef(): void
+    {
+        $this->selectedMonth = 0;
+        unset($this->monthlyStats);
+        unset($this->monthInvoices);
+    }
+
+    public function selectMonth(int $month): void
+    {
+        $this->selectedMonth = $month;
+        unset($this->monthInvoices);
+    }
+
+    #[Computed]
+    public function fiscalYears()
+    {
+        return FiscalYear::query()->orderByDesc('FiscalYearId')->get();
+    }
+
+    /**
+     * @return array{monthly: array<int, float>, total: float}
+     */
+    #[Computed]
+    public function monthlyStats(): array
+    {
+        $fiscalYearRef = (int) $this->fiscalYearRef;
+        $cacheKey = "admin_performance_invoice_stats_{$fiscalYearRef}";
+
+        return Cache::remember($cacheKey, now()->addMinutes(10), function () use ($fiscalYearRef) {
+            $invoices = Invoice::query()
+                ->where('FiscalYearRef', $fiscalYearRef)
+                ->whereNotNull('Date')
+                ->get(['InvoiceId', 'Date']);
+
+            $monthly = array_fill(1, 12, 0.0);
+
+            if ($invoices->isEmpty()) {
+                return [
+                    'monthly' => $monthly,
+                    'total' => 0.0,
+                ];
+            }
+
+            $profits = InvoiceProfit::query()
+                ->whereIn('invoice_ref', $invoices->pluck('InvoiceId'))
+                ->selectRaw('invoice_ref, SUM(profit_usdt) as profit_usdt')
+                ->groupBy('invoice_ref')
+                ->get()
+                ->mapWithKeys(fn ($row) => [(int) $row->invoice_ref => (float) $row->profit_usdt]);
+
+            foreach ($invoices as $invoice) {
+                $month = Jalalian::fromDateTime($invoice->Date)->getMonth();
+                $monthly[$month] += (float) ($profits[(int) $invoice->InvoiceId] ?? 0);
+            }
+
+            return [
+                'monthly' => $monthly,
+                'total' => array_sum($monthly),
+            ];
+        });
+    }
+
+    #[Computed]
+    public function monthInvoices(): Collection
+    {
+        if ($this->selectedMonth < 1 || $this->selectedMonth > 12) {
+            return collect();
+        }
+
+        $fiscalYearRef = (int) $this->fiscalYearRef;
+
+        $invoices = Invoice::query()
+            ->with(['creator'])
+            ->where('FiscalYearRef', $fiscalYearRef)
+            ->whereNotNull('Date')
+            ->orderBy('Date')
+            ->orderBy('Number')
+            ->get(['InvoiceId', 'Number', 'CustomerRealName', 'Date', 'Price', 'Creator', 'SaleTypeRef']);
+
+        $filtered = $invoices->filter(function (Invoice $invoice) {
+            return Jalalian::fromDateTime($invoice->Date)->getMonth() === $this->selectedMonth;
+        })->values();
+
+        if ($filtered->isEmpty()) {
+            return $filtered;
+        }
+
+        $profits = InvoiceProfit::query()
+            ->whereIn('invoice_ref', $filtered->pluck('InvoiceId'))
+            ->selectRaw('invoice_ref, SUM(profit_usdt) as profit_usdt')
+            ->groupBy('invoice_ref')
+            ->get()
+            ->mapWithKeys(fn ($row) => [(int) $row->invoice_ref => $row->profit_usdt !== null ? (float) $row->profit_usdt : null]);
+
+        return $filtered->map(function (Invoice $invoice) use ($profits) {
+            $invoiceId = (int) $invoice->InvoiceId;
+            $invoice->setAttribute('profit_usdt', $profits->get($invoiceId));
+
+            return $invoice;
+        });
+    }
+};
+
+?>
+
+<x-slot name="title">
+    {{ __('app.performance_invoices') }}
+</x-slot>
+
+<div>
+    <div class="relative mb-6 w-full">
+        <div class="flex flex-wrap items-center justify-between gap-4">
+            <div>
+                <flux:heading size="xl" level="1">{{ __('app.performance_invoices') }}</flux:heading>
+                <flux:subheading size="lg" class="mb-2">{{ __('app.performance_invoices_description') }}</flux:subheading>
+            </div>
+
+            <div class="flex items-center gap-2">
+                <div wire:loading wire:target="fiscalYearRef, selectMonth">
+                    <flux:icon.loader-circle class="animate-spin text-zinc-400" />
+                </div>
+                <flux:select wire:model.live="fiscalYearRef" class="w-48">
+                    @foreach($this->fiscalYears as $year)
+                        <flux:select.option value="{{ $year->FiscalYearId }}">{{ $year->Title }}</flux:select.option>
+                    @endforeach
+                </flux:select>
+            </div>
+        </div>
+        <flux:separator variant="subtle" class="mt-4" />
+    </div>
+
+    <div class="relative space-y-6 mb-10" wire:loading.class="opacity-60" wire:target="fiscalYearRef">
+        @php
+            $monthly = $this->monthlyStats['monthly'];
+            $total = $this->monthlyStats['total'];
+            $maxAmount = max($monthly);
+        @endphp
+
+        <div class="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-4 gap-4">
+            @foreach($monthly as $monthNumber => $amount)
+                @php
+                    $isSelected = $selectedMonth === (int) $monthNumber;
+                    $isMax = $amount > 0 && $amount == $maxAmount;
+                    $colorClass = match (true) {
+                        $isSelected => 'border-sky-500 bg-sky-50/50 dark:bg-sky-900/20 ring-2 ring-sky-400/40',
+                        $isMax => 'border-green-500 bg-green-50/50 dark:bg-green-900/20',
+                        default => '',
+                    };
+                    $amountClass = $amount < 0
+                        ? 'text-red-600 dark:text-red-400'
+                        : 'text-zinc-800 dark:text-zinc-100';
+                @endphp
+                <flux:card
+                    wire:click="selectMonth({{ $monthNumber }})"
+                    wire:loading.class="pointer-events-none opacity-70"
+                    wire:target="selectMonth({{ $monthNumber }})"
+                    class="flex flex-col items-center justify-center p-6 border-t-4 cursor-pointer transition hover:shadow-md {{ $colorClass }}"
+                >
+                    <div class="relative mb-2 flex min-h-7 w-full items-center justify-center">
+                        <flux:heading size="lg" wire:loading.remove wire:target="selectMonth({{ $monthNumber }})">
+                            {{ __('app.jalali_months.'.$monthNumber) }}
+                        </flux:heading>
+                        <div wire:loading wire:target="selectMonth({{ $monthNumber }})" class="flex items-center justify-center">
+                            <flux:icon.loader-circle class="animate-spin size-5 text-zinc-500" />
+                        </div>
+                    </div>
+                    <flux:text size="xl" class="font-bold {{ $amountClass }}">
+                        {{ number_format($amount, 2) }}
+                        <span class="text-sm font-normal text-zinc-500">{{ __('app.usdt') }}</span>
+                    </flux:text>
+                </flux:card>
+            @endforeach
+        </div>
+
+        <flux:card class="bg-zinc-50 dark:bg-zinc-900 border-t-4 border-zinc-500">
+            <div class="flex justify-between items-center">
+                <flux:heading size="lg">{{ __('app.total_profit_usdt') }}</flux:heading>
+                <flux:text size="2xl" class="font-black {{ $total < 0 ? 'text-red-600 dark:text-red-400' : 'text-zinc-900 dark:text-white' }}">
+                    {{ number_format($total, 2) }}
+                    <span class="text-lg font-bold">{{ __('app.usdt') }}</span>
+                </flux:text>
+            </div>
+        </flux:card>
+    </div>
+
+    <livewire:panels.accounting.invoice.view />
+
+    @if ($selectedMonth > 0)
+        <div class="space-y-4" wire:loading.class="opacity-60" wire:target="selectMonth, fiscalYearRef">
+            <div class="flex items-center justify-between gap-4">
+                <flux:heading size="lg">
+                    {{ __('app.performance_month_invoices', ['month' => __('app.jalali_months.'.$selectedMonth)]) }}
+                </flux:heading>
+                <flux:badge color="sky" size="sm">
+                    {{ $this->monthInvoices->count() }} {{ __('app.invoices') }}
+                </flux:badge>
+            </div>
+
+            <flux:table>
+                <flux:table.columns>
+                    <flux:table.column class="w-1 whitespace-nowrap">{{ __('app.options') }}</flux:table.column>
+                    <flux:table.column>{{ __('app.number') }}</flux:table.column>
+                    <flux:table.column>{{ __('app.name') }}</flux:table.column>
+                    <flux:table.column>{{ __('app.creator') }}</flux:table.column>
+                    <flux:table.column>{{ __('app.category') }}</flux:table.column>
+                    <flux:table.column>{{ __('app.price') }}</flux:table.column>
+                    <flux:table.column>{{ __('app.profit_usdt') }}</flux:table.column>
+                    <flux:table.column>{{ __('app.date') }}</flux:table.column>
+                </flux:table.columns>
+
+                @forelse ($this->monthInvoices as $invoice)
+                    @php
+                        $profitUsdt = $invoice->profit_usdt;
+                        $profitClass = ($profitUsdt !== null && $profitUsdt < 0)
+                            ? 'text-red-600 dark:text-red-400 font-semibold'
+                            : '';
+                    @endphp
+                    <flux:table.row :key="$invoice->InvoiceId">
+                        <flux:table.cell class="w-1 whitespace-nowrap">
+                            <div class="flex items-center gap-2">
+                                <flux:tooltip content="{{ __('app.view') }}">
+                                    <flux:button
+                                        size="xs"
+                                        variant="primary"
+                                        color="sky"
+                                        icon="eye"
+                                        icon:variant="outline"
+                                        wire:click="$dispatch('panels.accounting.invoice.view.assign-data', { InvoiceId: '{{ $invoice->InvoiceId }}' })"
+                                    />
+                                </flux:tooltip>
+                                <flux:tooltip content="{{ __('app.invoice_details') }}">
+                                    <flux:button
+                                        size="xs"
+                                        variant="primary"
+                                        color="teal"
+                                        icon="file-text"
+                                        icon:variant="outline"
+                                        href="{{ route('panels.accounting.invoice.view', $invoice->InvoiceId) }}"
+                                        wire:navigate
+                                    />
+                                </flux:tooltip>
+                            </div>
+                        </flux:table.cell>
+                        <flux:table.cell class="whitespace-nowrap">{{ $invoice->Number }}</flux:table.cell>
+                        <flux:table.cell class="whitespace-nowrap">{{ $invoice->CustomerRealName }}</flux:table.cell>
+                        <flux:table.cell class="whitespace-nowrap">{{ $invoice->creator?->Name ?? '-' }}</flux:table.cell>
+                        <flux:table.cell class="whitespace-nowrap">
+                            @if ($invoice->SaleTypeRef == 1)
+                                {{ __('app.official') }}
+                            @else
+                                {{ __('app.unofficial') }}
+                            @endif
+                        </flux:table.cell>
+                        <flux:table.cell class="whitespace-nowrap">{{ number_format($invoice->Price) }}</flux:table.cell>
+                        <flux:table.cell class="whitespace-nowrap {{ $profitClass }}">
+                            @if ($profitUsdt !== null)
+                                {{ number_format($profitUsdt, 2) }}
+                            @else
+                                -
+                            @endif
+                        </flux:table.cell>
+                        <flux:table.cell class="whitespace-nowrap">
+                            {{ $invoice->Date ? Jalalian::fromDateTime($invoice->Date)->format('Y/m/d') : '-' }}
+                        </flux:table.cell>
+                    </flux:table.row>
+                @empty
+                    <flux:table.row>
+                        <flux:table.cell colspan="8">
+                            <flux:text>{{ __('app.performance_month_invoices_empty') }}</flux:text>
+                        </flux:table.cell>
+                    </flux:table.row>
+                @endforelse
+            </flux:table>
+        </div>
+    @endif
+</div>

@@ -9,6 +9,7 @@ use App\Models\Sepidar\FMK\User;
 use App\Models\Sepidar\GNR\DeliveryLocation;
 use App\Models\Sepidar\GNR\Party;
 use App\Models\Sepidar\GNR\PartyAddress;
+use App\Models\Sepidar\Local\SLS\InvoiceProfit;
 use App\Models\ServiceCenter\AssemblyOrder;
 use App\Services\Accounting\SalesExpertPerformanceService;
 use Illuminate\Database\Eloquent\Model;
@@ -180,6 +181,11 @@ class Invoice extends Model
     public function review(): HasOne
     {
         return $this->hasOne(InvoiceReview::class, 'sepidar_invoice_id', 'InvoiceId');
+    }
+
+    public function profits(): HasMany
+    {
+        return $this->hasMany(InvoiceProfit::class, 'invoice_ref', 'InvoiceId');
     }
 
     public function assemblyOrders(): HasMany

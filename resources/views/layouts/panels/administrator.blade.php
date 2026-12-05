@@ -30,6 +30,11 @@
         @can('administrator_currency_rate_index')
             <flux:sidebar.item icon="badge-dollar-sign" href="{{ route('panels.administrator.currency-rate.index') }}" :current="request()->routeIs('panels.administrator.currency-rate.*')" wire:navigate>{{ __('app.currency_rates') }}</flux:sidebar.item>
         @endcan
+        @can('administrator_performance_invoice_index')
+            <flux:sidebar.group expandable heading="{{ __('app.performance') }}" class="grid" :expanded="request()->routeIs('panels.administrator.performance.*')">
+                <flux:sidebar.item icon="file-text" href="{{ route('panels.administrator.performance.invoice.index') }}" :current="request()->routeIs('panels.administrator.performance.invoice.*')" wire:navigate>{{ __('app.invoices') }}</flux:sidebar.item>
+            </flux:sidebar.group>
+        @endcan
         <flux:sidebar.group expandable heading="{{ __('app.setting_management') }}" class="grid" :expanded="request()->routeIs('panels.administrator.setting-management.*')">
             <flux:sidebar.item href="{{ route('panels.administrator.setting-management.function.index') }}" wire:navigate>{{ __('app.functions') }}</flux:sidebar.item>
             <flux:sidebar.item href="{{ route('panels.administrator.setting-management.option.index') }}" wire:navigate>{{ __('app.options') }}</flux:sidebar.item>
