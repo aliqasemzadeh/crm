@@ -916,16 +916,42 @@ class SyncItemUsdtPricesService
                 : ($sellRateIrr > 0 ? round($sellPriceIrr / $sellRateIrr, 6) : null);
 
             $buyReceiptItem = null;
+            $buyUsdtRow = null;
 
             if ($itemRef) {
-                $buyReceiptItem = InventoryReceiptItem::query()
-                    ->with('receipt:InventoryReceiptID,Date')
-                    ->where('ItemRef', $itemRef)
-                    ->whereHas('receipt', function ($query) use ($cutoff): void {
-                        $query->where('Date', '<=', $cutoff)->where('IsReturn', 0);
-                    })
-                    ->orderByDesc('Fee')
+                // Latest warehouse receipt before invoice (not max Fee).
+                $buyUsdtRow = ItemUsdtPrice::query()
+                    ->where('item_type', ItemUsdtPrice::TYPE_INVENTORY_RECEIPT_ITEM)
+                    ->where('item_ref', $itemRef)
+                    ->where('rate_date', '<=', $cutoff->toDateString())
+                    ->orderByDesc('rate_date')
+                    ->orderByDesc('sepidar_item_id')
                     ->first();
+
+                if ($buyUsdtRow) {
+                    $buyReceiptItem = InventoryReceiptItem::query()
+                        ->with('receipt:InventoryReceiptID,Date')
+                        ->where('InventoryReceiptItemID', (int) $buyUsdtRow->sepidar_item_id)
+                        ->first();
+                }
+
+                if (! $buyReceiptItem) {
+                    $buyReceiptItem = InventoryReceiptItem::query()
+                        ->select('INV.InventoryReceiptItem.*')
+                        ->join(
+                            'INV.InventoryReceipt',
+                            'INV.InventoryReceiptItem.InventoryReceiptRef',
+                            '=',
+                            'INV.InventoryReceipt.InventoryReceiptID'
+                        )
+                        ->with('receipt:InventoryReceiptID,Date')
+                        ->where('INV.InventoryReceiptItem.ItemRef', $itemRef)
+                        ->where('INV.InventoryReceipt.Date', '<=', $cutoff)
+                        ->where('INV.InventoryReceipt.IsReturn', 0)
+                        ->orderByDesc('INV.InventoryReceipt.Date')
+                        ->orderByDesc('INV.InventoryReceiptItem.InventoryReceiptItemID')
+                        ->first();
+                }
             }
 
             $buyFeeIrr = $buyReceiptItem ? (float) $buyReceiptItem->Fee : null;
@@ -936,7 +962,10 @@ class SyncItemUsdtPricesService
             $buyReceiptItemId = $buyReceiptItem ? (int) $buyReceiptItem->InventoryReceiptItemID : null;
             $buyUnitUsdt = null;
 
-            if ($buyReceiptItemId) {
+            if ($buyUsdtRow) {
+                $buyRateIrr = (int) $buyUsdtRow->rate_irr;
+                $buyUnitUsdt = (float) $buyUsdtRow->price_usdt;
+            } elseif ($buyReceiptItemId) {
                 $buyUsdtRow = ItemUsdtPrice::query()
                     ->where('item_type', ItemUsdtPrice::TYPE_INVENTORY_RECEIPT_ITEM)
                     ->where('sepidar_item_id', $buyReceiptItemId)

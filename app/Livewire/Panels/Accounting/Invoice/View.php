@@ -30,14 +30,16 @@ class View extends Component
 
         $this->invoice = Invoice::with(['items', 'items.item', 'creator', 'modifier', 'customer'])->findOrFail($invoiceId);
 
-        $hasProfits = InvoiceProfit::query()->where('invoice_ref', $invoiceId)->exists();
         $hasItemUsdt = ItemUsdtPrice::query()
             ->where('item_type', ItemUsdtPrice::TYPE_INVOICE_ITEM)
             ->whereIn('sepidar_item_id', $this->invoice->items->pluck('InvoiceItemID'))
             ->exists();
 
-        if (! $hasProfits || ! $hasItemUsdt) {
+        if (! $hasItemUsdt) {
             $service->syncInvoiceById($invoiceId);
+        } else {
+            // Always refresh buy/sell USDT from latest warehouse receipt ItemUsdtPrice.
+            $service->syncInvoiceProfitsForInvoice($invoiceId);
         }
 
         $this->loadProfitMaps($invoiceId);
