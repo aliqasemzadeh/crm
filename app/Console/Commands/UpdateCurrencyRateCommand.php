@@ -34,7 +34,7 @@ class UpdateCurrencyRateCommand extends Command
     {
         Log::info('Command app:update-currency-rate started.');
         try {
-            $response = Http::timeout(15)->withoutVerifying()->withOptions(["verify"=>false])->get('http://api.tetherland.com/currencies');
+            $response = Http::timeout(15)->withoutVerifying()->withOptions(["verify"=>false])->get('http://api.tetherland.ir/currencies');
         } catch (\Exception $e) {
             $this->error(__('currencies.connection_error', ['error' => $e->getMessage()]));
             return;
