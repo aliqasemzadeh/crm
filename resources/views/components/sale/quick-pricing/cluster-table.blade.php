@@ -5,6 +5,7 @@ use App\Models\Sepidar\INV\Item;
 use App\Models\Sepidar\Local\INV\Cluster;
 use App\Models\Sepidar\Local\ItemUsdtPriceStat;
 use App\Models\Sepidar\SLS\PriceNoteItem;
+use Flux\Flux;
 use Livewire\Attributes\Computed;
 use Livewire\Component;
 
@@ -13,6 +14,82 @@ new class extends Component
     public int $clusterId;
 
     public string $clusterTitle = '';
+
+    public function sortItems(string $id, int $position): void
+    {
+        $this->authorize('sales_quick_pricing_index');
+
+        $cluster = Cluster::query()->whereKey($this->clusterId)->first();
+        if (! $cluster) {
+            return;
+        }
+
+        $itemId = (int) $id;
+        $refs = collect($cluster->item_refs ?? [])
+            ->map(fn ($ref) => (int) $ref)
+            ->filter()
+            ->unique()
+            ->values()
+            ->all();
+
+        $currentIndex = array_search($itemId, $refs, true);
+        if ($currentIndex === false) {
+            return;
+        }
+
+        $moved = $refs[$currentIndex];
+        unset($refs[$currentIndex]);
+        $refs = array_values($refs);
+        array_splice($refs, $position, 0, [$moved]);
+        $refs = array_values($refs);
+
+        $cluster->update(['item_refs' => $refs]);
+        unset($this->clusterMeta, $this->rows);
+
+        Flux::toast(__('app.saved_successfully', ['name' => __('app.sort_order')]));
+    }
+
+    public function removeOutOfStockItems(): void
+    {
+        $this->authorize('sales_quick_pricing_index');
+
+        $cluster = Cluster::query()->whereKey($this->clusterId)->first();
+        if (! $cluster) {
+            return;
+        }
+
+        $refs = collect($cluster->item_refs ?? [])
+            ->map(fn ($id) => (int) $id)
+            ->filter()
+            ->unique()
+            ->values();
+
+        if ($refs->isEmpty()) {
+            return;
+        }
+
+        $inStock = Item::query()
+            ->whereIn('ItemID', $refs->all())
+            ->whereInStock((string) config('sepidar.FiscalYearRef'))
+            ->pluck('ItemID')
+            ->map(fn ($id) => (int) $id)
+            ->flip();
+
+        $kept = $refs->filter(fn (int $id) => $inStock->has($id))->values()->all();
+        $removed = $refs->count() - count($kept);
+
+        if ($removed < 1) {
+            Flux::toast(__('app.no_out_of_stock_items_to_remove'));
+
+            return;
+        }
+
+        $cluster->update(['item_refs' => $kept]);
+        $cluster->syncAvailableItemRefs();
+        unset($this->clusterMeta, $this->rows);
+
+        Flux::toast(__('app.out_of_stock_items_removed', ['count' => number_format($removed)]));
+    }
 
     #[Computed]
     public function clusterMeta(): array
@@ -144,7 +221,7 @@ new class extends Component
         if (typeof next.select === 'function') next.select();
     "
 >
-    <div class="mb-4 flex items-center justify-between gap-3">
+    <div class="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
             <flux:heading size="lg">{{ $clusterTitle }}</flux:heading>
             <flux:text>
@@ -166,16 +243,31 @@ new class extends Component
                 @endif
             </flux:text>
         </div>
+        @if ($this->rows->contains(fn (array $row) => ! $row['in_stock']))
+            <flux:button
+                type="button"
+                size="sm"
+                variant="primary"
+                color="rose"
+                icon="trash"
+                icon:variant="outline"
+                wire:click="removeOutOfStockItems"
+                wire:confirm="{{ __('app.are_you_sure') }}"
+            >
+                {{ __('app.remove_out_of_stock_items') }}
+            </flux:button>
+        @endif
     </div>
 
     <flux:table>
         <flux:table.columns>
+            <flux:table.column class="w-10"></flux:table.column>
             <flux:table.column>{{ __('app.code') }}</flux:table.column>
             <flux:table.column>{{ __('app.title') }}</flux:table.column>
             <flux:table.column>{{ __('app.fee') }}</flux:table.column>
             <flux:table.column>{{ __('app.options') }}</flux:table.column>
         </flux:table.columns>
-        <flux:table.rows>
+        <flux:table.rows wire:sort="sortItems">
             @forelse ($this->rows as $row)
                 <livewire:sale.quick-pricing.item-price
                     :item-id="$row['id']"
@@ -189,7 +281,7 @@ new class extends Component
                 />
             @empty
                 <flux:table.row>
-                    <flux:table.cell colspan="4" class="text-center text-zinc-500">
+                    <flux:table.cell colspan="5" class="text-center text-zinc-500">
                         {{ __('app.no_results') }}
                     </flux:table.cell>
                 </flux:table.row>

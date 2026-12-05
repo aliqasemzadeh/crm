@@ -152,6 +152,21 @@ new class extends Component
         $this->dispatchFocusNext();
     }
 
+    public function saveOrSkip(PriceNoteFeeService $priceNoteFeeService): void
+    {
+        $this->authorize('sales_item_fee');
+
+        $normalized = $priceNoteFeeService->normalizeFee($this->fee);
+
+        if ($normalized < 1 || ! $this->inStock) {
+            $this->dispatchFocusNext();
+
+            return;
+        }
+
+        $this->save($priceNoteFeeService);
+    }
+
     #[On('panels.sale.quick-pricing.save-all')]
     public function saveFromBatch(PriceNoteFeeService $priceNoteFeeService): void
     {
@@ -248,7 +263,18 @@ new class extends Component
     $modalName = 'panels.sale.quick-pricing.usdt-stat.'.$itemId;
 @endphp
 
-<flux:table.row wire:key="quick-pricing-row-{{ $itemId }}" class="{{ $inStock ? '' : 'bg-rose-50 dark:bg-rose-500/10' }}">
+<flux:table.row
+    wire:key="quick-pricing-row-{{ $itemId }}"
+    wire:sort:item="{{ $itemId }}"
+    class="{{ $inStock ? '' : 'bg-rose-50 dark:bg-rose-500/10' }}"
+>
+    <flux:table.cell>
+        <flux:tooltip content="{{ __('app.sort_order') }}">
+            <button type="button" wire:sort:handle class="cursor-grab p-1 text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-300">
+                <flux:icon name="grip-vertical" variant="micro" />
+            </button>
+        </flux:tooltip>
+    </flux:table.cell>
     <flux:table.cell class="whitespace-nowrap {{ $inStock ? '' : 'text-rose-700 dark:text-rose-300' }}">{{ $code }}</flux:table.cell>
     <flux:table.cell>
         <div class="font-medium {{ $inStock ? '' : 'text-rose-700 dark:text-rose-300' }}">{{ $title }}</div>
@@ -256,13 +282,13 @@ new class extends Component
             <div class="text-xs text-rose-600 dark:text-rose-400">{{ __('app.out_of_stock') }}</div>
         @endunless
     </flux:table.cell>
-    <flux:table.cell class="min-w-64">
+    <flux:table.cell class="min-w-64" wire:sort:ignore>
         @can('sales_item_fee')
             <div class="flex items-start gap-1">
                 <div class="min-w-48 flex-1">
                     <flux:input
                         wire:model="fee"
-                        wire:keydown.enter.prevent="save"
+                        wire:keydown.enter.prevent="saveOrSkip"
                         data-quick-fee-input="{{ $itemId }}"
                         mask:dynamic="$money($input, '.', ',', 0)"
                         :icon-trailing="$feeSaved ? 'check' : ''"
@@ -326,7 +352,7 @@ new class extends Component
             {{ $fee !== '' ? $fee : '—' }}
         @endcan
     </flux:table.cell>
-    <flux:table.cell class="whitespace-nowrap">
+    <flux:table.cell class="whitespace-nowrap" wire:sort:ignore>
         <div class="flex items-center gap-1">
             <flux:modal.trigger name="{{ $modalName }}">
                 <flux:button
