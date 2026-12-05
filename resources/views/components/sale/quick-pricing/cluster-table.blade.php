@@ -57,6 +57,13 @@ new class extends Component
             ->orderBy('Title')
             ->get(['ItemID', 'Title', 'Code']);
 
+        $inStock = Item::query()
+            ->whereIn('ItemID', $refs->all())
+            ->whereInStock((string) config('sepidar.FiscalYearRef'))
+            ->pluck('ItemID')
+            ->map(fn ($id) => (int) $id)
+            ->flip();
+
         $priceNotes = PriceNoteItem::query()
             ->whereIn('ItemRef', $refs->all())
             ->get(['PriceNoteItemID', 'ItemRef', 'Fee'])
@@ -67,7 +74,7 @@ new class extends Component
             ->get()
             ->keyBy(fn (ItemUsdtPriceStat $row) => (int) $row->item_id);
 
-        return $items->map(function (Item $item) use ($priceNotes, $stats) {
+        return $items->map(function (Item $item) use ($priceNotes, $stats, $inStock) {
             $note = $priceNotes->get($item->ItemID);
             $stat = $stats->get((int) $item->ItemID);
 
@@ -76,6 +83,7 @@ new class extends Component
                 'title' => (string) $item->Title,
                 'code' => (string) $item->Code,
                 'fee' => (int) ($note?->Fee ?? 0),
+                'in_stock' => $inStock->has((int) $item->ItemID),
                 'stat' => $stat ? [
                     'purchase_avg_usdt' => $stat->purchase_avg_usdt !== null ? (float) $stat->purchase_avg_usdt : null,
                     'purchase_min_usdt' => $stat->purchase_min_usdt !== null ? (float) $stat->purchase_min_usdt : null,
@@ -139,7 +147,18 @@ new class extends Component
         <div>
             <flux:heading size="lg">{{ $clusterTitle }}</flux:heading>
             <flux:text>
-                {{ __('app.quick_pricing_cluster_items_count', ['count' => $this->rows->count()]) }}
+                @php
+                    $availableCount = $this->rows->where('in_stock', true)->count();
+                    $totalCount = $this->rows->count();
+                @endphp
+                @if ($totalCount > $availableCount)
+                    {{ __('app.item_cluster_items_count', [
+                        'available' => number_format($availableCount),
+                        'total' => number_format($totalCount),
+                    ]) }}
+                @else
+                    {{ __('app.quick_pricing_cluster_items_count', ['count' => $totalCount]) }}
+                @endif
                 @if ($this->rateIrr > 0)
                     <span class="mx-1 text-zinc-400">·</span>
                     {{ __('app.today_usdt_rate', ['rate' => number_format($this->rateIrr)]) }}
@@ -163,6 +182,7 @@ new class extends Component
                     :code="$row['code']"
                     :initial-fee="$row['fee']"
                     :rate-irr="$this->rateIrr"
+                    :in-stock="$row['in_stock']"
                     :stat="$row['stat']"
                     :key="'quick-price-'.$clusterId.'-'.$row['id']"
                 />

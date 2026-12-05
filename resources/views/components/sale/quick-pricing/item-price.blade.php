@@ -20,17 +20,27 @@ new class extends Component
 
     public int $rateIrr = 0;
 
+    public bool $inStock = true;
+
     public ?array $stat = null;
 
     public string $usdtAmount = '';
 
-    public function mount(int $itemId, string $title, string $code, int $initialFee = 0, int $rateIrr = 0, ?array $stat = null): void
-    {
+    public function mount(
+        int $itemId,
+        string $title,
+        string $code,
+        int $initialFee = 0,
+        int $rateIrr = 0,
+        bool $inStock = true,
+        ?array $stat = null,
+    ): void {
         $this->itemId = $itemId;
         $this->title = $title;
         $this->code = $code;
         $this->fee = $initialFee > 0 ? number_format($initialFee) : '';
         $this->rateIrr = $rateIrr;
+        $this->inStock = $inStock;
         $this->stat = $stat;
     }
 
@@ -179,10 +189,13 @@ new class extends Component
     $modalName = 'panels.sale.quick-pricing.usdt-stat.'.$itemId;
 @endphp
 
-<flux:table.row wire:key="quick-pricing-row-{{ $itemId }}">
-    <flux:table.cell class="whitespace-nowrap">{{ $code }}</flux:table.cell>
+<flux:table.row wire:key="quick-pricing-row-{{ $itemId }}" class="{{ $inStock ? '' : 'bg-red-50 dark:bg-red-950/30' }}">
+    <flux:table.cell class="whitespace-nowrap {{ $inStock ? '' : 'text-red-600 dark:text-red-400' }}">{{ $code }}</flux:table.cell>
     <flux:table.cell>
-        <div class="font-medium">{{ $title }}</div>
+        <div class="font-medium {{ $inStock ? '' : 'text-red-600 dark:text-red-400' }}">{{ $title }}</div>
+        @unless ($inStock)
+            <div class="text-xs text-red-500">{{ __('app.out_of_stock') }}</div>
+        @endunless
     </flux:table.cell>
     <flux:table.cell class="min-w-64">
         @can('sales_item_fee')
