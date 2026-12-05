@@ -146,7 +146,8 @@
                                     @php
                                         $buyRate = (float) (\App\Models\CurrencyRate::getRate($maxFeeItem?->receipt?->Date) ?? 0);
                                         $buyPriceUsdt = $buyRate > 0 ? ($maxFeeItem?->Fee * $item->Quantity) / $buyRate : 0;
-                                        $sellPriceUsdt = $invoiceRate > 0 ? $item->NetPrice / $invoiceRate : 0;
+                                        $sellPriceUsdt = $sellUsdtByItemId[(int) $item->InvoiceItemID]
+                                            ?? ($invoiceRate > 0 ? $item->NetPrice / $invoiceRate : 0);
                                         $itemProfit = $item->NetPrice - $maxFeeItem?->Fee * $item->Quantity;
                                         $itemProfitUsdt = $sellPriceUsdt - $buyPriceUsdt;
 

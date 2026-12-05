@@ -56,8 +56,15 @@
                             </flux:table.cell>
 
                             @can('accounting_profit_index')
+                                @php
+                                    $lineUsdt = $lineUsdtByItemId[(int) $item->InventoryReceiptItemID] ?? null;
+                                    $feeUsdt = $rate > 0 && $item->Quantity
+                                        ? ($lineUsdt !== null ? $lineUsdt / max((float) $item->Quantity, 1) : $item->Fee / $rate)
+                                        : ($rate > 0 ? $item->Fee / $rate : null);
+                                    $priceUsdt = $lineUsdt ?? ($rate > 0 ? $item->Price / $rate : null);
+                                @endphp
                                 <flux:table.cell>
-                                    {{ $rate > 0 ? number_format($item->Fee / $rate, 2) : '-' }}
+                                    {{ $feeUsdt !== null ? number_format($feeUsdt, 2) : '-' }}
                                 </flux:table.cell>
                             @endcan
 
@@ -67,7 +74,7 @@
 
                             @can('accounting_profit_index')
                                 <flux:table.cell>
-                                    {{ $rate > 0 ? number_format($item->Price / $rate, 2) : '-' }}
+                                    {{ $priceUsdt !== null ? number_format($priceUsdt, 2) : '-' }}
                                 </flux:table.cell>
                             @endcan
                         </flux:table.row>
