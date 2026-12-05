@@ -259,40 +259,7 @@ new class extends Component
     <flux:table.cell class="min-w-64">
         @can('sales_item_fee')
             <div class="flex items-start gap-1">
-                <div
-                    class="relative min-w-48 flex-1"
-                    x-data="{
-                        open: false,
-                        style: '',
-                        update() {
-                            const input = this.$refs.anchor?.querySelector('[data-flux-control]');
-                            if (! input) return;
-                            const rect = input.getBoundingClientRect();
-                            const width = Math.max(rect.width, 288);
-                            let left = rect.left;
-                            if (left + width > window.innerWidth - 8) {
-                                left = Math.max(8, window.innerWidth - width - 8);
-                            }
-                            this.style = `position:fixed;left:${left}px;top:${rect.top - 8}px;transform:translateY(-100%);width:${width}px;z-index:80;`;
-                        },
-                        show() {
-                            this.open = true;
-                            this.$nextTick(() => this.update());
-                        },
-                        hide(event) {
-                            const next = event.relatedTarget;
-                            if (this.$refs.anchor?.contains(next) || this.$refs.panel?.contains(next)) {
-                                return;
-                            }
-                            this.open = false;
-                        },
-                    }"
-                    x-ref="anchor"
-                    x-on:focusin="show()"
-                    x-on:focusout="hide($event)"
-                    x-on:scroll.window="if (open) update()"
-                    x-on:resize.window="if (open) update()"
-                >
+                <div class="min-w-48 flex-1">
                     <flux:input
                         wire:model="fee"
                         wire:keydown.enter.prevent="save"
@@ -301,74 +268,6 @@ new class extends Component
                         :icon-trailing="$feeSaved ? 'check' : ''"
                         :class="$feeSaved ? '!border-green-500' : ''"
                     />
-
-                    <template x-teleport="body">
-                        <div
-                            x-ref="panel"
-                            x-show="open"
-                            x-cloak
-                            x-bind:style="style"
-                            x-transition.opacity.duration.100ms
-                            x-on:mousedown.prevent
-                            x-on:focusin="show()"
-                            class="rounded-lg border border-zinc-200 bg-white p-3 shadow-xl dark:border-zinc-600 dark:bg-zinc-900"
-                            style="display: none;"
-                        >
-                            <div class="mb-2 text-xs font-medium text-zinc-500 dark:text-zinc-400">
-                                {{ __('app.item_usdt_info') }}
-                            </div>
-                            @if ($hasStat)
-                                <div class="space-y-1 text-start">
-                                    <button
-                                        type="button"
-                                        class="flex w-full items-center justify-between gap-3 rounded-md px-1.5 py-1 text-start hover:bg-zinc-100 dark:hover:bg-zinc-800"
-                                        wire:click="applyStatUsdt('purchase_last_usdt')"
-                                    >
-                                        <span class="text-xs text-zinc-500 dark:text-zinc-400">{{ __('app.purchase') }} · {{ __('app.last') }}</span>
-                                        <span class="text-sm font-medium text-zinc-900 dark:text-zinc-100">
-                                            {{ $this->formatUsdt($stat['purchase_last_usdt'] ?? null) }} {{ __('app.usdt') }}
-                                            <span class="block text-xs font-normal text-zinc-500">{{ $this->formatIrrFromUsdt($stat['purchase_last_usdt'] ?? null) }} {{ __('app.rial') }}</span>
-                                        </span>
-                                    </button>
-                                    <button
-                                        type="button"
-                                        class="flex w-full items-center justify-between gap-3 rounded-md px-1.5 py-1 text-start hover:bg-zinc-100 dark:hover:bg-zinc-800"
-                                        wire:click="applyStatUsdt('sale_last_usdt')"
-                                    >
-                                        <span class="text-xs text-zinc-500 dark:text-zinc-400">{{ __('app.sale') }} · {{ __('app.last') }}</span>
-                                        <span class="text-sm font-medium text-zinc-900 dark:text-zinc-100">
-                                            {{ $this->formatUsdt($stat['sale_last_usdt'] ?? null) }} {{ __('app.usdt') }}
-                                            <span class="block text-xs font-normal text-zinc-500">{{ $this->formatIrrFromUsdt($stat['sale_last_usdt'] ?? null) }} {{ __('app.rial') }}</span>
-                                        </span>
-                                    </button>
-                                    <button
-                                        type="button"
-                                        class="flex w-full items-center justify-between gap-3 rounded-md px-1.5 py-1 text-start hover:bg-zinc-100 dark:hover:bg-zinc-800"
-                                        wire:click="applyStatUsdt('purchase_avg_usdt')"
-                                    >
-                                        <span class="text-xs text-zinc-500 dark:text-zinc-400">{{ __('app.purchase') }} · {{ __('app.avg') }}</span>
-                                        <span class="text-sm font-medium text-zinc-900 dark:text-zinc-100">
-                                            {{ $this->formatUsdt($stat['purchase_avg_usdt'] ?? null) }} {{ __('app.usdt') }}
-                                            <span class="block text-xs font-normal text-zinc-500">{{ $this->formatIrrFromUsdt($stat['purchase_avg_usdt'] ?? null) }} {{ __('app.rial') }}</span>
-                                        </span>
-                                    </button>
-                                    <button
-                                        type="button"
-                                        class="flex w-full items-center justify-between gap-3 rounded-md px-1.5 py-1 text-start hover:bg-zinc-100 dark:hover:bg-zinc-800"
-                                        wire:click="applyStatUsdt('sale_avg_usdt')"
-                                    >
-                                        <span class="text-xs text-zinc-500 dark:text-zinc-400">{{ __('app.sale') }} · {{ __('app.avg') }}</span>
-                                        <span class="text-sm font-medium text-zinc-900 dark:text-zinc-100">
-                                            {{ $this->formatUsdt($stat['sale_avg_usdt'] ?? null) }} {{ __('app.usdt') }}
-                                            <span class="block text-xs font-normal text-zinc-500">{{ $this->formatIrrFromUsdt($stat['sale_avg_usdt'] ?? null) }} {{ __('app.rial') }}</span>
-                                        </span>
-                                    </button>
-                                </div>
-                            @else
-                                <div class="text-sm text-zinc-500 dark:text-zinc-400">{{ __('app.item_usdt_prices_empty') }}</div>
-                            @endif
-                        </div>
-                    </template>
                 </div>
 
                 <flux:dropdown>
