@@ -442,17 +442,17 @@ new class extends Component
                 />
             </flux:tooltip>
 
-            <flux:tooltip content="{{ __('app.item_usdt_info') }}">
-                <flux:modal.trigger name="{{ $modalName }}">
-                    <flux:button
-                        size="xs"
-                        variant="primary"
-                        color="sky"
-                        icon="badge-dollar-sign"
-                        icon:variant="outline"
-                    />
-                </flux:modal.trigger>
-            </flux:tooltip>
+            <flux:modal.trigger name="{{ $modalName }}">
+                <flux:button
+                    size="xs"
+                    variant="primary"
+                    color="sky"
+                    icon="badge-dollar-sign"
+                    icon:variant="outline"
+                    tooltip="{{ __('app.item_usdt_info') }}"
+                    tooltip:position="top"
+                />
+            </flux:modal.trigger>
 
             @can('sales_item_fee')
                 <flux:tooltip content="{{ __('app.save') }}">
