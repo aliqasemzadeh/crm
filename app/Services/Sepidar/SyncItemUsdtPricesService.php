@@ -27,7 +27,13 @@ class SyncItemUsdtPricesService
             throw new \InvalidArgumentException("Fiscal year {$jalaliYear} was not found.");
         }
 
-        return $this->syncByFiscalYearId((int) $fiscalYear->FiscalYearID);
+        $fiscalYearId = (int) ($fiscalYear->FiscalYearID ?? $fiscalYear->FiscalYearId ?? $fiscalYear->getKey());
+
+        if ($fiscalYearId <= 0) {
+            throw new \InvalidArgumentException("Fiscal year {$jalaliYear} has an invalid ID.");
+        }
+
+        return $this->syncByFiscalYearId($fiscalYearId);
     }
 
     /**
@@ -53,29 +59,45 @@ class SyncItemUsdtPricesService
     {
         $synced = 0;
         $skipped = 0;
+        $lastId = 0;
 
-        InvoiceItem::query()
-            ->whereHas('invoice', fn ($q) => $q->where('FiscalYearRef', $fiscalYearId))
-            ->with('invoice:InvoiceId,Date')
-            ->orderBy('InvoiceItemID')
-            ->chunkById(500, function ($items) use (&$synced, &$skipped) {
-                foreach ($items as $item) {
-                    $date = $item->invoice?->Date;
-                    $amount = (float) ($item->NetPrice ?? 0);
+        while (true) {
+            $items = InvoiceItem::query()
+                ->select([
+                    'SLS.InvoiceItem.InvoiceItemID',
+                    'SLS.InvoiceItem.NetPrice',
+                    'SLS.Invoice.Date as document_date',
+                ])
+                ->join('SLS.Invoice', 'SLS.InvoiceItem.InvoiceRef', '=', 'SLS.Invoice.InvoiceId')
+                ->where('SLS.Invoice.FiscalYearRef', $fiscalYearId)
+                ->where('SLS.InvoiceItem.InvoiceItemID', '>', $lastId)
+                ->orderBy('SLS.InvoiceItem.InvoiceItemID')
+                ->limit(500)
+                ->get();
 
-                    if (! $date || $amount <= 0) {
-                        $skipped++;
+            if ($items->isEmpty()) {
+                break;
+            }
 
-                        continue;
-                    }
+            foreach ($items as $item) {
+                $date = $item->document_date;
+                $amount = (float) ($item->NetPrice ?? 0);
 
-                    if ($this->upsertPrice($item, $date, $amount)) {
-                        $synced++;
-                    } else {
-                        $skipped++;
-                    }
+                if (! $date || $amount <= 0) {
+                    $skipped++;
+
+                    continue;
                 }
-            }, 'InvoiceItemID');
+
+                if ($this->upsertPrice($item, $date, $amount)) {
+                    $synced++;
+                } else {
+                    $skipped++;
+                }
+            }
+
+            $lastId = (int) $items->last()->InvoiceItemID;
+        }
 
         return ['synced' => $synced, 'skipped' => $skipped];
     }
@@ -87,29 +109,51 @@ class SyncItemUsdtPricesService
     {
         $synced = 0;
         $skipped = 0;
+        $lastId = 0;
 
-        InventoryReceiptItem::query()
-            ->whereHas('receipt', fn ($q) => $q->where('FiscalYearRef', $fiscalYearId))
-            ->with('receipt:InventoryReceiptID,Date')
-            ->orderBy('InventoryReceiptItemID')
-            ->chunkById(500, function ($items) use (&$synced, &$skipped) {
-                foreach ($items as $item) {
-                    $date = $item->receipt?->Date;
-                    $amount = (float) ($item->Price ?? 0);
+        while (true) {
+            $items = InventoryReceiptItem::query()
+                ->select([
+                    'INV.InventoryReceiptItem.InventoryReceiptItemID',
+                    'INV.InventoryReceiptItem.Price',
+                    'INV.InventoryReceipt.Date as document_date',
+                ])
+                ->join(
+                    'INV.InventoryReceipt',
+                    'INV.InventoryReceiptItem.InventoryReceiptRef',
+                    '=',
+                    'INV.InventoryReceipt.InventoryReceiptID'
+                )
+                ->where('INV.InventoryReceipt.FiscalYearRef', $fiscalYearId)
+                ->where('INV.InventoryReceipt.IsReturn', 0)
+                ->where('INV.InventoryReceiptItem.InventoryReceiptItemID', '>', $lastId)
+                ->orderBy('INV.InventoryReceiptItem.InventoryReceiptItemID')
+                ->limit(500)
+                ->get();
 
-                    if (! $date || $amount <= 0) {
-                        $skipped++;
+            if ($items->isEmpty()) {
+                break;
+            }
 
-                        continue;
-                    }
+            foreach ($items as $item) {
+                $date = $item->document_date;
+                $amount = (float) ($item->Price ?? 0);
 
-                    if ($this->upsertPrice($item, $date, $amount)) {
-                        $synced++;
-                    } else {
-                        $skipped++;
-                    }
+                if (! $date || $amount <= 0) {
+                    $skipped++;
+
+                    continue;
                 }
-            }, 'InventoryReceiptItemID');
+
+                if ($this->upsertPrice($item, $date, $amount)) {
+                    $synced++;
+                } else {
+                    $skipped++;
+                }
+            }
+
+            $lastId = (int) $items->last()->InventoryReceiptItemID;
+        }
 
         return ['synced' => $synced, 'skipped' => $skipped];
     }

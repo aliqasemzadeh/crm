@@ -41,6 +41,7 @@ class SyncItemUsdtPricesCommand extends Command
             return self::FAILURE;
         }
 
+        $this->info("FiscalYearID: {$result['fiscal_year_id']}");
         $this->info("Invoices synced: {$result['invoices']}");
         $this->info("Receipts synced: {$result['receipts']}");
         $this->info("Skipped: {$result['skipped']}");
