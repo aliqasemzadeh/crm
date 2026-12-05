@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\CurrencyRate;
 use App\Models\Sepidar\Local\INV\Cluster;
 use Flux\Flux;
 use Livewire\Attributes\Computed;
@@ -25,6 +26,12 @@ return new #[Layout('layouts.panels.sale')] class extends Component
         $this->authorize('sales_item_fee');
         $this->dispatch('panels.sale.quick-pricing.save-all');
         Flux::toast(__('app.saved_successfully', ['name' => __('app.quick_pricing')]));
+    }
+
+    #[Computed]
+    public function rateIrr(): int
+    {
+        return (int) (CurrencyRate::getRate(now()) ?? 0);
     }
 
     #[Computed]
@@ -69,6 +76,11 @@ return new #[Layout('layouts.panels.sale')] class extends Component
             <div>
                 <flux:heading size="xl" level="1">{{ __('app.quick_pricing') }}</flux:heading>
                 <flux:subheading size="lg">{{ __('app.quick_pricing_description') }}</flux:subheading>
+                @if ($this->rateIrr > 0)
+                    <flux:text class="mt-2 text-emerald-600 dark:text-emerald-400">
+                        {{ __('app.today_usdt_rate', ['rate' => number_format($this->rateIrr)]) }}
+                    </flux:text>
+                @endif
             </div>
 
             <div class="w-full max-w-md">

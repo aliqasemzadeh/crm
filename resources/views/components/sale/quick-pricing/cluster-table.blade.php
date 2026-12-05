@@ -1,7 +1,9 @@
 <?php
 
+use App\Models\CurrencyRate;
 use App\Models\Sepidar\INV\Item;
 use App\Models\Sepidar\Local\INV\Cluster;
+use App\Models\Sepidar\Local\ItemUsdtPriceStat;
 use App\Models\Sepidar\SLS\PriceNoteItem;
 use Livewire\Attributes\Computed;
 use Livewire\Component;
@@ -17,20 +19,28 @@ new class extends Component
     {
         $cluster = Cluster::query()
             ->whereKey($this->clusterId)
-            ->first(['id', 'available_item_refs', 'item_refs']);
+            ->first(['id', 'item_refs']);
 
         if (! $cluster) {
             return ['total' => 0, 'refs' => collect()];
         }
 
+        $refs = collect($cluster->item_refs ?? [])
+            ->map(fn ($id) => (int) $id)
+            ->filter()
+            ->unique()
+            ->values();
+
         return [
-            'total' => count($cluster->item_refs ?? []),
-            'refs' => collect($cluster->available_item_refs ?? [])
-                ->map(fn ($id) => (int) $id)
-                ->filter()
-                ->unique()
-                ->values(),
+            'total' => $refs->count(),
+            'refs' => $refs,
         ];
+    }
+
+    #[Computed]
+    public function rateIrr(): int
+    {
+        return (int) (CurrencyRate::getRate(now()) ?? 0);
     }
 
     #[Computed]
@@ -52,14 +62,40 @@ new class extends Component
             ->get(['PriceNoteItemID', 'ItemRef', 'Fee'])
             ->keyBy('ItemRef');
 
-        return $items->map(function (Item $item) use ($priceNotes) {
+        $stats = ItemUsdtPriceStat::query()
+            ->whereIn('item_id', $refs->all())
+            ->get()
+            ->keyBy(fn (ItemUsdtPriceStat $row) => (int) $row->item_id);
+
+        return $items->map(function (Item $item) use ($priceNotes, $stats) {
             $note = $priceNotes->get($item->ItemID);
+            $stat = $stats->get((int) $item->ItemID);
 
             return [
                 'id' => (int) $item->ItemID,
                 'title' => (string) $item->Title,
                 'code' => (string) $item->Code,
                 'fee' => (int) ($note?->Fee ?? 0),
+                'stat' => $stat ? [
+                    'purchase_avg_usdt' => $stat->purchase_avg_usdt !== null ? (float) $stat->purchase_avg_usdt : null,
+                    'purchase_min_usdt' => $stat->purchase_min_usdt !== null ? (float) $stat->purchase_min_usdt : null,
+                    'purchase_max_usdt' => $stat->purchase_max_usdt !== null ? (float) $stat->purchase_max_usdt : null,
+                    'purchase_first_usdt' => $stat->purchase_first_usdt !== null ? (float) $stat->purchase_first_usdt : null,
+                    'purchase_last_usdt' => $stat->purchase_last_usdt !== null ? (float) $stat->purchase_last_usdt : null,
+                    'purchase_min_date' => $stat->purchase_min_date?->format('Y-m-d'),
+                    'purchase_max_date' => $stat->purchase_max_date?->format('Y-m-d'),
+                    'purchase_first_date' => $stat->purchase_first_date?->format('Y-m-d'),
+                    'purchase_last_date' => $stat->purchase_last_date?->format('Y-m-d'),
+                    'sale_avg_usdt' => $stat->sale_avg_usdt !== null ? (float) $stat->sale_avg_usdt : null,
+                    'sale_min_usdt' => $stat->sale_min_usdt !== null ? (float) $stat->sale_min_usdt : null,
+                    'sale_max_usdt' => $stat->sale_max_usdt !== null ? (float) $stat->sale_max_usdt : null,
+                    'sale_first_usdt' => $stat->sale_first_usdt !== null ? (float) $stat->sale_first_usdt : null,
+                    'sale_last_usdt' => $stat->sale_last_usdt !== null ? (float) $stat->sale_last_usdt : null,
+                    'sale_min_date' => $stat->sale_min_date?->format('Y-m-d'),
+                    'sale_max_date' => $stat->sale_max_date?->format('Y-m-d'),
+                    'sale_first_date' => $stat->sale_first_date?->format('Y-m-d'),
+                    'sale_last_date' => $stat->sale_last_date?->format('Y-m-d'),
+                ] : null,
             ];
         });
     }
@@ -84,18 +120,29 @@ new class extends Component
 };
 ?>
 
-<flux:card class="mb-4" wire:key="quick-pricing-cluster-card-{{ $clusterId }}">
+<flux:card
+    class="mb-4"
+    wire:key="quick-pricing-cluster-card-{{ $clusterId }}"
+    x-data
+    x-on:quick-pricing-focus-next.window="
+        const current = Number($event.detail?.itemId ?? 0);
+        if (!current) return;
+        const inputs = [...$el.querySelectorAll('[data-quick-fee-input]')];
+        const idx = inputs.findIndex((el) => Number(el.dataset.quickFeeInput) === current);
+        if (idx < 0 || idx >= inputs.length - 1) return;
+        const next = inputs[idx + 1];
+        next.focus();
+        if (typeof next.select === 'function') next.select();
+    "
+>
     <div class="mb-4 flex items-center justify-between gap-3">
         <div>
             <flux:heading size="lg">{{ $clusterTitle }}</flux:heading>
             <flux:text>
-                @if ($this->clusterMeta['total'] > $this->rows->count())
-                    {{ __('app.item_cluster_items_count', [
-                        'available' => number_format($this->rows->count()),
-                        'total' => number_format($this->clusterMeta['total']),
-                    ]) }}
-                @else
-                    {{ __('app.quick_pricing_cluster_items_count', ['count' => $this->rows->count()]) }}
+                {{ __('app.quick_pricing_cluster_items_count', ['count' => $this->rows->count()]) }}
+                @if ($this->rateIrr > 0)
+                    <span class="mx-1 text-zinc-400">·</span>
+                    {{ __('app.today_usdt_rate', ['rate' => number_format($this->rateIrr)]) }}
                 @endif
             </flux:text>
         </div>
@@ -115,6 +162,8 @@ new class extends Component
                     :title="$row['title']"
                     :code="$row['code']"
                     :initial-fee="$row['fee']"
+                    :rate-irr="$this->rateIrr"
+                    :stat="$row['stat']"
                     :key="'quick-price-'.$clusterId.'-'.$row['id']"
                 />
             @empty
