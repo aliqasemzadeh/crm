@@ -1009,6 +1009,99 @@ class SyncItemUsdtPricesService
     }
 
     /**
+     * Ensure USDT unit prices + stats exist for one Sepidar item.
+     * Fast path when ItemUsdtPriceStat already exists; otherwise calculate then rebuild.
+     *
+     * @return array{ready: bool, calculated: bool, items: int, stats_rebuilt: int}
+     */
+    public function ensureItemUsdtData(int $itemId): array
+    {
+        if ($itemId <= 0) {
+            return ['ready' => false, 'calculated' => false, 'items' => 0, 'stats_rebuilt' => 0];
+        }
+
+        $statExists = ItemUsdtPriceStat::query()->where('item_id', $itemId)->exists();
+        $priceExists = ItemUsdtPrice::query()->where('item_ref', $itemId)->exists();
+
+        if ($statExists && $priceExists) {
+            return ['ready' => true, 'calculated' => false, 'items' => 0, 'stats_rebuilt' => 0];
+        }
+
+        CurrencyRate::forgetRateCache(now());
+
+        $reasons = $this->emptyReasons();
+        $touchedItemRefs = [];
+        $synced = 0;
+
+        $invoiceItems = InvoiceItem::query()
+            ->select([
+                'SLS.InvoiceItem.InvoiceItemID',
+                'SLS.InvoiceItem.ItemRef',
+                'SLS.InvoiceItem.Fee',
+                'SLS.Invoice.Date as document_date',
+            ])
+            ->join('SLS.Invoice', 'SLS.InvoiceItem.InvoiceRef', '=', 'SLS.Invoice.InvoiceId')
+            ->where('SLS.InvoiceItem.ItemRef', $itemId)
+            ->orderBy('SLS.InvoiceItem.InvoiceItemID')
+            ->get();
+
+        foreach ($invoiceItems as $item) {
+            if ($this->processItem(
+                ItemUsdtPrice::TYPE_INVOICE_ITEM,
+                (int) $item->InvoiceItemID,
+                $itemId,
+                $item->document_date,
+                (float) ($item->Fee ?? 0),
+                $reasons,
+                $touchedItemRefs
+            )) {
+                $synced++;
+            }
+        }
+
+        $receiptItems = InventoryReceiptItem::query()
+            ->select([
+                'INV.InventoryReceiptItem.InventoryReceiptItemID',
+                'INV.InventoryReceiptItem.ItemRef',
+                'INV.InventoryReceiptItem.Fee',
+                'INV.InventoryReceipt.Date as document_date',
+            ])
+            ->join(
+                'INV.InventoryReceipt',
+                'INV.InventoryReceiptItem.InventoryReceiptRef',
+                '=',
+                'INV.InventoryReceipt.InventoryReceiptID'
+            )
+            ->where('INV.InventoryReceiptItem.ItemRef', $itemId)
+            ->where('INV.InventoryReceipt.IsReturn', 0)
+            ->orderBy('INV.InventoryReceiptItem.InventoryReceiptItemID')
+            ->get();
+
+        foreach ($receiptItems as $item) {
+            if ($this->processItem(
+                ItemUsdtPrice::TYPE_INVENTORY_RECEIPT_ITEM,
+                (int) $item->InventoryReceiptItemID,
+                $itemId,
+                $item->document_date,
+                (float) ($item->Fee ?? 0),
+                $reasons,
+                $touchedItemRefs
+            )) {
+                $synced++;
+            }
+        }
+
+        $statsRebuilt = $this->rebuildStatsForItems([$itemId]);
+
+        return [
+            'ready' => true,
+            'calculated' => true,
+            'items' => $synced,
+            'stats_rebuilt' => $statsRebuilt,
+        ];
+    }
+
+    /**
      * Ensure incremental cursors are at least at the global max Sepidar IDs already synced.
      */
     protected function advanceLastRecordCursors(): void

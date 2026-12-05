@@ -1,5 +1,4 @@
 @php
-    $stat = $item?->usdtPriceStat;
     $formatUsdt = static fn ($value) => $value !== null ? number_format((float) $value, 2) : '—';
     $formatDate = static function ($date) {
         if (! $date) {

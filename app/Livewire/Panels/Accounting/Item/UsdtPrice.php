@@ -4,6 +4,7 @@ namespace App\Livewire\Panels\Accounting\Item;
 
 use App\Models\Sepidar\INV\Item;
 use App\Models\Sepidar\Local\ItemUsdtPrice;
+use App\Models\Sepidar\Local\ItemUsdtPriceStat;
 use App\Services\Sepidar\SyncItemUsdtPricesService;
 use Flux\Flux;
 use Livewire\Attributes\Computed;
@@ -14,21 +15,33 @@ class UsdtPrice extends Component
 {
     public ?Item $item = null;
 
+    public ?ItemUsdtPriceStat $stat = null;
+
     #[On('panels.accounting.item.usdt-price.assign-data')]
     public function assignData(int $id): void
     {
         $this->authorize('accounting_profit_index');
 
-        $this->item = Item::query()
-            ->with('usdtPriceStat')
-            ->findOrFail($id);
+        $service = app(SyncItemUsdtPricesService::class);
+
+        $this->item = Item::query()->findOrFail($id);
+
+        $result = $service->ensureItemUsdtData((int) $this->item->ItemID);
+
+        $this->stat = ItemUsdtPriceStat::query()
+            ->where('item_id', $this->item->ItemID)
+            ->first();
 
         unset($this->recentPrices);
+
+        if ($result['calculated']) {
+            Flux::toast(__('app.usdt_price_updated'));
+        }
 
         Flux::modal('panels.accounting.item.usdt-price.modal')->show();
     }
 
-    public function rebuildStats(SyncItemUsdtPricesService $service): void
+    public function rebuildStats(): void
     {
         $this->authorize('accounting_profit_index');
 
@@ -36,11 +49,10 @@ class UsdtPrice extends Component
             return;
         }
 
-        $hasPrices = ItemUsdtPrice::query()
-            ->where('item_ref', $this->item->ItemID)
-            ->exists();
+        $service = app(SyncItemUsdtPricesService::class);
+        $result = $service->ensureItemUsdtData((int) $this->item->ItemID);
 
-        if (! $hasPrices) {
+        if ($result['items'] === 0 && ! ItemUsdtPrice::query()->where('item_ref', $this->item->ItemID)->exists()) {
             Flux::toast(__('app.item_usdt_prices_empty'), variant: 'danger');
 
             return;
@@ -48,7 +60,10 @@ class UsdtPrice extends Component
 
         $service->rebuildStatsForItems([(int) $this->item->ItemID]);
 
-        $this->item->load('usdtPriceStat');
+        $this->stat = ItemUsdtPriceStat::query()
+            ->where('item_id', $this->item->ItemID)
+            ->first();
+
         unset($this->recentPrices);
 
         Flux::toast(__('app.item_usdt_stats_rebuilt'));
