@@ -328,19 +328,6 @@ new class extends Component
     </flux:table.cell>
     <flux:table.cell class="whitespace-nowrap">
         <div class="flex items-center gap-1">
-            <flux:tooltip content="{{ __('app.update_usdt_price') }}">
-                <flux:button
-                    size="xs"
-                    variant="primary"
-                    color="emerald"
-                    icon="refresh-cw"
-                    icon:variant="outline"
-                    wire:click="refreshUsdtStats"
-                    wire:loading.attr="disabled"
-                    wire:target="refreshUsdtStats"
-                />
-            </flux:tooltip>
-
             <flux:modal.trigger name="{{ $modalName }}">
                 <flux:button
                     size="xs"
