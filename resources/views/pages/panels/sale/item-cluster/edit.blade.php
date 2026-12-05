@@ -3,6 +3,7 @@
 use App\Models\Sepidar\INV\Item;
 use App\Models\Sepidar\Local\INV\Cluster;
 use Flux\Flux;
+use Illuminate\Support\Collection;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Layout;
 use Livewire\Component;
@@ -131,13 +132,16 @@ return new #[Layout('layouts.panels.sale')] class extends Component
             ->get(['ItemID', 'Title', 'Code'])
             ->keyBy('ItemID');
 
-        return $refs->map(function (int $itemId) use ($items) {
+        $inStock = $this->inStockIds($refs->all());
+
+        return $refs->map(function (int $itemId) use ($items, $inStock) {
             $item = $items->get($itemId);
 
             return [
                 'id' => $itemId,
                 'title' => (string) ($item?->Title ?? __('app.not_specified')),
                 'code' => (string) ($item?->Code ?? ''),
+                'in_stock' => $inStock->has($itemId),
             ];
         });
     }
@@ -153,7 +157,7 @@ return new #[Layout('layouts.panels.sale')] class extends Component
             ->map(fn ($id) => (int) $id)
             ->all();
 
-        return Item::query()
+        $items = Item::query()
             ->with('image')
             ->where(function ($query) {
                 $query->where('Title', 'like', '%'.$this->search.'%')
@@ -165,6 +169,38 @@ return new #[Layout('layouts.panels.sale')] class extends Component
             ->orderBy('Title')
             ->limit(15)
             ->get();
+
+        $inStock = $this->inStockIds($items->pluck('ItemID')->all());
+
+        return $items->map(function (Item $item) use ($inStock) {
+            $item->setAttribute('in_stock', $inStock->has((int) $item->ItemID));
+
+            return $item;
+        });
+    }
+
+    /**
+     * @param  array<int, int|string>  $itemIds
+     * @return Collection<int, int>
+     */
+    protected function inStockIds(array $itemIds): Collection
+    {
+        $ids = collect($itemIds)
+            ->map(fn ($id) => (int) $id)
+            ->filter()
+            ->unique()
+            ->values();
+
+        if ($ids->isEmpty()) {
+            return collect();
+        }
+
+        return Item::query()
+            ->whereIn('ItemID', $ids->all())
+            ->whereInStock((string) config('sepidar.FiscalYearRef'))
+            ->pluck('ItemID')
+            ->map(fn ($id) => (int) $id)
+            ->flip();
     }
 };
 ?>
@@ -219,15 +255,20 @@ return new #[Layout('layouts.panels.sale')] class extends Component
 
                 @foreach ($this->searchItems as $item)
                     <flux:select.option value="{{ $item->ItemID }}" wire:key="cluster-edit-search-{{ $item->ItemID }}">
-                        <div class="flex items-center gap-2">
+                        <div class="flex items-center gap-2 {{ $item->in_stock ? '' : 'text-red-600 dark:text-red-400' }}">
                             @if($item->image?->Thumbnail || $item->image?->Image)
                                 <img src="data:image/jpeg;base64,{{ base64_encode($item->image?->Thumbnail ?? $item->image?->Image) }}" class="size-6 rounded object-cover" />
                             @else
-                                <flux:icon.package variant="mini" class="text-zinc-400" />
+                                <flux:icon.package variant="mini" class="{{ $item->in_stock ? 'text-zinc-400' : 'text-red-500' }}" />
                             @endif
                             <div>
-                                <div class="text-sm">{{ $item->Title }}</div>
-                                <div class="text-xs text-zinc-500">{{ $item->Code }}</div>
+                                <div class="text-sm {{ $item->in_stock ? '' : 'font-medium text-red-600 dark:text-red-400' }}">{{ $item->Title }}</div>
+                                <div class="text-xs {{ $item->in_stock ? 'text-zinc-500' : 'text-red-500/80' }}">
+                                    {{ $item->Code }}
+                                    @unless ($item->in_stock)
+                                        · {{ __('app.out_of_stock') }}
+                                    @endunless
+                                </div>
                             </div>
                         </div>
                     </flux:select.option>
@@ -238,13 +279,21 @@ return new #[Layout('layouts.panels.sale')] class extends Component
                 <flux:table.columns>
                     <flux:table.column>{{ __('app.code') }}</flux:table.column>
                     <flux:table.column>{{ __('app.title') }}</flux:table.column>
+                    <flux:table.column>{{ __('app.stock') }}</flux:table.column>
                     <flux:table.column>{{ __('app.options') }}</flux:table.column>
                 </flux:table.columns>
                 <flux:table.rows>
                     @forelse ($this->items as $row)
-                        <flux:table.row wire:key="cluster-edit-row-{{ $row['id'] }}">
-                            <flux:table.cell>{{ $row['code'] }}</flux:table.cell>
-                            <flux:table.cell>{{ $row['title'] }}</flux:table.cell>
+                        <flux:table.row wire:key="cluster-edit-row-{{ $row['id'] }}" class="{{ $row['in_stock'] ? '' : 'bg-red-50 dark:bg-red-950/30' }}">
+                            <flux:table.cell class="{{ $row['in_stock'] ? '' : 'text-red-600 dark:text-red-400' }}">{{ $row['code'] }}</flux:table.cell>
+                            <flux:table.cell class="{{ $row['in_stock'] ? '' : 'font-medium text-red-600 dark:text-red-400' }}">{{ $row['title'] }}</flux:table.cell>
+                            <flux:table.cell>
+                                @if ($row['in_stock'])
+                                    <flux:badge color="green" size="sm">{{ __('app.item_stock') }}</flux:badge>
+                                @else
+                                    <flux:badge color="red" size="sm">{{ __('app.out_of_stock') }}</flux:badge>
+                                @endif
+                            </flux:table.cell>
                             <flux:table.cell>
                                 <flux:tooltip content="{{ __('app.delete') }}">
                                     <flux:button
@@ -261,7 +310,7 @@ return new #[Layout('layouts.panels.sale')] class extends Component
                         </flux:table.row>
                     @empty
                         <flux:table.row>
-                            <flux:table.cell colspan="3" class="text-center text-zinc-500">
+                            <flux:table.cell colspan="4" class="text-center text-zinc-500">
                                 {{ __('app.no_results') }}
                             </flux:table.cell>
                         </flux:table.row>
