@@ -54,8 +54,8 @@ new class extends Component
 
         $items = Item::query()
             ->whereIn('ItemID', $refs->all())
-            ->orderBy('Title')
-            ->get(['ItemID', 'Title', 'Code']);
+            ->get(['ItemID', 'Title', 'Code'])
+            ->keyBy('ItemID');
 
         $inStock = Item::query()
             ->whereIn('ItemID', $refs->all())
@@ -74,16 +74,17 @@ new class extends Component
             ->get()
             ->keyBy(fn (ItemUsdtPriceStat $row) => (int) $row->item_id);
 
-        return $items->map(function (Item $item) use ($priceNotes, $stats, $inStock) {
-            $note = $priceNotes->get($item->ItemID);
-            $stat = $stats->get((int) $item->ItemID);
+        return $refs->map(function (int $itemId) use ($items, $priceNotes, $stats, $inStock) {
+            $item = $items->get($itemId);
+            $note = $priceNotes->get($itemId);
+            $stat = $stats->get($itemId);
 
             return [
-                'id' => (int) $item->ItemID,
-                'title' => (string) $item->Title,
-                'code' => (string) $item->Code,
+                'id' => $itemId,
+                'title' => (string) ($item?->Title ?? __('app.not_specified')),
+                'code' => (string) ($item?->Code ?? ''),
                 'fee' => (int) ($note?->Fee ?? 0),
-                'in_stock' => $inStock->has((int) $item->ItemID),
+                'in_stock' => $inStock->has($itemId),
                 'stat' => $stat ? [
                     'purchase_avg_usdt' => $stat->purchase_avg_usdt !== null ? (float) $stat->purchase_avg_usdt : null,
                     'purchase_min_usdt' => $stat->purchase_min_usdt !== null ? (float) $stat->purchase_min_usdt : null,

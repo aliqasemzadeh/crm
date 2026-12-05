@@ -1,9 +1,11 @@
 <?php
 
+use App\Models\Sepidar\GNR\Grouping;
 use App\Models\Sepidar\INV\Item;
 use App\Models\Sepidar\Local\INV\Cluster;
 use Flux\Flux;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Cache;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Layout;
 use Livewire\Component;
@@ -19,6 +21,8 @@ return new #[Layout('layouts.panels.sale')] class extends Component
     public bool $is_active = true;
 
     public string $search = '';
+
+    public string $groupingFilter = '';
 
     public mixed $selectedItemId = null;
 
@@ -55,6 +59,11 @@ return new #[Layout('layouts.panels.sale')] class extends Component
         ]);
 
         Flux::toast(__('app.saved_successfully', ['name' => __('app.item_cluster')]));
+    }
+
+    public function updatedGroupingFilter(): void
+    {
+        unset($this->searchItems);
     }
 
     public function updatedSelectedItemId(mixed $value): void
@@ -94,6 +103,37 @@ return new #[Layout('layouts.panels.sale')] class extends Component
         unset($this->searchItems, $this->items);
 
         Flux::toast(__('app.saved_successfully', ['name' => __('app.items')]));
+    }
+
+    public function sortItems(string $id, int $position): void
+    {
+        $this->authorize('sales_item_cluster_edit');
+
+        $itemId = (int) $id;
+        $refs = collect($this->cluster->item_refs ?? [])
+            ->map(fn ($ref) => (int) $ref)
+            ->filter()
+            ->unique()
+            ->values()
+            ->all();
+
+        $currentIndex = array_search($itemId, $refs, true);
+
+        if ($currentIndex === false) {
+            return;
+        }
+
+        $moved = $refs[$currentIndex];
+        unset($refs[$currentIndex]);
+        $refs = array_values($refs);
+        array_splice($refs, $position, 0, [$moved]);
+        $refs = array_values($refs);
+
+        $this->cluster->update(['item_refs' => $refs]);
+        $this->cluster->refresh();
+        unset($this->items);
+
+        Flux::toast(__('app.saved_successfully', ['name' => __('app.sort_order')]));
     }
 
     public function removeItem(int $itemId): void
@@ -179,6 +219,25 @@ return new #[Layout('layouts.panels.sale')] class extends Component
     }
 
     #[Computed]
+    public function groupings()
+    {
+        $rows = Cache::remember('sale_item_root_groupings_filter_v1', now()->addHours(6), function () {
+            return Grouping::query()
+                ->whereNull('ParentGroupRef')
+                ->where('EntityType', 'SG.Inventory.ItemManagement.Common.ItemCodingGroup')
+                ->orderBy('Title')
+                ->get(['GroupingID', 'Title'])
+                ->map(fn (Grouping $grouping) => [
+                    'GroupingID' => $grouping->GroupingID,
+                    'Title' => $grouping->Title,
+                ])
+                ->all();
+        });
+
+        return collect($rows);
+    }
+
+    #[Computed]
     public function searchItems()
     {
         if (mb_strlen($this->search) < 2) {
@@ -198,17 +257,32 @@ return new #[Layout('layouts.panels.sale')] class extends Component
                     ->orWhere('IranCode', 'like', '%'.$this->search.'%');
             })
             ->when($selected !== [], fn ($query) => $query->whereNotIn('ItemID', $selected))
+            ->when($this->groupingFilter !== '', function ($query) {
+                $grouping = Grouping::query()->find((int) $this->groupingFilter);
+                if (! $grouping) {
+                    return;
+                }
+
+                $query->whereIn('CodingGroupRef', $grouping->getAllChildrenIds());
+            })
             ->orderBy('Title')
-            ->limit(15)
+            ->limit(40)
             ->get();
 
         $inStock = $this->inStockIds($items->pluck('ItemID')->all());
 
-        return $items->map(function (Item $item) use ($inStock) {
-            $item->setAttribute('in_stock', $inStock->has((int) $item->ItemID));
+        return $items
+            ->map(function (Item $item) use ($inStock) {
+                $item->setAttribute('in_stock', $inStock->has((int) $item->ItemID));
 
-            return $item;
-        });
+                return $item;
+            })
+            ->sortBy([
+                fn (Item $item) => $item->in_stock ? 0 : 1,
+                fn (Item $item) => mb_strtolower((string) $item->Title),
+            ])
+            ->values()
+            ->take(15);
     }
 
     /**
@@ -290,49 +364,77 @@ return new #[Layout('layouts.panels.sale')] class extends Component
                 @endif
             </div>
 
-            <flux:select
-                wire:model.live="selectedItemId"
-                variant="combobox"
-                :filter="false"
-                :placeholder="__('app.search_placeholder')"
-                label="{{ __('app.add_item') }}"
-            >
-                <x-slot name="input">
-                    <flux:select.input wire:model.live.debounce.400ms="search" />
-                </x-slot>
+            <div class="grid gap-3 sm:grid-cols-2">
+                <flux:select
+                    wire:model.live="groupingFilter"
+                    searchable
+                    label="{{ __('app.main_grouping') }}"
+                    placeholder="{{ __('app.all_groupings') }}"
+                >
+                    <flux:select.option value="">{{ __('app.all_groupings') }}</flux:select.option>
+                    @foreach ($this->groupings as $grouping)
+                        <flux:select.option value="{{ $grouping['GroupingID'] }}">
+                            {{ $grouping['Title'] }}
+                        </flux:select.option>
+                    @endforeach
+                </flux:select>
 
-                @foreach ($this->searchItems as $item)
-                    <flux:select.option value="{{ $item->ItemID }}" wire:key="cluster-edit-search-{{ $item->ItemID }}">
-                        <div class="flex items-center gap-2 {{ $item->in_stock ? '' : 'text-rose-700 dark:text-rose-300' }}">
-                            @if($item->image?->Thumbnail || $item->image?->Image)
-                                <img src="data:image/jpeg;base64,{{ base64_encode($item->image?->Thumbnail ?? $item->image?->Image) }}" class="size-6 rounded object-cover" />
-                            @else
-                                <flux:icon.package variant="mini" class="{{ $item->in_stock ? 'text-zinc-400' : 'text-rose-500 dark:text-rose-400' }}" />
-                            @endif
-                            <div>
-                                <div class="text-sm {{ $item->in_stock ? '' : 'font-medium text-rose-700 dark:text-rose-300' }}">{{ $item->Title }}</div>
-                                <div class="text-xs {{ $item->in_stock ? 'text-zinc-500' : 'text-rose-600/80 dark:text-rose-400/80' }}">
-                                    {{ $item->Code }}
-                                    @unless ($item->in_stock)
-                                        · {{ __('app.out_of_stock') }}
-                                    @endunless
+                <flux:select
+                    wire:model.live="selectedItemId"
+                    variant="combobox"
+                    :filter="false"
+                    :placeholder="__('app.search_placeholder')"
+                    label="{{ __('app.add_item') }}"
+                >
+                    <x-slot name="input">
+                        <flux:select.input wire:model.live.debounce.400ms="search" />
+                    </x-slot>
+
+                    @foreach ($this->searchItems as $item)
+                        <flux:select.option value="{{ $item->ItemID }}" wire:key="cluster-edit-search-{{ $item->ItemID }}">
+                            <div class="flex items-center gap-2 {{ $item->in_stock ? '' : 'text-rose-700 dark:text-rose-300' }}">
+                                @if($item->image?->Thumbnail || $item->image?->Image)
+                                    <img src="data:image/jpeg;base64,{{ base64_encode($item->image?->Thumbnail ?? $item->image?->Image) }}" class="size-6 rounded object-cover" />
+                                @else
+                                    <flux:icon.package variant="mini" class="{{ $item->in_stock ? 'text-zinc-400' : 'text-rose-500 dark:text-rose-400' }}" />
+                                @endif
+                                <div>
+                                    <div class="text-sm {{ $item->in_stock ? '' : 'font-medium text-rose-700 dark:text-rose-300' }}">{{ $item->Title }}</div>
+                                    <div class="text-xs {{ $item->in_stock ? 'text-zinc-500' : 'text-rose-600/80 dark:text-rose-400/80' }}">
+                                        {{ $item->Code }}
+                                        @unless ($item->in_stock)
+                                            · {{ __('app.out_of_stock') }}
+                                        @endunless
+                                    </div>
                                 </div>
                             </div>
-                        </div>
-                    </flux:select.option>
-                @endforeach
-            </flux:select>
+                        </flux:select.option>
+                    @endforeach
+                </flux:select>
+            </div>
 
             <flux:table>
                 <flux:table.columns>
+                    <flux:table.column class="w-10"></flux:table.column>
                     <flux:table.column>{{ __('app.code') }}</flux:table.column>
                     <flux:table.column>{{ __('app.title') }}</flux:table.column>
                     <flux:table.column>{{ __('app.stock') }}</flux:table.column>
                     <flux:table.column>{{ __('app.options') }}</flux:table.column>
                 </flux:table.columns>
-                <flux:table.rows>
+                <flux:table.rows wire:sort="sortItems">
                     @forelse ($this->items as $row)
-                        <flux:table.row wire:key="cluster-edit-row-{{ $row['id'] }}" class="{{ $row['in_stock'] ? '' : 'bg-rose-50 dark:bg-rose-500/10' }}">
+                        <flux:table.row
+                            wire:key="cluster-edit-row-{{ $row['id'] }}"
+                            wire:sort:item="{{ $row['id'] }}"
+                            class="{{ $row['in_stock'] ? '' : 'bg-rose-50 dark:bg-rose-500/10' }}"
+                        >
+                            <flux:table.cell>
+                                <flux:tooltip content="{{ __('app.sort_order') }}">
+                                    <button type="button" wire:sort:handle class="cursor-grab p-1 text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-300">
+                                        <flux:icon name="grip-vertical" variant="micro" />
+                                    </button>
+                                </flux:tooltip>
+                            </flux:table.cell>
                             <flux:table.cell class="{{ $row['in_stock'] ? '' : 'text-rose-700 dark:text-rose-300' }}">{{ $row['code'] }}</flux:table.cell>
                             <flux:table.cell class="{{ $row['in_stock'] ? '' : 'font-medium text-rose-700 dark:text-rose-300' }}">{{ $row['title'] }}</flux:table.cell>
                             <flux:table.cell>
@@ -343,22 +445,24 @@ return new #[Layout('layouts.panels.sale')] class extends Component
                                 @endif
                             </flux:table.cell>
                             <flux:table.cell>
-                                <flux:tooltip content="{{ __('app.delete') }}">
-                                    <flux:button
-                                        size="xs"
-                                        variant="primary"
-                                        color="red"
-                                        icon="trash"
-                                        icon:variant="outline"
-                                        wire:click="removeItem({{ $row['id'] }})"
-                                        wire:confirm="{{ __('app.are_you_sure') }}"
-                                    />
-                                </flux:tooltip>
+                                <div wire:sort:ignore>
+                                    <flux:tooltip content="{{ __('app.delete') }}">
+                                        <flux:button
+                                            size="xs"
+                                            variant="primary"
+                                            color="red"
+                                            icon="trash"
+                                            icon:variant="outline"
+                                            wire:click="removeItem({{ $row['id'] }})"
+                                            wire:confirm="{{ __('app.are_you_sure') }}"
+                                        />
+                                    </flux:tooltip>
+                                </div>
                             </flux:table.cell>
                         </flux:table.row>
                     @empty
                         <flux:table.row>
-                            <flux:table.cell colspan="4" class="text-center text-zinc-500">
+                            <flux:table.cell colspan="5" class="text-center text-zinc-500">
                                 {{ __('app.no_results') }}
                             </flux:table.cell>
                         </flux:table.row>
