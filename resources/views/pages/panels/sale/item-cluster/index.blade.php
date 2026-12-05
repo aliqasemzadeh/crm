@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\Sepidar\INV\Item;
 use App\Models\Sepidar\Local\INV\Cluster;
 use Flux\Flux;
 use Livewire\Attributes\Computed;
@@ -43,6 +44,47 @@ return new #[Layout('layouts.panels.sale')] class extends Component
             })
             ->orderByDesc('id')
             ->paginate(20);
+    }
+
+    public function removeOutOfStockItems(int $id): void
+    {
+        $this->authorize('sales_item_cluster_edit');
+
+        $cluster = Cluster::query()->findOrFail($id);
+
+        $refs = collect($cluster->item_refs ?? [])
+            ->map(fn ($itemId) => (int) $itemId)
+            ->filter()
+            ->unique()
+            ->values();
+
+        if ($refs->isEmpty()) {
+            Flux::toast(__('app.no_out_of_stock_items_to_remove'));
+
+            return;
+        }
+
+        $inStock = Item::query()
+            ->whereIn('ItemID', $refs->all())
+            ->whereInStock((string) config('sepidar.FiscalYearRef'))
+            ->pluck('ItemID')
+            ->map(fn ($itemId) => (int) $itemId)
+            ->flip();
+
+        $kept = $refs->filter(fn (int $itemId) => $inStock->has($itemId))->values()->all();
+        $removed = $refs->count() - count($kept);
+
+        if ($removed < 1) {
+            Flux::toast(__('app.no_out_of_stock_items_to_remove'));
+
+            return;
+        }
+
+        $cluster->update(['item_refs' => $kept]);
+        $cluster->syncAvailableItemRefs();
+
+        Flux::toast(__('app.out_of_stock_items_removed', ['count' => number_format($removed)]));
+        unset($this->clusters);
     }
 
     public function delete(int $id): void
@@ -138,6 +180,19 @@ return new #[Layout('layouts.panels.sale')] class extends Component
                                     wire:navigate
                                 />
                             </flux:tooltip>
+                            @if ($cluster->itemCount() > $cluster->availableItemCount())
+                                <flux:tooltip content="{{ __('app.remove_out_of_stock_items') }}">
+                                    <flux:button
+                                        size="xs"
+                                        variant="primary"
+                                        color="rose"
+                                        icon="package-x"
+                                        icon:variant="outline"
+                                        wire:click="removeOutOfStockItems({{ $cluster->id }})"
+                                        wire:confirm="{{ __('app.are_you_sure') }}"
+                                    />
+                                </flux:tooltip>
+                            @endif
                         @endcan
                         @can('sales_item_cluster_delete')
                             <flux:tooltip content="{{ __('app.delete') }}">
