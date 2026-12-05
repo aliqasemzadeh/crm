@@ -4,6 +4,7 @@ namespace App\Livewire\Panels\Accounting\Invoice;
 
 use App\Enums\InvoiceReviewStatusEnum;
 use App\Models\Crm\InvoiceReview;
+use App\Models\Sepidar\Local\DocumentUsdtPrice;
 use App\Models\Sepidar\SLS\Invoice;
 use Flux\Flux;
 use Illuminate\Support\Facades\Cache;
@@ -145,16 +146,25 @@ class Index extends Component
                     $query->orderBy($this->sortBy, $this->sortDirection);
                 }
             })
-            ->paginate(20);
+            ->paginate(50);
+
+        $invoiceIds = $paginator->getCollection()->pluck('InvoiceId');
 
         $reviews = InvoiceReview::query()
             ->with('accountingReviewer')
-            ->whereIn('sepidar_invoice_id', $paginator->getCollection()->pluck('InvoiceId'))
+            ->whereIn('sepidar_invoice_id', $invoiceIds)
             ->get()
             ->keyBy('sepidar_invoice_id');
 
-        $paginator->getCollection()->each(function (Invoice $invoice) use ($reviews): void {
+        $usdtPrices = DocumentUsdtPrice::query()
+            ->where('document_type', DocumentUsdtPrice::TYPE_INVOICE)
+            ->whereIn('sepidar_document_id', $invoiceIds)
+            ->get()
+            ->keyBy('sepidar_document_id');
+
+        $paginator->getCollection()->each(function (Invoice $invoice) use ($reviews, $usdtPrices): void {
             $invoice->setRelation('review', $reviews->get($invoice->InvoiceId));
+            $invoice->setRelation('documentUsdtPrice', $usdtPrices->get($invoice->InvoiceId));
         });
 
         return $paginator;

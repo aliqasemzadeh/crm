@@ -3,6 +3,7 @@
 namespace App\Livewire\Panels\Accounting\InventoryReceipt;
 
 use App\Models\Sepidar\INV\InventoryReceipt;
+use App\Models\Sepidar\Local\DocumentUsdtPrice;
 use Illuminate\Support\Facades\Cache;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Layout;
@@ -65,11 +66,11 @@ class Index extends Component
     #[Computed]
     public function receipts()
     {
-        return InventoryReceipt::query()
+        $paginator = InventoryReceipt::query()
             ->with('dl')
             ->when($this->search, function ($query) {
                 $query->where(function ($q) {
-                    $q->where('Number', 'like', '%' . $this->search . '%');
+                    $q->where('Number', 'like', '%'.$this->search.'%');
                 });
             })
             ->tap(function ($query) {
@@ -77,7 +78,21 @@ class Index extends Component
                     $query->orderBy($this->sortBy, $this->sortDirection);
                 }
             })
-            ->paginate(100);
+            ->paginate(50);
+
+        $receiptIds = $paginator->getCollection()->pluck('InventoryReceiptID');
+
+        $usdtPrices = DocumentUsdtPrice::query()
+            ->where('document_type', DocumentUsdtPrice::TYPE_INVENTORY_RECEIPT)
+            ->whereIn('sepidar_document_id', $receiptIds)
+            ->get()
+            ->keyBy('sepidar_document_id');
+
+        $paginator->getCollection()->each(function (InventoryReceipt $receipt) use ($usdtPrices): void {
+            $receipt->setRelation('documentUsdtPrice', $usdtPrices->get($receipt->InventoryReceiptID));
+        });
+
+        return $paginator;
     }
     #[Layout('layouts.panels.accounting')]
     public function render()

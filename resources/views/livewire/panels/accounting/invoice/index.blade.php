@@ -237,14 +237,15 @@
                     {{ number_format($invoice->Price) }}
                 </flux:table.cell>
                 @can('accounting_profit_index')
-                    @php
-                        $rate = \App\Models\CurrencyRate::getRate($invoice->Date);
-                    @endphp
                     <flux:table.cell class="whitespace-nowrap">
-                        {{ $rate > 0 ? number_format($invoice->Price / ($rate / 10), 2) : '-' }}
+                        @if ($invoice->documentUsdtPrice)
+                            {{ number_format((float) $invoice->documentUsdtPrice->price_usdt, 2) }}
+                        @endif
                     </flux:table.cell>
                     <flux:table.cell class="whitespace-nowrap">
-                        {{ number_format($rate) }}
+                        @if ($invoice->documentUsdtPrice)
+                            {{ number_format($invoice->documentUsdtPrice->rate_irr) }}
+                        @endif
                     </flux:table.cell>
                 @endcan
                 <flux:table.cell class="whitespace-nowrap">
