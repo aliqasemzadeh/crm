@@ -40,15 +40,18 @@ class ImportNobitexYear extends Command
 
         $this->info("Gregorian range: {$startGregorian->toDateString()} → {$endGregorian->toDateString()}");
 
-        $response = Http::withoutVerifying()->timeout(60)->get(
-            'http://apiv2.nobitex.ir/market/udf/history',
-            [
-                'symbol' => 'USDTIRT',
-                'resolution' => 'D',
-                'from' => $from,
-                'to' => $to,
-            ]
-        );
+        $response = Http::withoutVerifying()
+            ->timeout(60)
+            ->withHeaders(['User-Agent' => 'TraderBot/CRM-1.0'])
+            ->get(
+                'https://apiv2.nobitex.ir/market/udf/history',
+                [
+                    'symbol' => 'USDTIRT',
+                    'resolution' => 'D',
+                    'from' => $from,
+                    'to' => $to,
+                ]
+            );
 
         if (!$response->ok()) {
             $this->error("API error: " . $response->status());
