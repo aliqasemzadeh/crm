@@ -114,6 +114,38 @@ return new #[Layout('layouts.panels.sale')] class extends Component
         Flux::toast(__('app.deleted_successfully', ['name' => __('app.items')]));
     }
 
+    public function removeOutOfStockItems(): void
+    {
+        $this->authorize('sales_item_cluster_edit');
+
+        $refs = collect($this->cluster->item_refs ?? [])
+            ->map(fn ($id) => (int) $id)
+            ->filter()
+            ->unique()
+            ->values();
+
+        if ($refs->isEmpty()) {
+            return;
+        }
+
+        $inStock = $this->inStockIds($refs->all());
+        $kept = $refs->filter(fn (int $id) => $inStock->has($id))->values()->all();
+        $removed = $refs->count() - count($kept);
+
+        if ($removed < 1) {
+            Flux::toast(__('app.no_out_of_stock_items_to_remove'));
+
+            return;
+        }
+
+        $this->cluster->update(['item_refs' => $kept]);
+        $this->cluster->syncAvailableItemRefs();
+        $this->cluster->refresh();
+        unset($this->items);
+
+        Flux::toast(__('app.out_of_stock_items_removed', ['count' => number_format($removed)]));
+    }
+
     #[Computed]
     public function items()
     {
@@ -240,7 +272,23 @@ return new #[Layout('layouts.panels.sale')] class extends Component
         </form>
 
         <flux:card class="space-y-4">
-            <flux:heading size="lg">{{ __('app.items') }}</flux:heading>
+            <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                <flux:heading size="lg">{{ __('app.items') }}</flux:heading>
+                @if ($this->items->contains(fn (array $row) => ! $row['in_stock']))
+                    <flux:button
+                        type="button"
+                        size="sm"
+                        variant="primary"
+                        color="rose"
+                        icon="trash"
+                        icon:variant="outline"
+                        wire:click="removeOutOfStockItems"
+                        wire:confirm="{{ __('app.are_you_sure') }}"
+                    >
+                        {{ __('app.remove_out_of_stock_items') }}
+                    </flux:button>
+                @endif
+            </div>
 
             <flux:select
                 wire:model.live="selectedItemId"

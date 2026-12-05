@@ -82,6 +82,32 @@ return new #[Layout('layouts.panels.sale')] class extends Component
         unset($this->selectedItems[$itemId]);
     }
 
+    public function removeOutOfStockItems(): void
+    {
+        $outOfStockIds = collect($this->selectedItems)
+            ->filter(fn (array $item) => ! ($item['in_stock'] ?? true))
+            ->keys()
+            ->map(fn ($id) => (int) $id)
+            ->all();
+
+        if ($outOfStockIds === []) {
+            Flux::toast(__('app.no_out_of_stock_items_to_remove'));
+
+            return;
+        }
+
+        $this->form->item_refs = array_values(array_filter(
+            $this->form->item_refs,
+            fn ($id) => ! in_array((int) $id, $outOfStockIds, true)
+        ));
+
+        foreach ($outOfStockIds as $itemId) {
+            unset($this->selectedItems[$itemId]);
+        }
+
+        Flux::toast(__('app.out_of_stock_items_removed', ['count' => number_format(count($outOfStockIds))]));
+    }
+
     public function save()
     {
         $this->authorize('sales_item_cluster_create');
@@ -211,7 +237,23 @@ return new #[Layout('layouts.panels.sale')] class extends Component
         </flux:card>
 
         <flux:card class="space-y-4">
-            <flux:heading size="lg">{{ __('app.items') }}</flux:heading>
+            <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                <flux:heading size="lg">{{ __('app.items') }}</flux:heading>
+                @if (collect($selectedItems)->contains(fn (array $item) => ! ($item['in_stock'] ?? true)))
+                    <flux:button
+                        type="button"
+                        size="sm"
+                        variant="primary"
+                        color="rose"
+                        icon="trash"
+                        icon:variant="outline"
+                        wire:click="removeOutOfStockItems"
+                        wire:confirm="{{ __('app.are_you_sure') }}"
+                    >
+                        {{ __('app.remove_out_of_stock_items') }}
+                    </flux:button>
+                @endif
+            </div>
 
             <flux:select
                 wire:model.live="selectedItemId"
