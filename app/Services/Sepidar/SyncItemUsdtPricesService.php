@@ -90,6 +90,162 @@ class SyncItemUsdtPricesService
     }
 
     /**
+     * Sync a single invoice: line items, document total, then item stats.
+     *
+     * @return array{
+     *     found: bool,
+     *     items: int,
+     *     document: bool,
+     *     stats_rebuilt: int,
+     *     skip_reasons: array{missing_date: int, zero_amount: int, missing_rate: int}
+     * }
+     */
+    public function syncInvoiceById(int $invoiceId): array
+    {
+        CurrencyRate::forgetRateCache(now());
+
+        $reasons = $this->emptyReasons();
+        $touchedItemRefs = [];
+
+        $invoice = Invoice::query()
+            ->select(['InvoiceId', 'NetPrice', 'Date'])
+            ->where('InvoiceId', $invoiceId)
+            ->first();
+
+        if (! $invoice) {
+            return [
+                'found' => false,
+                'items' => 0,
+                'document' => false,
+                'stats_rebuilt' => 0,
+                'skip_reasons' => $reasons,
+            ];
+        }
+
+        $itemsSynced = 0;
+
+        $lineItems = InvoiceItem::query()
+            ->select([
+                'InvoiceItemID',
+                'ItemRef',
+                'NetPrice',
+            ])
+            ->where('InvoiceRef', $invoiceId)
+            ->orderBy('InvoiceItemID')
+            ->get();
+
+        foreach ($lineItems as $item) {
+            if ($this->processItem(
+                ItemUsdtPrice::TYPE_INVOICE_ITEM,
+                (int) $item->InvoiceItemID,
+                $item->ItemRef !== null ? (int) $item->ItemRef : null,
+                $invoice->Date,
+                (float) ($item->NetPrice ?? 0),
+                $reasons,
+                $touchedItemRefs
+            )) {
+                $itemsSynced++;
+            }
+        }
+
+        $documentSynced = $this->processDocument(
+            DocumentUsdtPrice::TYPE_INVOICE,
+            (int) $invoice->InvoiceId,
+            $invoice->Date,
+            (float) ($invoice->NetPrice ?? 0),
+            $reasons
+        );
+
+        $statsRebuilt = $this->rebuildStatsForItems(array_keys($touchedItemRefs));
+
+        return [
+            'found' => true,
+            'items' => $itemsSynced,
+            'document' => $documentSynced,
+            'stats_rebuilt' => $statsRebuilt,
+            'skip_reasons' => $reasons,
+        ];
+    }
+
+    /**
+     * Sync a single inventory receipt: line items, document total, then item stats.
+     *
+     * @return array{
+     *     found: bool,
+     *     items: int,
+     *     document: bool,
+     *     stats_rebuilt: int,
+     *     skip_reasons: array{missing_date: int, zero_amount: int, missing_rate: int}
+     * }
+     */
+    public function syncInventoryReceiptById(int $receiptId): array
+    {
+        CurrencyRate::forgetRateCache(now());
+
+        $reasons = $this->emptyReasons();
+        $touchedItemRefs = [];
+
+        $receipt = InventoryReceipt::query()
+            ->select(['InventoryReceiptID', 'TotalPrice', 'Date'])
+            ->where('InventoryReceiptID', $receiptId)
+            ->first();
+
+        if (! $receipt) {
+            return [
+                'found' => false,
+                'items' => 0,
+                'document' => false,
+                'stats_rebuilt' => 0,
+                'skip_reasons' => $reasons,
+            ];
+        }
+
+        $itemsSynced = 0;
+
+        $lineItems = InventoryReceiptItem::query()
+            ->select([
+                'InventoryReceiptItemID',
+                'ItemRef',
+                'Price',
+            ])
+            ->where('InventoryReceiptRef', $receiptId)
+            ->orderBy('InventoryReceiptItemID')
+            ->get();
+
+        foreach ($lineItems as $item) {
+            if ($this->processItem(
+                ItemUsdtPrice::TYPE_INVENTORY_RECEIPT_ITEM,
+                (int) $item->InventoryReceiptItemID,
+                $item->ItemRef !== null ? (int) $item->ItemRef : null,
+                $receipt->Date,
+                (float) ($item->Price ?? 0),
+                $reasons,
+                $touchedItemRefs
+            )) {
+                $itemsSynced++;
+            }
+        }
+
+        $documentSynced = $this->processDocument(
+            DocumentUsdtPrice::TYPE_INVENTORY_RECEIPT,
+            (int) $receipt->InventoryReceiptID,
+            $receipt->Date,
+            (float) ($receipt->TotalPrice ?? 0),
+            $reasons
+        );
+
+        $statsRebuilt = $this->rebuildStatsForItems(array_keys($touchedItemRefs));
+
+        return [
+            'found' => true,
+            'items' => $itemsSynced,
+            'document' => $documentSynced,
+            'stats_rebuilt' => $statsRebuilt,
+            'skip_reasons' => $reasons,
+        ];
+    }
+
+    /**
      * Incrementally sync new invoice/receipt line items using LastRecordCheck cursors.
      *
      * @return array{

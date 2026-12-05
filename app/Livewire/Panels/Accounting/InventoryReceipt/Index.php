@@ -4,6 +4,8 @@ namespace App\Livewire\Panels\Accounting\InventoryReceipt;
 
 use App\Models\Sepidar\INV\InventoryReceipt;
 use App\Models\Sepidar\Local\DocumentUsdtPrice;
+use App\Services\Sepidar\SyncItemUsdtPricesService;
+use Flux\Flux;
 use Illuminate\Support\Facades\Cache;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Layout;
@@ -27,6 +29,50 @@ class Index extends Component
             $this->sortBy = $column;
             $this->sortDirection = 'asc';
         }
+    }
+
+    public function syncUsdtPrice(int $receiptId, SyncItemUsdtPricesService $service): void
+    {
+        $this->authorize('accounting_profit_index');
+
+        $exists = DocumentUsdtPrice::query()
+            ->where('document_type', DocumentUsdtPrice::TYPE_INVENTORY_RECEIPT)
+            ->where('sepidar_document_id', $receiptId)
+            ->exists();
+
+        if ($exists) {
+            Flux::toast(__('app.usdt_price_already_exists'));
+
+            return;
+        }
+
+        $result = $service->syncInventoryReceiptById($receiptId);
+
+        unset($this->receipts);
+
+        if (! $result['found']) {
+            Flux::toast(__('app.not_found'), variant: 'danger');
+
+            return;
+        }
+
+        if (! $result['document']) {
+            $message = __('app.usdt_price_sync_failed');
+
+            if (($result['skip_reasons']['missing_rate'] ?? 0) > 0) {
+                $message = __('app.usdt_price_missing_rate');
+            } elseif (($result['skip_reasons']['missing_date'] ?? 0) > 0) {
+                $message = __('app.usdt_price_missing_date');
+            } elseif (($result['skip_reasons']['zero_amount'] ?? 0) > 0) {
+                $message = __('app.usdt_price_zero_amount');
+            }
+
+            Flux::toast($message, variant: 'danger');
+
+            return;
+        }
+
+        Flux::toast(__('app.usdt_price_updated'));
     }
 
     #[Computed]

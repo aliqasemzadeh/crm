@@ -90,7 +90,8 @@
                 </flux:table.columns>
                 @if(isset($invoice))
                     @php
-                        $invoiceRate = \App\Models\CurrencyRate::getRate($invoice->Date) / 10;
+                        // Sepidar amounts and CurrencyRate::rate_irr are both in Rial.
+                        $invoiceRate = (float) (\App\Models\CurrencyRate::getRate($invoice->Date) ?? 0);
                     @endphp
 
                     <flux:table.rows>
@@ -143,7 +144,7 @@
 
                                 @can('accounting_profit_index')
                                     @php
-                                        $buyRate = \App\Models\CurrencyRate::getRate($maxFeeItem?->receipt?->Date) / 10;
+                                        $buyRate = (float) (\App\Models\CurrencyRate::getRate($maxFeeItem?->receipt?->Date) ?? 0);
                                         $buyPriceUsdt = $buyRate > 0 ? ($maxFeeItem?->Fee * $item->Quantity) / $buyRate : 0;
                                         $sellPriceUsdt = $invoiceRate > 0 ? $item->NetPrice / $invoiceRate : 0;
                                         $itemProfit = $item->NetPrice - $maxFeeItem?->Fee * $item->Quantity;
