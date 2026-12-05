@@ -1,7 +1,7 @@
 <?php
 
 use App\Models\Sepidar\FMK\FiscalYear;
-use App\Models\Sepidar\Local\SLS\InvoiceProfit;
+use App\Models\Sepidar\Local\DocumentUsdtPrice;
 use App\Models\Sepidar\SLS\Invoice;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
@@ -42,13 +42,31 @@ new #[Layout('layouts.panels.administrator')] class extends Component
     }
 
     /**
+     * @return Collection<int, float>
+     */
+    protected function usdtPricesByInvoiceId(Collection $invoiceIds): Collection
+    {
+        if ($invoiceIds->isEmpty()) {
+            return collect();
+        }
+
+        return DocumentUsdtPrice::query()
+            ->where('document_type', DocumentUsdtPrice::TYPE_INVOICE)
+            ->whereIn('sepidar_document_id', $invoiceIds)
+            ->get(['sepidar_document_id', 'price_usdt'])
+            ->mapWithKeys(fn (DocumentUsdtPrice $row) => [
+                (int) $row->sepidar_document_id => $row->price_usdt !== null ? (float) $row->price_usdt : null,
+            ]);
+    }
+
+    /**
      * @return array{monthly: array<int, float>, total: float}
      */
     #[Computed]
     public function monthlyStats(): array
     {
         $fiscalYearRef = (int) $this->fiscalYearRef;
-        $cacheKey = "admin_performance_invoice_stats_{$fiscalYearRef}";
+        $cacheKey = "admin_performance_invoice_usdt_stats_{$fiscalYearRef}";
 
         return Cache::remember($cacheKey, now()->addMinutes(10), function () use ($fiscalYearRef) {
             $invoices = Invoice::query()
@@ -65,16 +83,11 @@ new #[Layout('layouts.panels.administrator')] class extends Component
                 ];
             }
 
-            $profits = InvoiceProfit::query()
-                ->whereIn('invoice_ref', $invoices->pluck('InvoiceId'))
-                ->selectRaw('invoice_ref, SUM(profit_usdt) as profit_usdt')
-                ->groupBy('invoice_ref')
-                ->get()
-                ->mapWithKeys(fn ($row) => [(int) $row->invoice_ref => (float) $row->profit_usdt]);
+            $prices = $this->usdtPricesByInvoiceId($invoices->pluck('InvoiceId'));
 
             foreach ($invoices as $invoice) {
                 $month = Jalalian::fromDateTime($invoice->Date)->getMonth();
-                $monthly[$month] += (float) ($profits[(int) $invoice->InvoiceId] ?? 0);
+                $monthly[$month] += (float) ($prices[(int) $invoice->InvoiceId] ?? 0);
             }
 
             return [
@@ -109,16 +122,10 @@ new #[Layout('layouts.panels.administrator')] class extends Component
             return $filtered;
         }
 
-        $profits = InvoiceProfit::query()
-            ->whereIn('invoice_ref', $filtered->pluck('InvoiceId'))
-            ->selectRaw('invoice_ref, SUM(profit_usdt) as profit_usdt')
-            ->groupBy('invoice_ref')
-            ->get()
-            ->mapWithKeys(fn ($row) => [(int) $row->invoice_ref => $row->profit_usdt !== null ? (float) $row->profit_usdt : null]);
+        $prices = $this->usdtPricesByInvoiceId($filtered->pluck('InvoiceId'));
 
-        return $filtered->map(function (Invoice $invoice) use ($profits) {
-            $invoiceId = (int) $invoice->InvoiceId;
-            $invoice->setAttribute('profit_usdt', $profits->get($invoiceId));
+        return $filtered->map(function (Invoice $invoice) use ($prices) {
+            $invoice->setAttribute('price_usdt', $prices->get((int) $invoice->InvoiceId));
 
             return $invoice;
         });
@@ -198,7 +205,7 @@ new #[Layout('layouts.panels.administrator')] class extends Component
 
         <flux:card class="bg-zinc-50 dark:bg-zinc-900 border-t-4 border-zinc-500">
             <div class="flex justify-between items-center">
-                <flux:heading size="lg">{{ __('app.total_profit_usdt') }}</flux:heading>
+                <flux:heading size="lg">{{ __('app.total_sell_usdt') }}</flux:heading>
                 <flux:text size="2xl" class="font-black {{ $total < 0 ? 'text-red-600 dark:text-red-400' : 'text-zinc-900 dark:text-white' }}">
                     {{ number_format($total, 2) }}
                     <span class="text-lg font-bold">{{ __('app.usdt') }}</span>
@@ -228,14 +235,14 @@ new #[Layout('layouts.panels.administrator')] class extends Component
                     <flux:table.column>{{ __('app.creator') }}</flux:table.column>
                     <flux:table.column>{{ __('app.category') }}</flux:table.column>
                     <flux:table.column>{{ __('app.price') }}</flux:table.column>
-                    <flux:table.column>{{ __('app.profit_usdt') }}</flux:table.column>
+                    <flux:table.column>{{ __('app.price') }} ({{ __('app.usdt') }})</flux:table.column>
                     <flux:table.column>{{ __('app.date') }}</flux:table.column>
                 </flux:table.columns>
 
                 @forelse ($this->monthInvoices as $invoice)
                     @php
-                        $profitUsdt = $invoice->profit_usdt;
-                        $profitClass = ($profitUsdt !== null && $profitUsdt < 0)
+                        $priceUsdt = $invoice->price_usdt;
+                        $priceUsdtClass = ($priceUsdt !== null && $priceUsdt < 0)
                             ? 'text-red-600 dark:text-red-400 font-semibold'
                             : '';
                     @endphp
@@ -276,9 +283,9 @@ new #[Layout('layouts.panels.administrator')] class extends Component
                             @endif
                         </flux:table.cell>
                         <flux:table.cell class="whitespace-nowrap">{{ number_format($invoice->Price) }}</flux:table.cell>
-                        <flux:table.cell class="whitespace-nowrap {{ $profitClass }}">
-                            @if ($profitUsdt !== null)
-                                {{ number_format($profitUsdt, 2) }}
+                        <flux:table.cell class="whitespace-nowrap {{ $priceUsdtClass }}">
+                            @if ($priceUsdt !== null)
+                                {{ number_format($priceUsdt, 2) }}
                             @else
                                 -
                             @endif
