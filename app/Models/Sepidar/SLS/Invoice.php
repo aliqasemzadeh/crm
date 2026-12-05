@@ -188,6 +188,19 @@ class Invoice extends Model
         return $this->hasMany(InvoiceProfit::class, 'invoice_ref', 'InvoiceId');
     }
 
+    public function totalProfitUsdt(): ?float
+    {
+        $profits = $this->relationLoaded('profits')
+            ? $this->profits
+            : $this->profits()->get(['profit_usdt']);
+
+        if ($profits->isEmpty()) {
+            return null;
+        }
+
+        return round((float) $profits->sum('profit_usdt'), 6);
+    }
+
     public function assemblyOrders(): HasMany
     {
         return $this->hasMany(AssemblyOrder::class, 'sepidar_invoice_id', 'InvoiceId');

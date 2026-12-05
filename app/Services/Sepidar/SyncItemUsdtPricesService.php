@@ -862,7 +862,10 @@ class SyncItemUsdtPricesService
     }
 
     /**
-     * Build/store per-line invoice profits in Rial + USDT using ItemUsdtPrice / ItemUsdtPriceStat.
+     * Build/store per-line invoice profits in Rial + USDT.
+     *
+     * Sell USDT aligns with DocumentUsdtPrice: line NetPrice / sell_rate_irr.
+     * Buy USDT uses latest warehouse receipt unit USDT × quantity (fallback: ItemUsdtPriceStat).
      */
     public function syncInvoiceProfitsForInvoice(int $invoiceId): int
     {
@@ -876,7 +879,7 @@ class SyncItemUsdtPricesService
         }
 
         $lineItems = InvoiceItem::query()
-            ->select(['InvoiceItemID', 'ItemRef', 'Quantity', 'NetPrice', 'Fee'])
+            ->select(['InvoiceItemID', 'ItemRef', 'Quantity', 'NetPrice'])
             ->where('InvoiceRef', $invoiceId)
             ->orderBy('InvoiceItemID')
             ->get();
@@ -900,6 +903,7 @@ class SyncItemUsdtPricesService
             ->keyBy(fn (ItemUsdtPriceStat $row) => (int) $row->item_id);
 
         $cutoff = Carbon::parse($invoice->CreationDate ?? $invoice->Date)->startOfDay();
+        $fallbackSellRateIrr = (int) (CurrencyRate::getRate($invoice->Date) ?? 0);
         $synced = 0;
 
         foreach ($lineItems as $line) {
@@ -908,15 +912,12 @@ class SyncItemUsdtPricesService
             $quantity = (float) ($line->Quantity ?? 0);
             $sellPriceIrr = (float) ($line->NetPrice ?? 0);
 
-            // ItemUsdtPrice.price_usdt is unit Fee in USDT (Rial fee / Rial rate).
+            // Same basis as DocumentUsdtPrice: amount_irr / rate_irr (line NetPrice).
             $sellUsdtRow = $sellUsdtRows->get($invoiceItemId);
-            $sellRateIrr = $sellUsdtRow?->rate_irr ? (int) $sellUsdtRow->rate_irr : (int) (CurrencyRate::getRate($invoice->Date) ?? 0);
-            $sellUnitUsdt = $sellUsdtRow
-                ? (float) $sellUsdtRow->price_usdt
-                : ($sellRateIrr > 0 && $quantity > 0 ? round(((float) ($line->Fee ?? 0)) / $sellRateIrr, 6) : null);
-            $sellPriceUsdt = ($sellUnitUsdt !== null && $quantity > 0)
-                ? round($sellUnitUsdt * $quantity, 6)
-                : ($sellRateIrr > 0 ? round($sellPriceIrr / $sellRateIrr, 6) : null);
+            $sellRateIrr = $sellUsdtRow?->rate_irr ? (int) $sellUsdtRow->rate_irr : $fallbackSellRateIrr;
+            $sellPriceUsdt = $sellRateIrr > 0
+                ? round($sellPriceIrr / $sellRateIrr, 6)
+                : null;
 
             $buyReceiptItem = null;
             $buyUsdtRow = null;
