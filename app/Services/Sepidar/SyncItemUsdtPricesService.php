@@ -183,8 +183,6 @@ class SyncItemUsdtPricesService
      */
     public function syncInventoryReceiptById(int $receiptId): array
     {
-        CurrencyRate::forgetRateCache(now());
-
         $reasons = $this->emptyReasons();
         $touchedItemRefs = [];
 
@@ -201,6 +199,11 @@ class SyncItemUsdtPricesService
                 'stats_rebuilt' => 0,
                 'skip_reasons' => $reasons,
             ];
+        }
+
+        CurrencyRate::forgetRateCache(now());
+        if ($receipt->Date) {
+            CurrencyRate::forgetRateCache($receipt->Date);
         }
 
         $itemsSynced = 0;
@@ -1049,19 +1052,13 @@ class SyncItemUsdtPricesService
             return ['ready' => false, 'calculated' => false, 'items' => 0, 'stats_rebuilt' => 0];
         }
 
-        $statExists = ItemUsdtPriceStat::query()->where('item_id', $itemId)->exists();
-        $priceExists = ItemUsdtPrice::query()->where('item_ref', $itemId)->exists();
-
-        if ($statExists && $priceExists) {
-            return ['ready' => true, 'calculated' => false, 'items' => 0, 'stats_rebuilt' => 0];
-        }
-
         CurrencyRate::forgetRateCache(now());
 
         $reasons = $this->emptyReasons();
         $touchedItemRefs = [];
         $synced = 0;
 
+        // Always re-process with unit Fee so stale Price-based rows get corrected.
         $invoiceItems = InvoiceItem::query()
             ->select([
                 'SLS.InvoiceItem.InvoiceItemID',
@@ -1124,7 +1121,7 @@ class SyncItemUsdtPricesService
 
         return [
             'ready' => true,
-            'calculated' => true,
+            'calculated' => $synced > 0 || $statsRebuilt > 0,
             'items' => $synced,
             'stats_rebuilt' => $statsRebuilt,
         ];

@@ -40,11 +40,18 @@
                     @foreach($receipt->items as $item)
                         @php
                             $usdtRow = $lineUsdtByItemId[(int) $item->InventoryReceiptItemID] ?? null;
-                            // ItemUsdtPrice stores unit Fee in USDT (Rial / Rial rate).
+                            // ItemUsdtPrice.price_usdt is unit Fee in USDT (Fee_rial / rate_irr).
                             $feeUsdt = $usdtRow['price_usdt'] ?? null;
-                            $priceUsdt = ($feeUsdt !== null)
+                            $rateIrr = (float) ($usdtRow['rate_irr'] ?? 0);
+
+                            if ($feeUsdt === null) {
+                                $rateIrr = (float) (\App\Models\CurrencyRate::getRate($receipt->Date) ?? 0);
+                                $feeUsdt = $rateIrr > 0 ? ((float) $item->Fee / $rateIrr) : null;
+                            }
+
+                            $priceUsdt = $feeUsdt !== null
                                 ? $feeUsdt * (float) $item->Quantity
-                                : null;
+                                : ($rateIrr > 0 ? ((float) $item->Price / $rateIrr) : null);
                         @endphp
                         <flux:table.row>
                             <flux:table.cell>

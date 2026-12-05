@@ -26,14 +26,8 @@ class View extends Component
 
         $itemIds = $this->receipt->items->pluck('InventoryReceiptItemID')->filter()->values();
 
-        $hasUsdt = ItemUsdtPrice::query()
-            ->where('item_type', ItemUsdtPrice::TYPE_INVENTORY_RECEIPT_ITEM)
-            ->whereIn('sepidar_item_id', $itemIds)
-            ->exists();
-
-        if (! $hasUsdt) {
-            $service->syncInventoryReceiptById($receiptId);
-        }
+        // Always re-sync: older rows may still store line Price instead of unit Fee.
+        $service->syncInventoryReceiptById($receiptId);
 
         $this->lineUsdtByItemId = ItemUsdtPrice::query()
             ->where('item_type', ItemUsdtPrice::TYPE_INVENTORY_RECEIPT_ITEM)
