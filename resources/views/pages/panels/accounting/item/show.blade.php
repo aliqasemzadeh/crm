@@ -423,5 +423,4 @@ new #[Layout('layouts.panels.accounting')] class extends Component
     </div>
 
     <livewire:panels.accounting.invoice.view />
-    <livewire:panels.accounting.inventory-receipt.view />
 </div>

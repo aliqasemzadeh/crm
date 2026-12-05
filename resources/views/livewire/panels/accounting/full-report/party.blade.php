@@ -227,7 +227,6 @@
     </div>
 
     <livewire:panels.accounting.invoice.view />
-    <livewire:panels.accounting.inventory-receipt.view />
     <livewire:panels.accounting.receipt-cheque.view />
     <livewire:panels.accounting.payment-cheque.view />
 </div>
