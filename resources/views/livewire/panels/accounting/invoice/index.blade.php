@@ -149,6 +149,22 @@
             <flux:table.row :key="$invoice->id">
                 <flux:table.cell class="w-1 whitespace-nowrap">
                     <div class="flex items-center gap-2">
+                        @can('accounting_profit_index')
+                            @unless ($invoice->documentUsdtPrice)
+                                <flux:tooltip content="{{ __('app.update_usdt_price') }}">
+                                    <flux:button
+                                        size="xs"
+                                        variant="primary"
+                                        color="emerald"
+                                        icon="refresh-cw"
+                                        icon:variant="outline"
+                                        wire:click="syncUsdtPrice({{ $invoice->InvoiceId }})"
+                                        wire:loading.attr="disabled"
+                                        wire:target="syncUsdtPrice({{ $invoice->InvoiceId }})"
+                                    />
+                                </flux:tooltip>
+                            @endunless
+                        @endcan
                         <flux:tooltip content="{{ __('app.view') }}">
                             <flux:button
                                 size="xs"

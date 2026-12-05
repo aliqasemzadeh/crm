@@ -67,7 +67,32 @@
             <flux:table.row :key="$receipt->InventoryReceiptID">
                 <flux:table.cell class="w-1 whitespace-nowrap">
                     <div class="flex items-center gap-2">
-                        <flux:button size="xs" variant="primary" color="sky" wire:click="$dispatch('panels.accounting.inventory-receipt.view.assign-data', { id: '{{ $receipt->InventoryReceiptID }}' })">{{ __('app.view') }}</flux:button>
+                        @can('accounting_profit_index')
+                            @unless ($receipt->documentUsdtPrice)
+                                <flux:tooltip content="{{ __('app.update_usdt_price') }}">
+                                    <flux:button
+                                        size="xs"
+                                        variant="primary"
+                                        color="emerald"
+                                        icon="refresh-cw"
+                                        icon:variant="outline"
+                                        wire:click="syncUsdtPrice({{ $receipt->InventoryReceiptID }})"
+                                        wire:loading.attr="disabled"
+                                        wire:target="syncUsdtPrice({{ $receipt->InventoryReceiptID }})"
+                                    />
+                                </flux:tooltip>
+                            @endunless
+                        @endcan
+                        <flux:tooltip content="{{ __('app.view') }}">
+                            <flux:button
+                                size="xs"
+                                variant="primary"
+                                color="sky"
+                                icon="eye"
+                                icon:variant="outline"
+                                wire:click="$dispatch('panels.accounting.inventory-receipt.view.assign-data', { id: '{{ $receipt->InventoryReceiptID }}' })"
+                            />
+                        </flux:tooltip>
                     </div>
                 </flux:table.cell>
                 <flux:table.cell class="whitespace-nowrap">
