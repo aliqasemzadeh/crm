@@ -106,7 +106,7 @@
                     <flux:table>
                         <flux:table.columns class="bg-white dark:bg-zinc-900">
                             <flux:table.column>{{ __('app.type') }}</flux:table.column>
-                            <flux:table.column>{{ __('app.price') }} ({{ __('app.usdt') }})</flux:table.column>
+                            <flux:table.column>{{ __('app.fee') }} ({{ __('app.usdt') }})</flux:table.column>
                             <flux:table.column>{{ __('app.usdt_rate') }}</flux:table.column>
                             <flux:table.column>{{ __('app.date') }}</flux:table.column>
                         </flux:table.columns>

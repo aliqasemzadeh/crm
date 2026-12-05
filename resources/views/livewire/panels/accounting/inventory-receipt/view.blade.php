@@ -26,22 +26,26 @@
             <flux:table.columns class="bg-white dark:bg-zinc-900">
                 <flux:table.column>{{ __('app.name') }}</flux:table.column>
                 <flux:table.column>{{ __('app.quantity') }}</flux:table.column>
-                <flux:table.column>{{ __('app.fee') }}</flux:table.column>
+                <flux:table.column>{{ __('app.fee') }} ({{ __('app.rial') }})</flux:table.column>
                 @can('accounting_profit_index')
-                    <flux:table.column>{{ __('app.fee') }} (تتر)</flux:table.column>
+                    <flux:table.column>{{ __('app.fee') }} ({{ __('app.usdt') }})</flux:table.column>
                 @endcan
-                <flux:table.column>{{ __('app.price') }}</flux:table.column>
+                <flux:table.column>{{ __('app.price') }} ({{ __('app.rial') }})</flux:table.column>
                 @can('accounting_profit_index')
-                    <flux:table.column>{{ __('app.price') }} (تتر)</flux:table.column>
+                    <flux:table.column>{{ __('app.price') }} ({{ __('app.usdt') }})</flux:table.column>
                 @endcan
             </flux:table.columns>
             @if(isset($receipt))
-                @php
-                    // Sepidar amounts and CurrencyRate::rate_irr are both in Rial.
-                    $rate = (float) (\App\Models\CurrencyRate::getRate($receipt->Date) ?? 0);
-                @endphp
                 <flux:table.rows>
                     @foreach($receipt->items as $item)
+                        @php
+                            $usdtRow = $lineUsdtByItemId[(int) $item->InventoryReceiptItemID] ?? null;
+                            // ItemUsdtPrice stores unit Fee in USDT (Rial / Rial rate).
+                            $feeUsdt = $usdtRow['price_usdt'] ?? null;
+                            $priceUsdt = ($feeUsdt !== null)
+                                ? $feeUsdt * (float) $item->Quantity
+                                : null;
+                        @endphp
                         <flux:table.row>
                             <flux:table.cell>
                                 {{ $item->item->Title }}
@@ -56,13 +60,6 @@
                             </flux:table.cell>
 
                             @can('accounting_profit_index')
-                                @php
-                                    $lineUsdt = $lineUsdtByItemId[(int) $item->InventoryReceiptItemID] ?? null;
-                                    $feeUsdt = $rate > 0 && $item->Quantity
-                                        ? ($lineUsdt !== null ? $lineUsdt / max((float) $item->Quantity, 1) : $item->Fee / $rate)
-                                        : ($rate > 0 ? $item->Fee / $rate : null);
-                                    $priceUsdt = $lineUsdt ?? ($rate > 0 ? $item->Price / $rate : null);
-                                @endphp
                                 <flux:table.cell>
                                     {{ $feeUsdt !== null ? number_format($feeUsdt, 2) : '-' }}
                                 </flux:table.cell>

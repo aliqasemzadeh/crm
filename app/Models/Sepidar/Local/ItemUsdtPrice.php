@@ -8,6 +8,10 @@ use App\Models\Sepidar\SLS\InvoiceItem;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
+/**
+ * Unit USDT price for a Sepidar line item.
+ * amount source is Fee (Rial); price_usdt = fee_rial / rate_irr.
+ */
 class ItemUsdtPrice extends Model
 {
     public const TYPE_INVOICE_ITEM = 'invoice_item';

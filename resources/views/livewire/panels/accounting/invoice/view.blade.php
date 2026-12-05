@@ -75,37 +75,49 @@
                 <flux:table.columns class="bg-white dark:bg-zinc-900">
                     <flux:table.column>{{ __('app.name') }}</flux:table.column>
                     <flux:table.column>{{ __('app.quantity') }}</flux:table.column>
-                    <flux:table.column>{{ __('app.fee') }}</flux:table.column>
-                    <flux:table.column>{{ __('app.discount') }}</flux:table.column>
-                    <flux:table.column>{{ __('app.tax') }}</flux:table.column>
-                    <flux:table.column>{{ __('app.line_total') }}</flux:table.column>
-                    <flux:table.column>{{ __('app.last_buy_fee') }}</flux:table.column>
-                    <flux:table.column>{{ __('app.last_buy_price') }}</flux:table.column>
+                    <flux:table.column>{{ __('app.fee') }} ({{ __('app.rial') }})</flux:table.column>
+                    <flux:table.column>{{ __('app.discount') }} ({{ __('app.rial') }})</flux:table.column>
+                    <flux:table.column>{{ __('app.tax') }} ({{ __('app.rial') }})</flux:table.column>
+                    <flux:table.column>{{ __('app.line_total') }} ({{ __('app.rial') }})</flux:table.column>
+                    <flux:table.column>{{ __('app.last_buy_fee') }} ({{ __('app.rial') }})</flux:table.column>
+                    <flux:table.column>{{ __('app.last_buy_price') }} ({{ __('app.rial') }})</flux:table.column>
                     @can('accounting_profit_index')
                         <flux:table.column>{{ __('app.buy_price_usdt') }}</flux:table.column>
                         <flux:table.column>{{ __('app.sell_price_usdt') }}</flux:table.column>
-                        <flux:table.column>{{ __('app.profit') }}</flux:table.column>
+                        <flux:table.column>{{ __('app.profit') }} ({{ __('app.rial') }})</flux:table.column>
                         <flux:table.column>{{ __('app.profit_usdt') }}</flux:table.column>
                     @endcan
                 </flux:table.columns>
                 @if(isset($invoice))
-                    @php
-                        // Sepidar amounts and CurrencyRate::rate_irr are both in Rial.
-                        $invoiceRate = (float) (\App\Models\CurrencyRate::getRate($invoice->Date) ?? 0);
-                    @endphp
-
                     <flux:table.rows>
                         @foreach($invoice->items as $item)
                             @php
-                                $cutoff =  \Carbon\Carbon::parse($invoice->CreationDate)->startOfDay();
+                                $profitRow = $profitsByItemId[(int) $item->InvoiceItemID] ?? null;
+                                $stat = $statsByItemRef[(int) $item->ItemRef] ?? null;
 
-                                $maxFeeItem = \App\Models\Sepidar\INV\InventoryReceiptItem::query()
-                                    ->where('ItemRef', $item->ItemRef)
-                                    ->whereHas('receipt', function ($q) use ($cutoff) {
-                                        $q->where('Date', '<=', $cutoff);
-                                    })
-                                    ->orderByDesc('Fee')
-                                    ->first();
+                                $buyFeeIrr = $profitRow['buy_fee_irr'] ?? null;
+                                $buyPriceIrr = $profitRow['buy_price_irr'] ?? null;
+                                $sellPriceIrr = $profitRow['sell_price_irr'] ?? (float) $item->NetPrice;
+                                $itemProfit = $profitRow['profit_irr'] ?? null;
+                                $buyPriceUsdt = $profitRow['buy_price_usdt'] ?? null;
+                                $sellPriceUsdt = $profitRow['sell_price_usdt'] ?? null;
+                                $itemProfitUsdt = $profitRow['profit_usdt'] ?? null;
+
+                                if ($buyPriceUsdt === null && $stat && ($stat['purchase_last_usdt'] ?? null) !== null) {
+                                    $buyPriceUsdt = (float) $stat['purchase_last_usdt'] * (float) $item->Quantity;
+                                }
+
+                                if ($itemProfit === null && $buyPriceIrr !== null) {
+                                    $itemProfit = $sellPriceIrr - $buyPriceIrr;
+                                }
+
+                                if ($itemProfitUsdt === null && $buyPriceUsdt !== null && $sellPriceUsdt !== null) {
+                                    $itemProfitUsdt = $sellPriceUsdt - $buyPriceUsdt;
+                                }
+
+                                $profit += (float) ($itemProfit ?? 0);
+                                $profitUsdt += (float) ($itemProfitUsdt ?? 0);
+                                $totalSellUsdt += (float) ($sellPriceUsdt ?? 0);
                             @endphp
                             <flux:table.row>
                                 <flux:table.cell>
@@ -135,37 +147,25 @@
                                 </flux:table.cell>
 
                                 <flux:table.cell>
-                                    {{ number_format($maxFeeItem?->Fee) }}
+                                    {{ $buyFeeIrr !== null ? number_format($buyFeeIrr) : '-' }}
                                 </flux:table.cell>
 
                                 <flux:table.cell>
-                                    {{ number_format($maxFeeItem?->Fee * $item->Quantity) }}
+                                    {{ $buyPriceIrr !== null ? number_format($buyPriceIrr) : '-' }}
                                 </flux:table.cell>
 
                                 @can('accounting_profit_index')
-                                    @php
-                                        $buyRate = (float) (\App\Models\CurrencyRate::getRate($maxFeeItem?->receipt?->Date) ?? 0);
-                                        $buyPriceUsdt = $buyRate > 0 ? ($maxFeeItem?->Fee * $item->Quantity) / $buyRate : 0;
-                                        $sellPriceUsdt = $sellUsdtByItemId[(int) $item->InvoiceItemID]
-                                            ?? ($invoiceRate > 0 ? $item->NetPrice / $invoiceRate : 0);
-                                        $itemProfit = $item->NetPrice - $maxFeeItem?->Fee * $item->Quantity;
-                                        $itemProfitUsdt = $sellPriceUsdt - $buyPriceUsdt;
-
-                                        $profit += $itemProfit;
-                                        $profitUsdt += $itemProfitUsdt;
-                                        $totalSellUsdt += $sellPriceUsdt;
-                                    @endphp
                                     <flux:table.cell>
-                                        {{ number_format($buyPriceUsdt, 2) }}
+                                        {{ $buyPriceUsdt !== null ? number_format($buyPriceUsdt, 2) : '-' }}
                                     </flux:table.cell>
                                     <flux:table.cell>
-                                        {{ number_format($sellPriceUsdt, 2) }}
+                                        {{ $sellPriceUsdt !== null ? number_format($sellPriceUsdt, 2) : '-' }}
                                     </flux:table.cell>
                                     <flux:table.cell>
-                                        {{ number_format($itemProfit) }}
+                                        {{ $itemProfit !== null ? number_format($itemProfit) : '-' }}
                                     </flux:table.cell>
                                     <flux:table.cell>
-                                        {{ number_format($itemProfitUsdt, 2) }}
+                                        {{ $itemProfitUsdt !== null ? number_format($itemProfitUsdt, 2) : '-' }}
                                     </flux:table.cell>
                                 @endcan
                             </flux:table.row>
@@ -178,20 +178,20 @@
         @if(isset($invoice))
             <div class="ms-auto w-full max-w-sm space-y-2 rounded-lg border border-zinc-200 bg-zinc-50 p-4 dark:border-zinc-700 dark:bg-zinc-800/50">
                 <div class="flex items-center justify-between text-sm">
-                    <span class="text-zinc-500">{{ __('app.price') }}</span>
+                    <span class="text-zinc-500">{{ __('app.price') }} ({{ __('app.rial') }})</span>
                     <span class="font-medium tabular-nums">{{ number_format($invoice->Price) }}</span>
                 </div>
                 <div class="flex items-center justify-between text-sm">
-                    <span class="text-zinc-500">{{ __('app.discount') }}</span>
+                    <span class="text-zinc-500">{{ __('app.discount') }} ({{ __('app.rial') }})</span>
                     <span class="font-medium tabular-nums">{{ number_format($invoice->Discount) }}</span>
                 </div>
                 <div class="flex items-center justify-between text-sm">
-                    <span class="text-zinc-500">{{ __('app.tax') }}</span>
+                    <span class="text-zinc-500">{{ __('app.tax') }} ({{ __('app.rial') }})</span>
                     <span class="font-medium tabular-nums">{{ number_format($invoice->Tax) }}</span>
                 </div>
                 <flux:separator variant="subtle" />
                 <div class="flex items-center justify-between">
-                    <flux:heading size="sm">{{ __('app.net_amount') }}</flux:heading>
+                    <flux:heading size="sm">{{ __('app.net_amount') }} ({{ __('app.rial') }})</flux:heading>
                     <flux:heading size="lg" class="tabular-nums">{{ number_format($invoice->NetPrice) }}</flux:heading>
                 </div>
             </div>

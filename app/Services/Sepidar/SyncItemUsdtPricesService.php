@@ -10,6 +10,7 @@ use App\Models\Sepidar\INV\InventoryReceiptItem;
 use App\Models\Sepidar\Local\DocumentUsdtPrice;
 use App\Models\Sepidar\Local\ItemUsdtPrice;
 use App\Models\Sepidar\Local\ItemUsdtPriceStat;
+use App\Models\Sepidar\Local\SLS\InvoiceProfit;
 use App\Models\Sepidar\SLS\Invoice;
 use App\Models\Sepidar\SLS\InvoiceItem;
 use Illuminate\Support\Carbon;
@@ -128,7 +129,7 @@ class SyncItemUsdtPricesService
             ->select([
                 'InvoiceItemID',
                 'ItemRef',
-                'NetPrice',
+                'Fee',
             ])
             ->where('InvoiceRef', $invoiceId)
             ->orderBy('InvoiceItemID')
@@ -140,7 +141,7 @@ class SyncItemUsdtPricesService
                 (int) $item->InvoiceItemID,
                 $item->ItemRef !== null ? (int) $item->ItemRef : null,
                 $invoice->Date,
-                (float) ($item->NetPrice ?? 0),
+                (float) ($item->Fee ?? 0),
                 $reasons,
                 $touchedItemRefs
             )) {
@@ -157,12 +158,14 @@ class SyncItemUsdtPricesService
         );
 
         $statsRebuilt = $this->rebuildStatsForItems(array_keys($touchedItemRefs));
+        $profitsSynced = $this->syncInvoiceProfitsForInvoice((int) $invoice->InvoiceId);
 
         return [
             'found' => true,
             'items' => $itemsSynced,
             'document' => $documentSynced,
             'stats_rebuilt' => $statsRebuilt,
+            'profits' => $profitsSynced,
             'skip_reasons' => $reasons,
         ];
     }
@@ -206,7 +209,7 @@ class SyncItemUsdtPricesService
             ->select([
                 'InventoryReceiptItemID',
                 'ItemRef',
-                'Price',
+                'Fee',
             ])
             ->where('InventoryReceiptRef', $receiptId)
             ->orderBy('InventoryReceiptItemID')
@@ -218,7 +221,7 @@ class SyncItemUsdtPricesService
                 (int) $item->InventoryReceiptItemID,
                 $item->ItemRef !== null ? (int) $item->ItemRef : null,
                 $receipt->Date,
-                (float) ($item->Price ?? 0),
+                (float) ($item->Fee ?? 0),
                 $reasons,
                 $touchedItemRefs
             )) {
@@ -302,7 +305,7 @@ class SyncItemUsdtPricesService
                 ->select([
                     'SLS.InvoiceItem.InvoiceItemID',
                     'SLS.InvoiceItem.ItemRef',
-                    'SLS.InvoiceItem.NetPrice',
+                    'SLS.InvoiceItem.Fee',
                     'SLS.Invoice.Date as document_date',
                 ])
                 ->join('SLS.Invoice', 'SLS.InvoiceItem.InvoiceRef', '=', 'SLS.Invoice.InvoiceId')
@@ -322,7 +325,7 @@ class SyncItemUsdtPricesService
                     (int) $item->InvoiceItemID,
                     $item->ItemRef !== null ? (int) $item->ItemRef : null,
                     $item->document_date,
-                    (float) ($item->NetPrice ?? 0),
+                    (float) ($item->Fee ?? 0),
                     $reasons,
                     $touchedItemRefs
                 )) {
@@ -350,7 +353,7 @@ class SyncItemUsdtPricesService
                 ->select([
                     'INV.InventoryReceiptItem.InventoryReceiptItemID',
                     'INV.InventoryReceiptItem.ItemRef',
-                    'INV.InventoryReceiptItem.Price',
+                    'INV.InventoryReceiptItem.Fee',
                     'INV.InventoryReceipt.Date as document_date',
                 ])
                 ->join(
@@ -376,7 +379,7 @@ class SyncItemUsdtPricesService
                     (int) $item->InventoryReceiptItemID,
                     $item->ItemRef !== null ? (int) $item->ItemRef : null,
                     $item->document_date,
-                    (float) ($item->Price ?? 0),
+                    (float) ($item->Fee ?? 0),
                     $reasons,
                     $touchedItemRefs
                 )) {
@@ -417,7 +420,7 @@ class SyncItemUsdtPricesService
                 ->select([
                     'SLS.InvoiceItem.InvoiceItemID',
                     'SLS.InvoiceItem.ItemRef',
-                    'SLS.InvoiceItem.NetPrice',
+                    'SLS.InvoiceItem.Fee',
                     'SLS.Invoice.Date as document_date',
                 ])
                 ->join('SLS.Invoice', 'SLS.InvoiceItem.InvoiceRef', '=', 'SLS.Invoice.InvoiceId')
@@ -436,7 +439,7 @@ class SyncItemUsdtPricesService
                     (int) $item->InvoiceItemID,
                     $item->ItemRef !== null ? (int) $item->ItemRef : null,
                     $item->document_date,
-                    (float) ($item->NetPrice ?? 0),
+                    (float) ($item->Fee ?? 0),
                     $reasons,
                     $touchedItemRefs
                 )) {
@@ -479,7 +482,7 @@ class SyncItemUsdtPricesService
                 ->select([
                     'INV.InventoryReceiptItem.InventoryReceiptItemID',
                     'INV.InventoryReceiptItem.ItemRef',
-                    'INV.InventoryReceiptItem.Price',
+                    'INV.InventoryReceiptItem.Fee',
                     'INV.InventoryReceipt.Date as document_date',
                 ])
                 ->join(
@@ -504,7 +507,7 @@ class SyncItemUsdtPricesService
                     (int) $item->InventoryReceiptItemID,
                     $item->ItemRef !== null ? (int) $item->ItemRef : null,
                     $item->document_date,
-                    (float) ($item->Price ?? 0),
+                    (float) ($item->Fee ?? 0),
                     $reasons,
                     $touchedItemRefs
                 )) {
@@ -665,7 +668,8 @@ class SyncItemUsdtPricesService
     }
 
     /**
-     * Sepidar amounts and CurrencyRate::rate_irr are both in Rial.
+     * Sepidar amounts and CurrencyRate::rate_irr are both in Rial (not Toman).
+     * ItemUsdtPrice uses unit Fee; DocumentUsdtPrice uses document totals.
      * price_usdt = amount_irr / rate_irr
      *
      * @param  array{missing_date: int, zero_amount: int, missing_rate: int}  $reasons
@@ -852,6 +856,143 @@ class SyncItemUsdtPricesService
         return (int) $candidate->sepidar_item_id < (int) $current->sepidar_item_id
             ? $candidate
             : $current;
+    }
+
+    /**
+     * Build/store per-line invoice profits in Rial + USDT using ItemUsdtPrice / ItemUsdtPriceStat.
+     */
+    public function syncInvoiceProfitsForInvoice(int $invoiceId): int
+    {
+        $invoice = Invoice::query()
+            ->select(['InvoiceId', 'Date', 'CreationDate'])
+            ->where('InvoiceId', $invoiceId)
+            ->first();
+
+        if (! $invoice) {
+            return 0;
+        }
+
+        $lineItems = InvoiceItem::query()
+            ->select(['InvoiceItemID', 'ItemRef', 'Quantity', 'NetPrice', 'Fee'])
+            ->where('InvoiceRef', $invoiceId)
+            ->orderBy('InvoiceItemID')
+            ->get();
+
+        if ($lineItems->isEmpty()) {
+            return 0;
+        }
+
+        $invoiceItemIds = $lineItems->pluck('InvoiceItemID')->map(fn ($id) => (int) $id)->all();
+        $itemRefs = $lineItems->pluck('ItemRef')->filter()->map(fn ($id) => (int) $id)->unique()->values()->all();
+
+        $sellUsdtRows = ItemUsdtPrice::query()
+            ->where('item_type', ItemUsdtPrice::TYPE_INVOICE_ITEM)
+            ->whereIn('sepidar_item_id', $invoiceItemIds)
+            ->get()
+            ->keyBy(fn (ItemUsdtPrice $row) => (int) $row->sepidar_item_id);
+
+        $stats = ItemUsdtPriceStat::query()
+            ->whereIn('item_id', $itemRefs)
+            ->get()
+            ->keyBy(fn (ItemUsdtPriceStat $row) => (int) $row->item_id);
+
+        $cutoff = Carbon::parse($invoice->CreationDate ?? $invoice->Date)->startOfDay();
+        $synced = 0;
+
+        foreach ($lineItems as $line) {
+            $invoiceItemId = (int) $line->InvoiceItemID;
+            $itemRef = $line->ItemRef !== null ? (int) $line->ItemRef : null;
+            $quantity = (float) ($line->Quantity ?? 0);
+            $sellPriceIrr = (float) ($line->NetPrice ?? 0);
+
+            // ItemUsdtPrice.price_usdt is unit Fee in USDT (Rial fee / Rial rate).
+            $sellUsdtRow = $sellUsdtRows->get($invoiceItemId);
+            $sellRateIrr = $sellUsdtRow?->rate_irr ? (int) $sellUsdtRow->rate_irr : (int) (CurrencyRate::getRate($invoice->Date) ?? 0);
+            $sellUnitUsdt = $sellUsdtRow
+                ? (float) $sellUsdtRow->price_usdt
+                : ($sellRateIrr > 0 && $quantity > 0 ? round(((float) ($line->Fee ?? 0)) / $sellRateIrr, 6) : null);
+            $sellPriceUsdt = ($sellUnitUsdt !== null && $quantity > 0)
+                ? round($sellUnitUsdt * $quantity, 6)
+                : ($sellRateIrr > 0 ? round($sellPriceIrr / $sellRateIrr, 6) : null);
+
+            $buyReceiptItem = null;
+
+            if ($itemRef) {
+                $buyReceiptItem = InventoryReceiptItem::query()
+                    ->with('receipt:InventoryReceiptID,Date')
+                    ->where('ItemRef', $itemRef)
+                    ->whereHas('receipt', function ($query) use ($cutoff): void {
+                        $query->where('Date', '<=', $cutoff)->where('IsReturn', 0);
+                    })
+                    ->orderByDesc('Fee')
+                    ->first();
+            }
+
+            $buyFeeIrr = $buyReceiptItem ? (float) $buyReceiptItem->Fee : null;
+            $buyPriceIrr = ($buyFeeIrr !== null && $quantity > 0) ? $buyFeeIrr * $quantity : null;
+
+            $buyPriceUsdt = null;
+            $buyRateIrr = null;
+            $buyReceiptItemId = $buyReceiptItem ? (int) $buyReceiptItem->InventoryReceiptItemID : null;
+            $buyUnitUsdt = null;
+
+            if ($buyReceiptItemId) {
+                $buyUsdtRow = ItemUsdtPrice::query()
+                    ->where('item_type', ItemUsdtPrice::TYPE_INVENTORY_RECEIPT_ITEM)
+                    ->where('sepidar_item_id', $buyReceiptItemId)
+                    ->first();
+
+                if ($buyUsdtRow) {
+                    $buyRateIrr = (int) $buyUsdtRow->rate_irr;
+                    $buyUnitUsdt = (float) $buyUsdtRow->price_usdt;
+                }
+            }
+
+            if ($buyUnitUsdt === null && $itemRef && $stats->has($itemRef)) {
+                $stat = $stats->get($itemRef);
+                $buyUnitUsdt = $stat->purchase_last_usdt !== null
+                    ? (float) $stat->purchase_last_usdt
+                    : ($stat->purchase_avg_usdt !== null ? (float) $stat->purchase_avg_usdt : null);
+            }
+
+            if ($buyUnitUsdt !== null && $quantity > 0) {
+                $buyPriceUsdt = round($buyUnitUsdt * $quantity, 6);
+            } elseif ($buyPriceIrr !== null) {
+                $buyDate = $buyReceiptItem?->receipt?->Date ?? $invoice->Date;
+                $buyRateIrr = (int) (CurrencyRate::getRate($buyDate) ?? 0);
+
+                if ($buyRateIrr > 0) {
+                    $buyPriceUsdt = round($buyPriceIrr / $buyRateIrr, 6);
+                }
+            }
+
+            $profitIrr = ($buyPriceIrr !== null) ? $sellPriceIrr - $buyPriceIrr : null;
+            $profitUsdt = ($buyPriceUsdt !== null && $sellPriceUsdt !== null)
+                ? round($sellPriceUsdt - $buyPriceUsdt, 6)
+                : null;
+
+            InvoiceProfit::query()->updateOrCreate(
+                ['invoice_item_ref' => $invoiceItemId],
+                [
+                    'invoice_ref' => $invoiceId,
+                    'item_ref' => $itemRef,
+                    'buy_receipt_item_ref' => $buyReceiptItemId,
+                    'buy_fee_irr' => $buyFeeIrr,
+                    'buy_price_irr' => $buyPriceIrr,
+                    'sell_price_irr' => $sellPriceIrr,
+                    'profit_irr' => $profitIrr,
+                    'buy_price_usdt' => $buyPriceUsdt,
+                    'sell_price_usdt' => $sellPriceUsdt,
+                    'profit_usdt' => $profitUsdt,
+                    'buy_rate_irr' => $buyRateIrr,
+                    'sell_rate_irr' => $sellRateIrr > 0 ? $sellRateIrr : null,
+                ]
+            );
+
+            $synced++;
+        }
+
+        return $synced;
     }
 
     protected function bumpLastRecord(string $model, int $id): void
