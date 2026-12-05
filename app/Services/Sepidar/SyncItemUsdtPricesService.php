@@ -4,23 +4,23 @@ namespace App\Services\Sepidar;
 
 use App\Models\CurrencyRate;
 use App\Models\Sepidar\FMK\FiscalYear;
+use App\Models\Sepidar\INV\InventoryReceipt;
 use App\Models\Sepidar\INV\InventoryReceiptItem;
+use App\Models\Sepidar\Local\DocumentUsdtPrice;
 use App\Models\Sepidar\Local\ItemUsdtPrice;
+use App\Models\Sepidar\SLS\Invoice;
 use App\Models\Sepidar\SLS\InvoiceItem;
-use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Carbon;
 
 class SyncItemUsdtPricesService
 {
     /**
-     * Sync USDT prices for all invoice and receipt items in a Jalali fiscal year (e.g. 1405).
+     * Sync line items first, then document totals, for a Jalali fiscal year (e.g. 1405).
      *
      * @return array{
      *     fiscal_year_id: int,
-     *     invoices: int,
-     *     receipts: int,
-     *     skipped: int,
-     *     skip_reasons: array{missing_date: int, zero_amount: int, missing_rate: int}
+     *     items: array{invoices: int, receipts: int, skipped: int, skip_reasons: array{missing_date: int, zero_amount: int, missing_rate: int}},
+     *     documents: array{invoices: int, receipts: int, skipped: int, skip_reasons: array{missing_date: int, zero_amount: int, missing_rate: int}}
      * }
      */
     public function syncByJalaliYear(int $jalaliYear): array
@@ -45,29 +45,47 @@ class SyncItemUsdtPricesService
     /**
      * @return array{
      *     fiscal_year_id: int,
-     *     invoices: int,
-     *     receipts: int,
-     *     skipped: int,
-     *     skip_reasons: array{missing_date: int, zero_amount: int, missing_rate: int}
+     *     items: array{invoices: int, receipts: int, skipped: int, skip_reasons: array{missing_date: int, zero_amount: int, missing_rate: int}},
+     *     documents: array{invoices: int, receipts: int, skipped: int, skip_reasons: array{missing_date: int, zero_amount: int, missing_rate: int}}
      * }
      */
     public function syncByFiscalYearId(int $fiscalYearId): array
     {
-        $reasons = [
-            'missing_date' => 0,
-            'zero_amount' => 0,
-            'missing_rate' => 0,
-        ];
+        $itemReasons = $this->emptyReasons();
+        $documentReasons = $this->emptyReasons();
 
-        $invoices = $this->syncInvoiceItems($fiscalYearId, $reasons);
-        $receipts = $this->syncReceiptItems($fiscalYearId, $reasons);
+        $itemInvoiceSynced = $this->syncInvoiceItems($fiscalYearId, $itemReasons);
+        $itemReceiptSynced = $this->syncReceiptItems($fiscalYearId, $itemReasons);
+
+        $documentInvoiceSynced = $this->syncInvoices($fiscalYearId, $documentReasons);
+        $documentReceiptSynced = $this->syncReceipts($fiscalYearId, $documentReasons);
 
         return [
             'fiscal_year_id' => $fiscalYearId,
-            'invoices' => $invoices,
-            'receipts' => $receipts,
-            'skipped' => array_sum($reasons),
-            'skip_reasons' => $reasons,
+            'items' => [
+                'invoices' => $itemInvoiceSynced,
+                'receipts' => $itemReceiptSynced,
+                'skipped' => array_sum($itemReasons),
+                'skip_reasons' => $itemReasons,
+            ],
+            'documents' => [
+                'invoices' => $documentInvoiceSynced,
+                'receipts' => $documentReceiptSynced,
+                'skipped' => array_sum($documentReasons),
+                'skip_reasons' => $documentReasons,
+            ],
+        ];
+    }
+
+    /**
+     * @return array{missing_date: int, zero_amount: int, missing_rate: int}
+     */
+    protected function emptyReasons(): array
+    {
+        return [
+            'missing_date' => 0,
+            'zero_amount' => 0,
+            'missing_rate' => 0,
         ];
     }
 
@@ -98,9 +116,13 @@ class SyncItemUsdtPricesService
             }
 
             foreach ($items as $item) {
-                $result = $this->processItem($item, $item->document_date, (float) ($item->NetPrice ?? 0), $reasons);
-
-                if ($result) {
+                if ($this->processItem(
+                    ItemUsdtPrice::TYPE_INVOICE_ITEM,
+                    (int) $item->InvoiceItemID,
+                    $item->document_date,
+                    (float) ($item->NetPrice ?? 0),
+                    $reasons
+                )) {
                     $synced++;
                 }
             }
@@ -144,9 +166,13 @@ class SyncItemUsdtPricesService
             }
 
             foreach ($items as $item) {
-                $result = $this->processItem($item, $item->document_date, (float) ($item->Price ?? 0), $reasons);
-
-                if ($result) {
+                if ($this->processItem(
+                    ItemUsdtPrice::TYPE_INVENTORY_RECEIPT_ITEM,
+                    (int) $item->InventoryReceiptItemID,
+                    $item->document_date,
+                    (float) ($item->Price ?? 0),
+                    $reasons
+                )) {
                     $synced++;
                 }
             }
@@ -160,18 +186,152 @@ class SyncItemUsdtPricesService
     /**
      * @param  array{missing_date: int, zero_amount: int, missing_rate: int}  $reasons
      */
-    protected function processItem(Model $item, mixed $date, float $amountIrr, array &$reasons): bool
+    protected function syncInvoices(int $fiscalYearId, array &$reasons): int
+    {
+        $synced = 0;
+        $lastId = 0;
+
+        while (true) {
+            $invoices = Invoice::query()
+                ->select([
+                    'InvoiceId',
+                    'NetPrice',
+                    'Date',
+                ])
+                ->where('FiscalYearRef', $fiscalYearId)
+                ->where('InvoiceId', '>', $lastId)
+                ->orderBy('InvoiceId')
+                ->limit(500)
+                ->get();
+
+            if ($invoices->isEmpty()) {
+                break;
+            }
+
+            foreach ($invoices as $invoice) {
+                if ($this->processDocument(
+                    DocumentUsdtPrice::TYPE_INVOICE,
+                    (int) $invoice->InvoiceId,
+                    $invoice->Date,
+                    (float) ($invoice->NetPrice ?? 0),
+                    $reasons
+                )) {
+                    $synced++;
+                }
+            }
+
+            $lastId = (int) $invoices->last()->InvoiceId;
+        }
+
+        return $synced;
+    }
+
+    /**
+     * @param  array{missing_date: int, zero_amount: int, missing_rate: int}  $reasons
+     */
+    protected function syncReceipts(int $fiscalYearId, array &$reasons): int
+    {
+        $synced = 0;
+        $lastId = 0;
+
+        while (true) {
+            $receipts = InventoryReceipt::query()
+                ->select([
+                    'InventoryReceiptID',
+                    'TotalPrice',
+                    'Date',
+                ])
+                ->where('FiscalYearRef', $fiscalYearId)
+                ->where('InventoryReceiptID', '>', $lastId)
+                ->orderBy('InventoryReceiptID')
+                ->limit(500)
+                ->get();
+
+            if ($receipts->isEmpty()) {
+                break;
+            }
+
+            foreach ($receipts as $receipt) {
+                if ($this->processDocument(
+                    DocumentUsdtPrice::TYPE_INVENTORY_RECEIPT,
+                    (int) $receipt->InventoryReceiptID,
+                    $receipt->Date,
+                    (float) ($receipt->TotalPrice ?? 0),
+                    $reasons
+                )) {
+                    $synced++;
+                }
+            }
+
+            $lastId = (int) $receipts->last()->InventoryReceiptID;
+        }
+
+        return $synced;
+    }
+
+    /**
+     * @param  array{missing_date: int, zero_amount: int, missing_rate: int}  $reasons
+     */
+    protected function processItem(string $itemType, int $sepidarItemId, mixed $date, float $amountIrr, array &$reasons): bool
+    {
+        $payload = $this->resolveUsdtPayload($date, $amountIrr, $reasons);
+
+        if ($payload === null) {
+            return false;
+        }
+
+        ItemUsdtPrice::query()->updateOrCreate(
+            [
+                'item_type' => $itemType,
+                'sepidar_item_id' => $sepidarItemId,
+            ],
+            $payload
+        );
+
+        return true;
+    }
+
+    /**
+     * @param  array{missing_date: int, zero_amount: int, missing_rate: int}  $reasons
+     */
+    protected function processDocument(string $documentType, int $sepidarDocumentId, mixed $date, float $amountIrr, array &$reasons): bool
+    {
+        $payload = $this->resolveUsdtPayload($date, $amountIrr, $reasons);
+
+        if ($payload === null) {
+            return false;
+        }
+
+        DocumentUsdtPrice::query()->updateOrCreate(
+            [
+                'document_type' => $documentType,
+                'sepidar_document_id' => $sepidarDocumentId,
+            ],
+            $payload
+        );
+
+        return true;
+    }
+
+    /**
+     * Sepidar amounts and CurrencyRate::rate_irr are both in Rial.
+     * price_usdt = amount_irr / rate_irr
+     *
+     * @param  array{missing_date: int, zero_amount: int, missing_rate: int}  $reasons
+     * @return array{rate_irr: int, price_usdt: float, rate_date: string}|null
+     */
+    protected function resolveUsdtPayload(mixed $date, float $amountIrr, array &$reasons): ?array
     {
         if (! $date) {
             $reasons['missing_date']++;
 
-            return false;
+            return null;
         }
 
         if ($amountIrr <= 0) {
             $reasons['zero_amount']++;
 
-            return false;
+            return null;
         }
 
         $rateDate = Carbon::parse($date)->startOfDay();
@@ -180,23 +340,13 @@ class SyncItemUsdtPricesService
         if (! $rateIrr || $rateIrr <= 0) {
             $reasons['missing_rate']++;
 
-            return false;
+            return null;
         }
 
-        $priceUsdt = $amountIrr / $rateIrr;
-
-        ItemUsdtPrice::query()->updateOrCreate(
-            [
-                'priceable_type' => $item->getMorphClass(),
-                'priceable_id' => $item->getKey(),
-            ],
-            [
-                'rate_irr' => (int) $rateIrr,
-                'price_usdt' => round($priceUsdt, 6),
-                'rate_date' => $rateDate->toDateString(),
-            ]
-        );
-
-        return true;
+        return [
+            'rate_irr' => (int) $rateIrr,
+            'price_usdt' => round($amountIrr / $rateIrr, 6),
+            'rate_date' => $rateDate->toDateString(),
+        ];
     }
 }

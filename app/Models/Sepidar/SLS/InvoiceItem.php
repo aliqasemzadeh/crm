@@ -3,11 +3,9 @@
 namespace App\Models\Sepidar\SLS;
 
 use App\Models\Sepidar\INV\Item;
-use App\Models\Sepidar\Local\ItemUsdtPrice;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
-use Illuminate\Database\Eloquent\Relations\MorphOne;
 
 class InvoiceItem extends Model
 {
@@ -83,10 +81,5 @@ class InvoiceItem extends Model
     public function additionFactors(): HasMany
     {
         return $this->hasMany(InvoiceItemAdditionFactor::class, 'InvoiceItemRef', 'InvoiceItemID');
-    }
-
-    public function usdtPrice(): MorphOne
-    {
-        return $this->morphOne(ItemUsdtPrice::class, 'priceable');
     }
 }

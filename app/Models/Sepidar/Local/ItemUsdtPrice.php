@@ -2,14 +2,20 @@
 
 namespace App\Models\Sepidar\Local;
 
+use App\Models\Sepidar\INV\InventoryReceiptItem;
+use App\Models\Sepidar\SLS\InvoiceItem;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\Relations\MorphTo;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class ItemUsdtPrice extends Model
 {
+    public const TYPE_INVOICE_ITEM = 'invoice_item';
+
+    public const TYPE_INVENTORY_RECEIPT_ITEM = 'inventory_receipt_item';
+
     protected $fillable = [
-        'priceable_type',
-        'priceable_id',
+        'item_type',
+        'sepidar_item_id',
         'rate_irr',
         'price_usdt',
         'rate_date',
@@ -18,14 +24,20 @@ class ItemUsdtPrice extends Model
     protected function casts(): array
     {
         return [
+            'sepidar_item_id' => 'integer',
             'rate_irr' => 'integer',
             'price_usdt' => 'decimal:6',
             'rate_date' => 'date:Y-m-d',
         ];
     }
 
-    public function priceable(): MorphTo
+    public function invoiceItem(): BelongsTo
     {
-        return $this->morphTo();
+        return $this->belongsTo(InvoiceItem::class, 'sepidar_item_id', 'InvoiceItemID');
+    }
+
+    public function inventoryReceiptItem(): BelongsTo
+    {
+        return $this->belongsTo(InventoryReceiptItem::class, 'sepidar_item_id', 'InventoryReceiptItemID');
     }
 }

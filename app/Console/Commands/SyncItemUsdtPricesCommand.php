@@ -11,7 +11,7 @@ use Illuminate\Support\Facades\Log;
 use Morilog\Jalali\Jalalian;
 
 #[Signature('app:sync-item-usdt-prices {year? : Jalali fiscal year title, e.g. 1405}')]
-#[Description('Sync USDT rate and price for invoice and inventory receipt items by fiscal year')]
+#[Description('Sync USDT prices for line items first, then invoice and receipt totals, by fiscal year')]
 class SyncItemUsdtPricesCommand extends Command
 {
     public function handle(SyncItemUsdtPricesService $service): int
@@ -30,7 +30,9 @@ class SyncItemUsdtPricesCommand extends Command
 
         $jalaliYear = (int) $year;
 
-        $this->info("Syncing item USDT prices for fiscal year {$jalaliYear}...");
+        $this->info("Syncing USDT prices for fiscal year {$jalaliYear}...");
+        $this->line('1) Line items (InvoiceItem / InventoryReceiptItem)');
+        $this->line('2) Document totals (Invoice / InventoryReceipt)');
 
         try {
             $result = $service->syncByJalaliYear($jalaliYear);
@@ -42,15 +44,30 @@ class SyncItemUsdtPricesCommand extends Command
         }
 
         $this->info("FiscalYearID: {$result['fiscal_year_id']}");
-        $this->info("Invoices synced: {$result['invoices']}");
-        $this->info("Receipts synced: {$result['receipts']}");
-        $this->info("Skipped: {$result['skipped']}");
-        $this->line('  - missing date: '.$result['skip_reasons']['missing_date']);
-        $this->line('  - zero amount: '.$result['skip_reasons']['zero_amount']);
-        $this->line('  - missing currency rate: '.$result['skip_reasons']['missing_rate']);
+
+        $this->newLine();
+        $this->info('Line items:');
+        $this->printSection($result['items']);
+
+        $this->newLine();
+        $this->info('Document totals:');
+        $this->printSection($result['documents']);
 
         Log::info('Command app:sync-item-usdt-prices finished.', $result);
 
         return self::SUCCESS;
+    }
+
+    /**
+     * @param  array{invoices: int, receipts: int, skipped: int, skip_reasons: array{missing_date: int, zero_amount: int, missing_rate: int}}  $section
+     */
+    protected function printSection(array $section): void
+    {
+        $this->info("  Invoices synced: {$section['invoices']}");
+        $this->info("  Receipts synced: {$section['receipts']}");
+        $this->info("  Skipped: {$section['skipped']}");
+        $this->line('    - missing date: '.$section['skip_reasons']['missing_date']);
+        $this->line('    - zero amount: '.$section['skip_reasons']['zero_amount']);
+        $this->line('    - missing currency rate: '.$section['skip_reasons']['missing_rate']);
     }
 }
