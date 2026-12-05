@@ -9,7 +9,7 @@
     };
 @endphp
 
-<flux:modal name="panels.accounting.item.usdt-price.modal" class="md:w-1/2 xl:w-2/5" flyout position="right">
+<flux:modal name="panels.accounting.item.usdt-price.modal" class="md:w-2/3 xl:w-1/2" flyout position="right">
     <div class="space-y-6">
         <div>
             <flux:heading size="lg">{{ __('app.item_usdt_info') }}</flux:heading>
@@ -105,6 +105,7 @@
                     <flux:table>
                         <flux:table.columns class="bg-white dark:bg-zinc-900">
                             <flux:table.column>{{ __('app.type') }}</flux:table.column>
+                            <flux:table.column>{{ __('app.fee') }} ({{ __('app.rial') }})</flux:table.column>
                             <flux:table.column>{{ __('app.fee') }} ({{ __('app.usdt') }})</flux:table.column>
                             <flux:table.column>{{ __('app.usdt_rate') }}</flux:table.column>
                             <flux:table.column>{{ __('app.date') }}</flux:table.column>
@@ -116,6 +117,9 @@
                                         {{ $price->item_type === \App\Models\Sepidar\Local\ItemUsdtPrice::TYPE_INVOICE_ITEM
                                             ? __('app.sale')
                                             : __('app.purchase') }}
+                                    </flux:table.cell>
+                                    <flux:table.cell class="whitespace-nowrap">
+                                        {{ $price->fee_irr !== null ? number_format((float) $price->fee_irr) : '—' }}
                                     </flux:table.cell>
                                     <flux:table.cell class="whitespace-nowrap">
                                         {{ number_format((float) $price->price_usdt, 2) }}
