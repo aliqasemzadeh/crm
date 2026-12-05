@@ -367,6 +367,7 @@ return new #[Layout('layouts.panels.sale')] class extends Component
             <div class="grid gap-3 sm:grid-cols-2">
                 <flux:select
                     wire:model.live="groupingFilter"
+                    variant="listbox"
                     searchable
                     label="{{ __('app.main_grouping') }}"
                     placeholder="{{ __('app.all_groupings') }}"
