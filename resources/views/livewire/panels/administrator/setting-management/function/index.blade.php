@@ -39,8 +39,7 @@
                         <flux:command.item
                             wire:key="artisan-cmd-{{ $command['name'] }}"
                             icon="terminal"
-                            wire:click="runArtisanCommand('{{ $command['name'] }}')"
-                            wire:confirm="{{ __('app.confirm_action') }}"
+                            wire:click="selectArtisanCommand('{{ $command['name'] }}')"
                             class="cursor-pointer"
                         >
                             <div class="flex min-w-0 flex-col">
@@ -53,6 +52,91 @@
                     @endforeach
                 </flux:command.items>
             </flux:command>
+        </flux:modal>
+
+        <flux:modal
+            name="panels.administrator.setting-management.function.artisan-command.run"
+            flyout
+            position="right"
+            class="w-full max-w-xl"
+        >
+            <form wire:submit="runSelectedArtisanCommand" class="space-y-6">
+                <div>
+                    <flux:heading size="lg">{{ __('app.artisan_run_command') }}</flux:heading>
+                    <flux:text class="mt-2 font-mono">{{ $this->selectedCommandDefinition['name'] }}</flux:text>
+                    @if ($this->selectedCommandDefinition['description'] !== '')
+                        <flux:text class="mt-1">{{ $this->selectedCommandDefinition['description'] }}</flux:text>
+                    @endif
+                </div>
+
+                @if (count($this->selectedCommandDefinition['arguments']) > 0 || count($this->selectedCommandDefinition['options']) > 0)
+                    <flux:callout icon="cuboid" variant="secondary" inline>
+                        <div class="space-y-4">
+                            @if (count($this->selectedCommandDefinition['arguments']) > 0)
+                                <div>
+                                    <flux:heading size="sm">{{ __('app.artisan_command_arguments') }}</flux:heading>
+                                    <ul class="mt-2 space-y-2">
+                                        @foreach ($this->selectedCommandDefinition['arguments'] as $argument)
+                                            <li class="text-sm">
+                                                <span dir="ltr" class="font-mono">{{ $argument['name'] }}</span>
+                                                <span class="text-zinc-500">— {{ $argument['required'] ? __('app.artisan_required') : __('app.artisan_optional') }}</span>
+                                                @if ($argument['default'] !== null)
+                                                    <span class="text-zinc-500">({{ __('app.artisan_default') }}: <span dir="ltr" class="font-mono">{{ $argument['default'] }}</span>)</span>
+                                                @endif
+                                                @if ($argument['description'] !== '')
+                                                    <div class="text-zinc-500">{{ $argument['description'] }}</div>
+                                                @endif
+                                            </li>
+                                        @endforeach
+                                    </ul>
+                                </div>
+                            @endif
+
+                            @if (count($this->selectedCommandDefinition['options']) > 0)
+                                <div>
+                                    <flux:heading size="sm">{{ __('app.artisan_command_options') }}</flux:heading>
+                                    <ul class="mt-2 space-y-2">
+                                        @foreach ($this->selectedCommandDefinition['options'] as $option)
+                                            <li class="text-sm">
+                                                <span dir="ltr" class="font-mono">{{ $option['shortcut'] ? $option['shortcut'].' ' : '' }}{{ $option['name'] }}</span>
+                                                @if ($option['valueMode'] !== 'none')
+                                                    <span class="text-zinc-500">— {{ $option['valueMode'] === 'required' ? __('app.artisan_required') : __('app.artisan_optional') }}</span>
+                                                @endif
+                                                @if ($option['default'] !== null)
+                                                    <span class="text-zinc-500">({{ __('app.artisan_default') }}: <span dir="ltr" class="font-mono">{{ $option['default'] }}</span>)</span>
+                                                @endif
+                                                @if ($option['description'] !== '')
+                                                    <div class="text-zinc-500">{{ $option['description'] }}</div>
+                                                @endif
+                                            </li>
+                                        @endforeach
+                                    </ul>
+                                </div>
+                            @endif
+                        </div>
+                    </flux:callout>
+                @else
+                    <flux:callout icon="cuboid" variant="secondary" inline>
+                        {{ __('app.artisan_no_arguments') }}
+                    </flux:callout>
+                @endif
+
+                <flux:field>
+                    <flux:label>{{ __('app.artisan_arguments') }}</flux:label>
+                    <flux:input
+                        wire:model="commandArguments"
+                        dir="ltr"
+                        class="font-mono"
+                        placeholder="{{ __('app.artisan_arguments_placeholder') }}"
+                    />
+                    <flux:description>{{ __('app.artisan_arguments_hint') }}</flux:description>
+                    <flux:error name="commandArguments" />
+                </flux:field>
+
+                <flux:button type="submit" variant="primary" color="teal" class="w-full">
+                    {{ __('app.artisan_run_command') }}
+                </flux:button>
+            </form>
         </flux:modal>
 
         <flux:card class="space-y-4">

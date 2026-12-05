@@ -15,6 +15,8 @@ use Livewire\Attributes\Layout;
 use Livewire\Component;
 use Livewire\WithPagination;
 use Symfony\Component\Console\Command\Command;
+use Symfony\Component\Console\Input\InputArgument;
+use Symfony\Component\Console\Input\InputOption;
 use Throwable;
 
 class Index extends Component
@@ -22,6 +24,10 @@ class Index extends Component
     use WithPagination;
 
     public string $commandOutput = '';
+
+    public string $selectedCommand = '';
+
+    public string $commandArguments = '';
 
     /**
      * Dangerous artisan commands that must never run from the UI.
@@ -228,6 +234,34 @@ class Index extends Component
         }
     }
 
+    public function selectArtisanCommand(string $name): void
+    {
+        $command = Artisan::all()[$name] ?? null;
+
+        if (! $command instanceof Command || $this->isDangerousCommand($name)) {
+            Flux::toast(__('app.artisan_command_blocked'));
+
+            return;
+        }
+
+        $this->selectedCommand = $name;
+        $this->commandArguments = '';
+
+        Flux::modal('panels.administrator.setting-management.function.artisan-command')->close();
+        Flux::modal('panels.administrator.setting-management.function.artisan-command.run')->show();
+    }
+
+    public function runSelectedArtisanCommand(): void
+    {
+        if ($this->selectedCommand === '') {
+            Flux::toast(__('app.artisan_command_required'));
+
+            return;
+        }
+
+        $this->runArtisanCommand(trim($this->selectedCommand.' '.$this->commandArguments));
+    }
+
     /**
      * @return Collection<int, array{name: string, description: string}>
      */
@@ -242,6 +276,57 @@ class Index extends Component
             ])
             ->sortBy('name')
             ->values();
+    }
+
+    /**
+     * @return array{
+     *     name: string,
+     *     description: string,
+     *     arguments: list<array{name: string, description: string, required: bool, default: string|null}>,
+     *     options: list<array{name: string, shortcut: string|null, description: string, valueMode: string, default: string|null}>
+     * }
+     */
+    #[Computed]
+    public function selectedCommandDefinition(): array
+    {
+        $command = Artisan::all()[$this->selectedCommand] ?? null;
+
+        if (! $command instanceof Command) {
+            return [
+                'name' => '',
+                'description' => '',
+                'arguments' => [],
+                'options' => [],
+            ];
+        }
+
+        $definition = $command->getDefinition();
+
+        return [
+            'name' => $this->selectedCommand,
+            'description' => (string) $command->getDescription(),
+            'arguments' => collect($definition->getArguments())
+                ->map(fn (InputArgument $argument): array => [
+                    'name' => $argument->getName(),
+                    'description' => (string) $argument->getDescription(),
+                    'required' => $argument->isRequired(),
+                    'default' => $argument->isRequired() ? null : $this->formatCommandDefault($argument->getDefault()),
+                ])
+                ->values()
+                ->all(),
+            'options' => collect($definition->getOptions())
+                ->map(fn (InputOption $option): array => [
+                    'name' => '--'.$option->getName(),
+                    'shortcut' => $option->getShortcut() !== null ? '-'.$option->getShortcut() : null,
+                    'description' => (string) $option->getDescription(),
+                    'valueMode' => ! $option->acceptValue()
+                        ? 'none'
+                        : ($option->isValueRequired() ? 'required' : 'optional'),
+                    'default' => $option->acceptValue() ? $this->formatCommandDefault($option->getDefault()) : null,
+                ])
+                ->values()
+                ->all(),
+        ];
     }
 
     #[Computed]
@@ -284,6 +369,8 @@ class Index extends Component
 
     protected function isDangerousCommand(string $commandName): bool
     {
+        $commandName = strtolower((string) (preg_split('/\s+/', trim($commandName), 2)[0] ?? ''));
+
         foreach ($this->dangerousCommands as $dangerous) {
             if ($commandName === $dangerous || str_starts_with($commandName, $dangerous.':')) {
                 return true;
@@ -291,6 +378,19 @@ class Index extends Component
         }
 
         return false;
+    }
+
+    protected function formatCommandDefault(mixed $value): ?string
+    {
+        if ($value === null) {
+            return null;
+        }
+
+        if (is_scalar($value)) {
+            return (string) $value;
+        }
+
+        return json_encode($value, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) ?: null;
     }
 
     #[Layout('layouts.panels.administrator')]
