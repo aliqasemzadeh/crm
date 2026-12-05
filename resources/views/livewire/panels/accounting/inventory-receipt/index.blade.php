@@ -80,14 +80,15 @@
                     {{ number_format($receipt->TotalPrice) }}
                 </flux:table.cell>
                 @can('accounting_profit_index')
-                    @php
-                        $rate = \App\Models\CurrencyRate::getRate($receipt->Date);
-                    @endphp
                     <flux:table.cell class="whitespace-nowrap">
-                        {{ $rate > 0 ? number_format($receipt->TotalPrice / ($rate / 10), 2) : '-' }}
+                        @if ($receipt->documentUsdtPrice)
+                            {{ number_format((float) $receipt->documentUsdtPrice->price_usdt, 2) }}
+                        @endif
                     </flux:table.cell>
                     <flux:table.cell class="whitespace-nowrap">
-                        {{ number_format($rate) }}
+                        @if ($receipt->documentUsdtPrice)
+                            {{ number_format($receipt->documentUsdtPrice->rate_irr) }}
+                        @endif
                     </flux:table.cell>
                 @endcan
                 <flux:table.cell class="whitespace-nowrap">
