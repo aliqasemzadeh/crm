@@ -42,8 +42,74 @@ return new #[Layout('layouts.panels.sale')] class extends Component
                         ->orWhere('description', 'like', "%{$search}%");
                 });
             })
-            ->orderByDesc('id')
+            ->orderBy('sort_order')
+            ->orderBy('id')
             ->paginate(20);
+    }
+
+    public function sortClusters(string $id, int $position): void
+    {
+        $this->authorize('sales_item_cluster_edit');
+
+        $clusterId = (int) $id;
+        $perPage = 20;
+        $absolutePosition = (($this->getPage() - 1) * $perPage) + $position;
+
+        $orderedQuery = fn () => Cluster::query()
+            ->when($this->search !== '', function ($query) {
+                $search = $this->search;
+                $query->where(function ($q) use ($search) {
+                    $q->where('title', 'like', "%{$search}%")
+                        ->orWhere('description', 'like', "%{$search}%");
+                });
+            })
+            ->orderBy('sort_order')
+            ->orderBy('id');
+
+        $filteredIds = $orderedQuery()
+            ->pluck('id')
+            ->map(fn ($value) => (int) $value)
+            ->values()
+            ->all();
+
+        $currentIndex = array_search($clusterId, $filteredIds, true);
+        if ($currentIndex === false) {
+            return;
+        }
+
+        $moved = $filteredIds[$currentIndex];
+        unset($filteredIds[$currentIndex]);
+        $filteredIds = array_values($filteredIds);
+        $absolutePosition = max(0, min($absolutePosition, count($filteredIds)));
+        array_splice($filteredIds, $absolutePosition, 0, [$moved]);
+        $filteredIds = array_values($filteredIds);
+
+        $allIds = Cluster::query()
+            ->orderBy('sort_order')
+            ->orderBy('id')
+            ->pluck('id')
+            ->map(fn ($value) => (int) $value)
+            ->values()
+            ->all();
+
+        $filteredSet = array_flip($filteredIds);
+        $queue = $filteredIds;
+        $result = [];
+
+        foreach ($allIds as $existingId) {
+            if (isset($filteredSet[$existingId])) {
+                $result[] = array_shift($queue);
+            } else {
+                $result[] = $existingId;
+            }
+        }
+
+        foreach ($result as $index => $orderedId) {
+            Cluster::query()->whereKey($orderedId)->update(['sort_order' => $index]);
+        }
+
+        unset($this->clusters);
+        Flux::toast(__('app.saved_successfully', ['name' => __('app.sort_order')]));
     }
 
     public function removeOutOfStockItems(int $id): void
@@ -127,7 +193,7 @@ return new #[Layout('layouts.panels.sale')] class extends Component
 
     <flux:table :paginate="$this->clusters">
         <flux:table.columns sticky class="bg-white dark:bg-zinc-900">
-            <flux:table.column colspan="5" class="bg-white dark:bg-zinc-900">
+            <flux:table.column colspan="6" class="bg-white dark:bg-zinc-900">
                 <div class="flex flex-col gap-1 pe-2 items-end">
                     <flux:input
                         size="sm"
@@ -138,15 +204,25 @@ return new #[Layout('layouts.panels.sale')] class extends Component
             </flux:table.column>
         </flux:table.columns>
         <flux:table.columns>
+            <flux:table.column class="w-10"></flux:table.column>
             <flux:table.column>{{ __('app.id') }}</flux:table.column>
             <flux:table.column>{{ __('app.title') }}</flux:table.column>
             <flux:table.column>{{ __('app.items') }}</flux:table.column>
             <flux:table.column>{{ __('app.active') }}</flux:table.column>
             <flux:table.column>{{ __('app.options') }}</flux:table.column>
         </flux:table.columns>
-        <flux:table.rows>
+        <flux:table.rows wire:sort="sortClusters">
             @forelse ($this->clusters as $cluster)
-                <flux:table.row :key="$cluster->id">
+                <flux:table.row wire:key="cluster-index-row-{{ $cluster->id }}" wire:sort:item="{{ $cluster->id }}">
+                    <flux:table.cell>
+                        @can('sales_item_cluster_edit')
+                            <flux:tooltip content="{{ __('app.sort_order') }}">
+                                <button type="button" wire:sort:handle class="cursor-grab p-1 text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-300">
+                                    <flux:icon name="grip-vertical" variant="micro" />
+                                </button>
+                            </flux:tooltip>
+                        @endcan
+                    </flux:table.cell>
                     <flux:table.cell>{{ $cluster->id }}</flux:table.cell>
                     <flux:table.cell>
                         <div class="font-medium">{{ $cluster->title }}</div>
@@ -168,50 +244,52 @@ return new #[Layout('layouts.panels.sale')] class extends Component
                         @endif
                     </flux:table.cell>
                     <flux:table.cell class="whitespace-nowrap">
-                        @can('sales_item_cluster_edit')
-                            <flux:tooltip content="{{ __('app.edit') }}">
-                                <flux:button
-                                    size="xs"
-                                    variant="primary"
-                                    color="orange"
-                                    icon="pencil"
-                                    icon:variant="outline"
-                                    href="{{ route('panels.sale.item-cluster.edit', $cluster) }}"
-                                    wire:navigate
-                                />
-                            </flux:tooltip>
-                            @if ($cluster->itemCount() > $cluster->availableItemCount())
-                                <flux:tooltip content="{{ __('app.remove_out_of_stock_items') }}">
+                        <div wire:sort:ignore class="inline-flex items-center gap-1">
+                            @can('sales_item_cluster_edit')
+                                <flux:tooltip content="{{ __('app.edit') }}">
                                     <flux:button
                                         size="xs"
                                         variant="primary"
-                                        color="rose"
-                                        icon="package-x"
+                                        color="orange"
+                                        icon="pencil"
                                         icon:variant="outline"
-                                        wire:click="removeOutOfStockItems({{ $cluster->id }})"
+                                        href="{{ route('panels.sale.item-cluster.edit', $cluster) }}"
+                                        wire:navigate
+                                    />
+                                </flux:tooltip>
+                                @if ($cluster->itemCount() > $cluster->availableItemCount())
+                                    <flux:tooltip content="{{ __('app.remove_out_of_stock_items') }}">
+                                        <flux:button
+                                            size="xs"
+                                            variant="primary"
+                                            color="rose"
+                                            icon="package-x"
+                                            icon:variant="outline"
+                                            wire:click="removeOutOfStockItems({{ $cluster->id }})"
+                                            wire:confirm="{{ __('app.are_you_sure') }}"
+                                        />
+                                    </flux:tooltip>
+                                @endif
+                            @endcan
+                            @can('sales_item_cluster_delete')
+                                <flux:tooltip content="{{ __('app.delete') }}">
+                                    <flux:button
+                                        size="xs"
+                                        variant="primary"
+                                        color="red"
+                                        icon="trash"
+                                        icon:variant="outline"
+                                        wire:click="delete({{ $cluster->id }})"
                                         wire:confirm="{{ __('app.are_you_sure') }}"
                                     />
                                 </flux:tooltip>
-                            @endif
-                        @endcan
-                        @can('sales_item_cluster_delete')
-                            <flux:tooltip content="{{ __('app.delete') }}">
-                                <flux:button
-                                    size="xs"
-                                    variant="primary"
-                                    color="red"
-                                    icon="trash"
-                                    icon:variant="outline"
-                                    wire:click="delete({{ $cluster->id }})"
-                                    wire:confirm="{{ __('app.are_you_sure') }}"
-                                />
-                            </flux:tooltip>
-                        @endcan
+                            @endcan
+                        </div>
                     </flux:table.cell>
                 </flux:table.row>
             @empty
                 <flux:table.row>
-                    <flux:table.cell colspan="5" class="text-center text-zinc-500">
+                    <flux:table.cell colspan="6" class="text-center text-zinc-500">
                         {{ __('app.no_results') }}
                     </flux:table.cell>
                 </flux:table.row>

@@ -39,7 +39,8 @@ return new #[Layout('layouts.panels.sale')] class extends Component
     {
         return Cluster::query()
             ->where('is_active', true)
-            ->orderBy('title')
+            ->orderBy('sort_order')
+            ->orderBy('id')
             ->get(['id', 'title']);
     }
 

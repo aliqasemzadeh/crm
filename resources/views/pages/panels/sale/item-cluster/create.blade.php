@@ -149,6 +149,7 @@ return new #[Layout('layouts.panels.sale')] class extends Component
         $this->form->validate();
         $payload = $this->form->toPayload();
         $payload['created_by'] = auth()->id();
+        $payload['sort_order'] = (int) Cluster::query()->max('sort_order') + 1;
 
         $cluster = Cluster::query()->create($payload);
         $cluster->syncAvailableItemRefs();

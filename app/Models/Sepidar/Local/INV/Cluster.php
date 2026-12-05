@@ -18,6 +18,7 @@ class Cluster extends Model
         'item_refs',
         'available_item_refs',
         'is_active',
+        'sort_order',
         'created_by',
     ];
 
@@ -27,6 +28,7 @@ class Cluster extends Model
             'item_refs' => 'array',
             'available_item_refs' => 'array',
             'is_active' => 'boolean',
+            'sort_order' => 'integer',
         ];
     }
 
