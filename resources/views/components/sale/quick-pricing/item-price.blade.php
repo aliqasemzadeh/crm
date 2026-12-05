@@ -1,6 +1,9 @@
 <?php
 
+use App\Models\Sepidar\Local\ItemUsdtPrice;
+use App\Models\Sepidar\Local\ItemUsdtPriceStat;
 use App\Services\Sale\PriceNoteFeeService;
+use App\Services\Sepidar\SyncItemUsdtPricesService;
 use Flux\Flux;
 use Livewire\Attributes\On;
 use Livewire\Component;
@@ -47,6 +50,34 @@ new class extends Component
     public function updatedFee(): void
     {
         $this->feeSaved = false;
+    }
+
+    public function refreshUsdtStats(SyncItemUsdtPricesService $service): void
+    {
+        $this->authorize('sales_quick_pricing_index');
+
+        $result = $service->ensureItemUsdtData($this->itemId);
+
+        if ($result['items'] === 0 && ! ItemUsdtPrice::query()->where('item_ref', $this->itemId)->exists()) {
+            $this->stat = null;
+            Flux::toast(__('app.item_usdt_prices_empty'), variant: 'danger');
+
+            return;
+        }
+
+        $service->rebuildStatsForItems([$this->itemId]);
+
+        $stat = ItemUsdtPriceStat::query()
+            ->where('item_id', $this->itemId)
+            ->first();
+
+        $this->stat = $this->mapStat($stat);
+
+        Flux::toast(
+            $result['calculated']
+                ? __('app.usdt_price_updated')
+                : __('app.item_usdt_stats_rebuilt')
+        );
     }
 
     public function applyUsdt(): void
@@ -181,6 +212,34 @@ new class extends Component
             'window.dispatchEvent(new CustomEvent("quick-pricing-focus-next", { detail: { itemId: '.$this->itemId.' } }))'
         );
     }
+
+    protected function mapStat(?ItemUsdtPriceStat $stat): ?array
+    {
+        if (! $stat) {
+            return null;
+        }
+
+        return [
+            'purchase_avg_usdt' => $stat->purchase_avg_usdt !== null ? (float) $stat->purchase_avg_usdt : null,
+            'purchase_min_usdt' => $stat->purchase_min_usdt !== null ? (float) $stat->purchase_min_usdt : null,
+            'purchase_max_usdt' => $stat->purchase_max_usdt !== null ? (float) $stat->purchase_max_usdt : null,
+            'purchase_first_usdt' => $stat->purchase_first_usdt !== null ? (float) $stat->purchase_first_usdt : null,
+            'purchase_last_usdt' => $stat->purchase_last_usdt !== null ? (float) $stat->purchase_last_usdt : null,
+            'purchase_min_date' => $stat->purchase_min_date?->format('Y-m-d'),
+            'purchase_max_date' => $stat->purchase_max_date?->format('Y-m-d'),
+            'purchase_first_date' => $stat->purchase_first_date?->format('Y-m-d'),
+            'purchase_last_date' => $stat->purchase_last_date?->format('Y-m-d'),
+            'sale_avg_usdt' => $stat->sale_avg_usdt !== null ? (float) $stat->sale_avg_usdt : null,
+            'sale_min_usdt' => $stat->sale_min_usdt !== null ? (float) $stat->sale_min_usdt : null,
+            'sale_max_usdt' => $stat->sale_max_usdt !== null ? (float) $stat->sale_max_usdt : null,
+            'sale_first_usdt' => $stat->sale_first_usdt !== null ? (float) $stat->sale_first_usdt : null,
+            'sale_last_usdt' => $stat->sale_last_usdt !== null ? (float) $stat->sale_last_usdt : null,
+            'sale_min_date' => $stat->sale_min_date?->format('Y-m-d'),
+            'sale_max_date' => $stat->sale_max_date?->format('Y-m-d'),
+            'sale_first_date' => $stat->sale_first_date?->format('Y-m-d'),
+            'sale_last_date' => $stat->sale_last_date?->format('Y-m-d'),
+        ];
+    }
 };
 ?>
 
@@ -189,12 +248,12 @@ new class extends Component
     $modalName = 'panels.sale.quick-pricing.usdt-stat.'.$itemId;
 @endphp
 
-<flux:table.row wire:key="quick-pricing-row-{{ $itemId }}" class="{{ $inStock ? '' : 'bg-red-50 dark:bg-red-950/30' }}">
-    <flux:table.cell class="whitespace-nowrap {{ $inStock ? '' : 'text-red-600 dark:text-red-400' }}">{{ $code }}</flux:table.cell>
+<flux:table.row wire:key="quick-pricing-row-{{ $itemId }}" class="{{ $inStock ? '' : 'bg-rose-50 dark:bg-rose-500/10' }}">
+    <flux:table.cell class="whitespace-nowrap {{ $inStock ? '' : 'text-rose-700 dark:text-rose-300' }}">{{ $code }}</flux:table.cell>
     <flux:table.cell>
-        <div class="font-medium {{ $inStock ? '' : 'text-red-600 dark:text-red-400' }}">{{ $title }}</div>
+        <div class="font-medium {{ $inStock ? '' : 'text-rose-700 dark:text-rose-300' }}">{{ $title }}</div>
         @unless ($inStock)
-            <div class="text-xs text-red-500">{{ __('app.out_of_stock') }}</div>
+            <div class="text-xs text-rose-600 dark:text-rose-400">{{ __('app.out_of_stock') }}</div>
         @endunless
     </flux:table.cell>
     <flux:table.cell class="min-w-64">
@@ -323,6 +382,19 @@ new class extends Component
     </flux:table.cell>
     <flux:table.cell class="whitespace-nowrap">
         <div class="flex items-center gap-1">
+            <flux:tooltip content="{{ __('app.update_usdt_price') }}">
+                <flux:button
+                    size="xs"
+                    variant="primary"
+                    color="emerald"
+                    icon="refresh-cw"
+                    icon:variant="outline"
+                    wire:click="refreshUsdtStats"
+                    wire:loading.attr="disabled"
+                    wire:target="refreshUsdtStats"
+                />
+            </flux:tooltip>
+
             <flux:tooltip content="{{ __('app.item_usdt_info') }}">
                 <flux:modal.trigger name="{{ $modalName }}">
                     <flux:button
@@ -365,6 +437,20 @@ new class extends Component
                         </flux:text>
                     @endif
                 </div>
+
+                <flux:button
+                    size="sm"
+                    variant="primary"
+                    color="emerald"
+                    icon="refresh-cw"
+                    icon:variant="outline"
+                    wire:click="refreshUsdtStats"
+                    wire:loading.attr="disabled"
+                    wire:target="refreshUsdtStats"
+                    class="w-full"
+                >
+                    {{ __('app.update_usdt_price') }}
+                </flux:button>
 
                 @if ($hasStat)
                     <div class="space-y-4">

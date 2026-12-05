@@ -255,15 +255,15 @@ return new #[Layout('layouts.panels.sale')] class extends Component
 
                 @foreach ($this->searchItems as $item)
                     <flux:select.option value="{{ $item->ItemID }}" wire:key="cluster-edit-search-{{ $item->ItemID }}">
-                        <div class="flex items-center gap-2 {{ $item->in_stock ? '' : 'text-red-600 dark:text-red-400' }}">
+                        <div class="flex items-center gap-2 {{ $item->in_stock ? '' : 'text-rose-700 dark:text-rose-300' }}">
                             @if($item->image?->Thumbnail || $item->image?->Image)
                                 <img src="data:image/jpeg;base64,{{ base64_encode($item->image?->Thumbnail ?? $item->image?->Image) }}" class="size-6 rounded object-cover" />
                             @else
-                                <flux:icon.package variant="mini" class="{{ $item->in_stock ? 'text-zinc-400' : 'text-red-500' }}" />
+                                <flux:icon.package variant="mini" class="{{ $item->in_stock ? 'text-zinc-400' : 'text-rose-500 dark:text-rose-400' }}" />
                             @endif
                             <div>
-                                <div class="text-sm {{ $item->in_stock ? '' : 'font-medium text-red-600 dark:text-red-400' }}">{{ $item->Title }}</div>
-                                <div class="text-xs {{ $item->in_stock ? 'text-zinc-500' : 'text-red-500/80' }}">
+                                <div class="text-sm {{ $item->in_stock ? '' : 'font-medium text-rose-700 dark:text-rose-300' }}">{{ $item->Title }}</div>
+                                <div class="text-xs {{ $item->in_stock ? 'text-zinc-500' : 'text-rose-600/80 dark:text-rose-400/80' }}">
                                     {{ $item->Code }}
                                     @unless ($item->in_stock)
                                         · {{ __('app.out_of_stock') }}
@@ -284,14 +284,14 @@ return new #[Layout('layouts.panels.sale')] class extends Component
                 </flux:table.columns>
                 <flux:table.rows>
                     @forelse ($this->items as $row)
-                        <flux:table.row wire:key="cluster-edit-row-{{ $row['id'] }}" class="{{ $row['in_stock'] ? '' : 'bg-red-50 dark:bg-red-950/30' }}">
-                            <flux:table.cell class="{{ $row['in_stock'] ? '' : 'text-red-600 dark:text-red-400' }}">{{ $row['code'] }}</flux:table.cell>
-                            <flux:table.cell class="{{ $row['in_stock'] ? '' : 'font-medium text-red-600 dark:text-red-400' }}">{{ $row['title'] }}</flux:table.cell>
+                        <flux:table.row wire:key="cluster-edit-row-{{ $row['id'] }}" class="{{ $row['in_stock'] ? '' : 'bg-rose-50 dark:bg-rose-500/10' }}">
+                            <flux:table.cell class="{{ $row['in_stock'] ? '' : 'text-rose-700 dark:text-rose-300' }}">{{ $row['code'] }}</flux:table.cell>
+                            <flux:table.cell class="{{ $row['in_stock'] ? '' : 'font-medium text-rose-700 dark:text-rose-300' }}">{{ $row['title'] }}</flux:table.cell>
                             <flux:table.cell>
                                 @if ($row['in_stock'])
                                     <flux:badge color="green" size="sm">{{ __('app.item_stock') }}</flux:badge>
                                 @else
-                                    <flux:badge color="red" size="sm">{{ __('app.out_of_stock') }}</flux:badge>
+                                    <flux:badge color="rose" size="sm">{{ __('app.out_of_stock') }}</flux:badge>
                                 @endif
                             </flux:table.cell>
                             <flux:table.cell>
