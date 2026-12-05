@@ -37,7 +37,8 @@
             </flux:table.columns>
             @if(isset($receipt))
                 @php
-                    $rate = \App\Models\CurrencyRate::getRate($receipt->Date) / 10;
+                    // Sepidar amounts and CurrencyRate::rate_irr are both in Rial.
+                    $rate = (float) (\App\Models\CurrencyRate::getRate($receipt->Date) ?? 0);
                 @endphp
                 <flux:table.rows>
                     @foreach($receipt->items as $item)
