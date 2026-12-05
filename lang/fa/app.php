@@ -2421,4 +2421,15 @@ return [
     'warehouse_warranty_status_received' => 'دریافت شد',
     'warehouse_warranty_overdue_bale_message' => "یادآور ارسال به گارانتی\n:count کالا بیش از ۲۸ روز وضعیت اتمام‌نیافته دارند:\n:items\nمشاهده: :url",
     'warehouse_warranty_overdue_bale_item' => '• :item — :company — ارسال: :sent_at — وضعیت: :status',
+
+    'currency_rates' => 'نرخ ارز',
+    'currency_rates_description' => 'نرخ بسته‌شده هر روز و میانگین بازه انتخاب‌شده را مشاهده کنید.',
+    'currency_code' => 'ارز',
+    'rate_date' => 'تاریخ نرخ',
+    'rate_irr' => 'نرخ (ریال)',
+    'currency_rate_average' => 'میانگین نرخ',
+    'currency_rate_min' => 'کمترین نرخ',
+    'currency_rate_max' => 'بیشترین نرخ',
+    'currency_rate_days_count' => 'تعداد روز',
+    'updated_at' => 'آخرین بروزرسانی',
 ];

@@ -122,6 +122,8 @@ return [
         'warehouse_warranty_shipment_delete' => 'حذف ارسال به گارانتی انبار',
 
         'administrator_item_day_check' => 'ادمین بررسی روزانه کالاها',
+
+        'administrator_currency_rate_index' => 'فهرست نرخ ارز',
     ],
 
     'crm' => [

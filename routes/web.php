@@ -45,6 +45,7 @@ Route::middleware(['auth', 'local.network'])->group(function () {
     Route::livewire('/panels/administrator/announcement/index', Index::class)->name('panels.administrator.announcement.index');
     Route::livewire('/panels/administrator/calender/index', 'pages::panels.administrator.calender.index')->name('panels.administrator.calender.index');
     Route::livewire('/panels/administrator/item-day-check/index', 'pages::panels.administrator.item-day-check.index')->name('panels.administrator.item-day-check.index');
+    Route::livewire('/panels/administrator/currency-rate/index', 'pages::panels.administrator.currency-rate.index')->name('panels.administrator.currency-rate.index');
 
     Route::livewire('/panels/service-center/dashboard/index', 'pages::panels.service-center.dashboard.index')->name('panels.service-center.dashboard.index');
     Route::livewire('/panels/service-center/assembly/index', 'pages::panels.service-center.assembly.index')->name('panels.service-center.assembly.index');
