@@ -15,6 +15,7 @@ use App\Models\Sepidar\SLS\Invoice;
 use App\Models\Sepidar\SLS\InvoiceItem;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Cache;
 
 class SyncItemUsdtPricesService
 {
@@ -25,7 +26,8 @@ class SyncItemUsdtPricesService
      *     fiscal_year_id: int,
      *     items: array{invoices: int, receipts: int, skipped: int, skip_reasons: array{missing_date: int, zero_amount: int, missing_rate: int}},
      *     documents: array{invoices: int, receipts: int, skipped: int, skip_reasons: array{missing_date: int, zero_amount: int, missing_rate: int}},
-     *     stats_rebuilt: int
+     *     stats_rebuilt: int,
+     *     profits: array{invoices: int, lines_synced: int}
      * }
      */
     public function syncByJalaliYear(int $jalaliYear): array
@@ -52,7 +54,8 @@ class SyncItemUsdtPricesService
      *     fiscal_year_id: int,
      *     items: array{invoices: int, receipts: int, skipped: int, skip_reasons: array{missing_date: int, zero_amount: int, missing_rate: int}},
      *     documents: array{invoices: int, receipts: int, skipped: int, skip_reasons: array{missing_date: int, zero_amount: int, missing_rate: int}},
-     *     stats_rebuilt: int
+     *     stats_rebuilt: int,
+     *     profits: array{invoices: int, lines_synced: int}
      * }
      */
     public function syncByFiscalYearId(int $fiscalYearId): array
@@ -72,6 +75,8 @@ class SyncItemUsdtPricesService
         $statsRebuilt = $this->rebuildStatsForItems(array_keys($touchedItemRefs));
         $this->advanceLastRecordCursors();
 
+        $profits = $this->syncInvoiceProfitsByFiscalYearId($fiscalYearId);
+
         return [
             'fiscal_year_id' => $fiscalYearId,
             'items' => [
@@ -87,6 +92,10 @@ class SyncItemUsdtPricesService
                 'skip_reasons' => $documentReasons,
             ],
             'stats_rebuilt' => $statsRebuilt,
+            'profits' => [
+                'invoices' => $profits['invoices'],
+                'lines_synced' => $profits['lines_synced'],
+            ],
         ];
     }
 
@@ -859,6 +868,72 @@ class SyncItemUsdtPricesService
         return (int) $candidate->sepidar_item_id < (int) $current->sepidar_item_id
             ? $candidate
             : $current;
+    }
+
+    /**
+     * Recalculate InvoiceProfit rows for every invoice in a fiscal year.
+     *
+     * @return array{fiscal_year_id: int, invoices: int, lines_synced: int}
+     */
+    public function syncInvoiceProfitsByFiscalYearId(int $fiscalYearId): array
+    {
+        $invoiceIds = Invoice::query()
+            ->where('FiscalYearRef', $fiscalYearId)
+            ->orderBy('InvoiceId')
+            ->pluck('InvoiceId')
+            ->map(fn ($id) => (int) $id)
+            ->all();
+
+        $linesSynced = 0;
+
+        foreach ($invoiceIds as $invoiceId) {
+            $linesSynced += $this->syncInvoiceProfitsForInvoice($invoiceId);
+        }
+
+        $this->forgetPerformanceInvoiceCache($fiscalYearId);
+
+        return [
+            'fiscal_year_id' => $fiscalYearId,
+            'invoices' => count($invoiceIds),
+            'lines_synced' => $linesSynced,
+        ];
+    }
+
+    /**
+     * Recalculate InvoiceProfit rows for a Jalali fiscal year title (e.g. 1405).
+     *
+     * @return array{fiscal_year_id: int, invoices: int, lines_synced: int}
+     */
+    public function syncInvoiceProfitsByJalaliYear(int $jalaliYear): array
+    {
+        $fiscalYear = FiscalYear::query()
+            ->where('Title', (string) $jalaliYear)
+            ->first();
+
+        if (! $fiscalYear) {
+            throw new \InvalidArgumentException("Fiscal year {$jalaliYear} was not found.");
+        }
+
+        $fiscalYearId = (int) ($fiscalYear->FiscalYearID ?? $fiscalYear->FiscalYearId ?? $fiscalYear->getKey());
+
+        if ($fiscalYearId <= 0) {
+            throw new \InvalidArgumentException("Fiscal year {$jalaliYear} has an invalid ID.");
+        }
+
+        return $this->syncInvoiceProfitsByFiscalYearId($fiscalYearId);
+    }
+
+    public function forgetPerformanceInvoiceCache(int|string|null $fiscalYearRef = null): void
+    {
+        if ($fiscalYearRef !== null) {
+            Cache::forget("admin_performance_invoice_stats_v2_{$fiscalYearRef}");
+            Cache::forget("admin_performance_invoice_usdt_stats_{$fiscalYearRef}");
+
+            return;
+        }
+
+        Cache::forget('admin_performance_invoice_stats_v2_'.config('sepidar.FiscalYearRef'));
+        Cache::forget('admin_performance_invoice_usdt_stats_'.config('sepidar.FiscalYearRef'));
     }
 
     /**

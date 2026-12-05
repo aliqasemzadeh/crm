@@ -11,7 +11,7 @@ use Illuminate\Support\Facades\Log;
 use Morilog\Jalali\Jalalian;
 
 #[Signature('app:sync-item-usdt-prices {year? : Jalali fiscal year title, e.g. 1405}')]
-#[Description('Sync USDT prices for line items first, then invoice and receipt totals, by fiscal year')]
+#[Description('Sync USDT prices for line items, document totals, then invoice profits, by fiscal year')]
 class SyncItemUsdtPricesCommand extends Command
 {
     public function handle(SyncItemUsdtPricesService $service): int
@@ -33,6 +33,7 @@ class SyncItemUsdtPricesCommand extends Command
         $this->info("Syncing USDT prices for fiscal year {$jalaliYear}...");
         $this->line('1) Line items (InvoiceItem / InventoryReceiptItem)');
         $this->line('2) Document totals (Invoice / InventoryReceipt)');
+        $this->line('3) Invoice profits (InvoiceProfit)');
 
         try {
             $result = $service->syncByJalaliYear($jalaliYear);
@@ -55,6 +56,11 @@ class SyncItemUsdtPricesCommand extends Command
 
         $this->newLine();
         $this->info("Item USDT stats rebuilt: {$result['stats_rebuilt']}");
+
+        $this->newLine();
+        $this->info('Invoice profits:');
+        $this->info('  Invoices processed: '.($result['profits']['invoices'] ?? 0));
+        $this->info('  Profit lines synced: '.($result['profits']['lines_synced'] ?? 0));
 
         Log::info('Command app:sync-item-usdt-prices finished.', $result);
 

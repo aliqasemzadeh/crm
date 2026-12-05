@@ -1503,7 +1503,7 @@ return [
     'invoices_description' => 'مشاهده لیست فاکتورهای کالا',
     'performance' => 'عملکرد',
     'performance_invoices' => 'عملکرد فاکتورها',
-    'performance_invoices_description' => 'مبلغ تتر فاکتورها به تفکیک ماه و سال مالی',
+    'performance_invoices_description' => 'مبلغ و سود تتر فاکتورها به تفکیک ماه و سال مالی',
     'performance_month_invoices' => 'فاکتورهای :month',
     'performance_month_invoices_empty' => 'فاکتوری برای این ماه یافت نشد.',
     'items' => 'کالاها',

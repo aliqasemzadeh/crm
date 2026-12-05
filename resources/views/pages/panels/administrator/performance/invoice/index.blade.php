@@ -2,6 +2,7 @@
 
 use App\Models\Sepidar\FMK\FiscalYear;
 use App\Models\Sepidar\Local\DocumentUsdtPrice;
+use App\Models\Sepidar\Local\SLS\InvoiceProfit;
 use App\Models\Sepidar\SLS\Invoice;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
@@ -42,7 +43,7 @@ new #[Layout('layouts.panels.administrator')] class extends Component
     }
 
     /**
-     * @return Collection<int, float>
+     * @return Collection<int, float|null>
      */
     protected function usdtPricesByInvoiceId(Collection $invoiceIds): Collection
     {
@@ -60,13 +61,37 @@ new #[Layout('layouts.panels.administrator')] class extends Component
     }
 
     /**
-     * @return array{monthly: array<int, float>, total: float}
+     * @return Collection<int, float|null>
+     */
+    protected function profitsByInvoiceId(Collection $invoiceIds): Collection
+    {
+        if ($invoiceIds->isEmpty()) {
+            return collect();
+        }
+
+        return InvoiceProfit::query()
+            ->whereIn('invoice_ref', $invoiceIds)
+            ->selectRaw('invoice_ref, SUM(profit_usdt) as profit_usdt')
+            ->groupBy('invoice_ref')
+            ->get()
+            ->mapWithKeys(fn ($row) => [
+                (int) $row->invoice_ref => $row->profit_usdt !== null ? (float) $row->profit_usdt : null,
+            ]);
+    }
+
+    /**
+     * @return array{
+     *     monthly_sell: array<int, float>,
+     *     monthly_profit: array<int, float>,
+     *     total_sell: float,
+     *     total_profit: float
+     * }
      */
     #[Computed]
     public function monthlyStats(): array
     {
         $fiscalYearRef = (int) $this->fiscalYearRef;
-        $cacheKey = "admin_performance_invoice_usdt_stats_{$fiscalYearRef}";
+        $cacheKey = "admin_performance_invoice_stats_v2_{$fiscalYearRef}";
 
         return Cache::remember($cacheKey, now()->addMinutes(10), function () use ($fiscalYearRef) {
             $invoices = Invoice::query()
@@ -74,25 +99,34 @@ new #[Layout('layouts.panels.administrator')] class extends Component
                 ->whereNotNull('Date')
                 ->get(['InvoiceId', 'Date']);
 
-            $monthly = array_fill(1, 12, 0.0);
+            $monthlySell = array_fill(1, 12, 0.0);
+            $monthlyProfit = array_fill(1, 12, 0.0);
 
             if ($invoices->isEmpty()) {
                 return [
-                    'monthly' => $monthly,
-                    'total' => 0.0,
+                    'monthly_sell' => $monthlySell,
+                    'monthly_profit' => $monthlyProfit,
+                    'total_sell' => 0.0,
+                    'total_profit' => 0.0,
                 ];
             }
 
-            $prices = $this->usdtPricesByInvoiceId($invoices->pluck('InvoiceId'));
+            $invoiceIds = $invoices->pluck('InvoiceId');
+            $prices = $this->usdtPricesByInvoiceId($invoiceIds);
+            $profits = $this->profitsByInvoiceId($invoiceIds);
 
             foreach ($invoices as $invoice) {
+                $invoiceId = (int) $invoice->InvoiceId;
                 $month = Jalalian::fromDateTime($invoice->Date)->getMonth();
-                $monthly[$month] += (float) ($prices[(int) $invoice->InvoiceId] ?? 0);
+                $monthlySell[$month] += (float) ($prices[$invoiceId] ?? 0);
+                $monthlyProfit[$month] += (float) ($profits[$invoiceId] ?? 0);
             }
 
             return [
-                'monthly' => $monthly,
-                'total' => array_sum($monthly),
+                'monthly_sell' => $monthlySell,
+                'monthly_profit' => $monthlyProfit,
+                'total_sell' => array_sum($monthlySell),
+                'total_profit' => array_sum($monthlyProfit),
             ];
         });
     }
@@ -122,10 +156,14 @@ new #[Layout('layouts.panels.administrator')] class extends Component
             return $filtered;
         }
 
-        $prices = $this->usdtPricesByInvoiceId($filtered->pluck('InvoiceId'));
+        $invoiceIds = $filtered->pluck('InvoiceId');
+        $prices = $this->usdtPricesByInvoiceId($invoiceIds);
+        $profits = $this->profitsByInvoiceId($invoiceIds);
 
-        return $filtered->map(function (Invoice $invoice) use ($prices) {
-            $invoice->setAttribute('price_usdt', $prices->get((int) $invoice->InvoiceId));
+        return $filtered->map(function (Invoice $invoice) use ($prices, $profits) {
+            $invoiceId = (int) $invoice->InvoiceId;
+            $invoice->setAttribute('price_usdt', $prices->get($invoiceId));
+            $invoice->setAttribute('profit_usdt', $profits->get($invoiceId));
 
             return $invoice;
         });
@@ -162,24 +200,27 @@ new #[Layout('layouts.panels.administrator')] class extends Component
 
     <div class="relative space-y-6 mb-10" wire:loading.class="opacity-60" wire:target="fiscalYearRef">
         @php
-            $monthly = $this->monthlyStats['monthly'];
-            $total = $this->monthlyStats['total'];
-            $maxAmount = max($monthly);
+            $monthlySell = $this->monthlyStats['monthly_sell'];
+            $monthlyProfit = $this->monthlyStats['monthly_profit'];
+            $totalSell = $this->monthlyStats['total_sell'];
+            $totalProfit = $this->monthlyStats['total_profit'];
+            $maxAmount = max($monthlySell);
         @endphp
 
         <div class="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-4 gap-4">
-            @foreach($monthly as $monthNumber => $amount)
+            @foreach($monthlySell as $monthNumber => $sellAmount)
                 @php
+                    $profitAmount = $monthlyProfit[$monthNumber] ?? 0;
                     $isSelected = $selectedMonth === (int) $monthNumber;
-                    $isMax = $amount > 0 && $amount == $maxAmount;
+                    $isMax = $sellAmount > 0 && $sellAmount == $maxAmount;
                     $colorClass = match (true) {
                         $isSelected => 'border-sky-500 bg-sky-50/50 dark:bg-sky-900/20 ring-2 ring-sky-400/40',
                         $isMax => 'border-green-500 bg-green-50/50 dark:bg-green-900/20',
                         default => '',
                     };
-                    $amountClass = $amount < 0
+                    $profitClass = $profitAmount < 0
                         ? 'text-red-600 dark:text-red-400'
-                        : 'text-zinc-800 dark:text-zinc-100';
+                        : 'text-emerald-700 dark:text-emerald-400';
                 @endphp
                 <flux:card
                     wire:click="selectMonth({{ $monthNumber }})"
@@ -195,23 +236,38 @@ new #[Layout('layouts.panels.administrator')] class extends Component
                             <flux:icon.loader-circle class="animate-spin size-5 text-zinc-500" />
                         </div>
                     </div>
-                    <flux:text size="xl" class="font-bold {{ $amountClass }}">
-                        {{ number_format($amount, 2) }}
+                    <flux:text size="lg" class="font-bold text-zinc-800 dark:text-zinc-100">
+                        {{ number_format($sellAmount, 2) }}
                         <span class="text-sm font-normal text-zinc-500">{{ __('app.usdt') }}</span>
+                    </flux:text>
+                    <flux:text size="sm" class="mt-1 font-semibold {{ $profitClass }}">
+                        {{ __('app.profit_usdt') }}:
+                        {{ number_format($profitAmount, 2) }}
                     </flux:text>
                 </flux:card>
             @endforeach
         </div>
 
-        <flux:card class="bg-zinc-50 dark:bg-zinc-900 border-t-4 border-zinc-500">
-            <div class="flex justify-between items-center">
-                <flux:heading size="lg">{{ __('app.total_sell_usdt') }}</flux:heading>
-                <flux:text size="2xl" class="font-black {{ $total < 0 ? 'text-red-600 dark:text-red-400' : 'text-zinc-900 dark:text-white' }}">
-                    {{ number_format($total, 2) }}
-                    <span class="text-lg font-bold">{{ __('app.usdt') }}</span>
-                </flux:text>
-            </div>
-        </flux:card>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <flux:card class="bg-zinc-50 dark:bg-zinc-900 border-t-4 border-zinc-500">
+                <div class="flex justify-between items-center">
+                    <flux:heading size="lg">{{ __('app.total_sell_usdt') }}</flux:heading>
+                    <flux:text size="2xl" class="font-black text-zinc-900 dark:text-white">
+                        {{ number_format($totalSell, 2) }}
+                        <span class="text-lg font-bold">{{ __('app.usdt') }}</span>
+                    </flux:text>
+                </div>
+            </flux:card>
+            <flux:card class="bg-zinc-50 dark:bg-zinc-900 border-t-4 {{ $totalProfit < 0 ? 'border-red-500' : 'border-emerald-500' }}">
+                <div class="flex justify-between items-center">
+                    <flux:heading size="lg">{{ __('app.total_profit_usdt') }}</flux:heading>
+                    <flux:text size="2xl" class="font-black {{ $totalProfit < 0 ? 'text-red-600 dark:text-red-400' : 'text-emerald-700 dark:text-emerald-400' }}">
+                        {{ number_format($totalProfit, 2) }}
+                        <span class="text-lg font-bold">{{ __('app.usdt') }}</span>
+                    </flux:text>
+                </div>
+            </flux:card>
+        </div>
     </div>
 
     <livewire:panels.accounting.invoice.view />
@@ -236,13 +292,15 @@ new #[Layout('layouts.panels.administrator')] class extends Component
                     <flux:table.column>{{ __('app.category') }}</flux:table.column>
                     <flux:table.column>{{ __('app.price') }}</flux:table.column>
                     <flux:table.column>{{ __('app.price') }} ({{ __('app.usdt') }})</flux:table.column>
+                    <flux:table.column>{{ __('app.profit_usdt') }}</flux:table.column>
                     <flux:table.column>{{ __('app.date') }}</flux:table.column>
                 </flux:table.columns>
 
                 @forelse ($this->monthInvoices as $invoice)
                     @php
                         $priceUsdt = $invoice->price_usdt;
-                        $priceUsdtClass = ($priceUsdt !== null && $priceUsdt < 0)
+                        $profitUsdt = $invoice->profit_usdt;
+                        $profitClass = ($profitUsdt !== null && $profitUsdt < 0)
                             ? 'text-red-600 dark:text-red-400 font-semibold'
                             : '';
                     @endphp
@@ -283,9 +341,16 @@ new #[Layout('layouts.panels.administrator')] class extends Component
                             @endif
                         </flux:table.cell>
                         <flux:table.cell class="whitespace-nowrap">{{ number_format($invoice->Price) }}</flux:table.cell>
-                        <flux:table.cell class="whitespace-nowrap {{ $priceUsdtClass }}">
+                        <flux:table.cell class="whitespace-nowrap">
                             @if ($priceUsdt !== null)
                                 {{ number_format($priceUsdt, 2) }}
+                            @else
+                                -
+                            @endif
+                        </flux:table.cell>
+                        <flux:table.cell class="whitespace-nowrap {{ $profitClass }}">
+                            @if ($profitUsdt !== null)
+                                {{ number_format($profitUsdt, 2) }}
                             @else
                                 -
                             @endif
@@ -296,7 +361,7 @@ new #[Layout('layouts.panels.administrator')] class extends Component
                     </flux:table.row>
                 @empty
                     <flux:table.row>
-                        <flux:table.cell colspan="8">
+                        <flux:table.cell colspan="9">
                             <flux:text>{{ __('app.performance_month_invoices_empty') }}</flux:text>
                         </flux:table.cell>
                     </flux:table.row>
