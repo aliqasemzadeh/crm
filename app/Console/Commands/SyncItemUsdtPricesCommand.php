@@ -45,6 +45,9 @@ class SyncItemUsdtPricesCommand extends Command
         $this->info("Invoices synced: {$result['invoices']}");
         $this->info("Receipts synced: {$result['receipts']}");
         $this->info("Skipped: {$result['skipped']}");
+        $this->line('  - missing date: '.$result['skip_reasons']['missing_date']);
+        $this->line('  - zero amount: '.$result['skip_reasons']['zero_amount']);
+        $this->line('  - missing currency rate: '.$result['skip_reasons']['missing_rate']);
 
         Log::info('Command app:sync-item-usdt-prices finished.', $result);
 
