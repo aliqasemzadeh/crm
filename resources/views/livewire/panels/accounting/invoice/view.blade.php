@@ -3,6 +3,7 @@
     $profitUsdt = 0;
     $totalSellUsdt = 0;
 @endphp
+<div>
 <flux:modal name="panels.accounting.invoice.view.modal" class="md:w-2/3 xl:w-3/4" flyout position="right">
     <div class="space-y-6">
         <div>
@@ -230,3 +231,4 @@
 <livewire:panels.accounting.grouping.item.invoice />
 <livewire:panels.accounting.grouping.item.receipt />
 <livewire:panels.accounting.inventory-receipt.view />
+</div>
