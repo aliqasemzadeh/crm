@@ -53,6 +53,9 @@ class SyncItemUsdtPricesCommand extends Command
         $this->info('Document totals:');
         $this->printSection($result['documents']);
 
+        $this->newLine();
+        $this->info("Item USDT stats rebuilt: {$result['stats_rebuilt']}");
+
         Log::info('Command app:sync-item-usdt-prices finished.', $result);
 
         return self::SUCCESS;

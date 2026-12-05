@@ -3,6 +3,7 @@
 namespace App\Models\Sepidar\Local;
 
 use App\Models\Sepidar\INV\InventoryReceiptItem;
+use App\Models\Sepidar\INV\Item;
 use App\Models\Sepidar\SLS\InvoiceItem;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -13,9 +14,14 @@ class ItemUsdtPrice extends Model
 
     public const TYPE_INVENTORY_RECEIPT_ITEM = 'inventory_receipt_item';
 
+    public const LAST_RECORD_INVOICE_ITEM = 'ItemUsdtPrice:invoice_item';
+
+    public const LAST_RECORD_INVENTORY_RECEIPT_ITEM = 'ItemUsdtPrice:inventory_receipt_item';
+
     protected $fillable = [
         'item_type',
         'sepidar_item_id',
+        'item_ref',
         'rate_irr',
         'price_usdt',
         'rate_date',
@@ -25,10 +31,16 @@ class ItemUsdtPrice extends Model
     {
         return [
             'sepidar_item_id' => 'integer',
+            'item_ref' => 'integer',
             'rate_irr' => 'integer',
             'price_usdt' => 'decimal:6',
             'rate_date' => 'date:Y-m-d',
         ];
+    }
+
+    public function item(): BelongsTo
+    {
+        return $this->belongsTo(Item::class, 'item_ref', 'ItemID');
     }
 
     public function invoiceItem(): BelongsTo

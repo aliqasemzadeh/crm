@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
 
 class CurrencyRate extends Model
@@ -33,10 +34,21 @@ class CurrencyRate extends Model
         ];
     }
 
+    public static function cacheKey($date, string $currency = 'USDT'): string
+    {
+        $dateString = Carbon::parse($date)->format('Y-m-d');
+
+        return "currency_rate_{$currency}_{$dateString}";
+    }
+
+    public static function forgetRateCache($date, string $currency = 'USDT'): void
+    {
+        Cache::forget(self::cacheKey($date, $currency));
+    }
+
     public static function getRate($date, $currency = 'USDT')
     {
-        $dateString = \Illuminate\Support\Carbon::parse($date)->format('Y-m-d');
-        $cacheKey = "currency_rate_{$currency}_{$dateString}";
+        $cacheKey = self::cacheKey($date, $currency);
 
         return Cache::remember($cacheKey, now()->addDay(), function () use ($date, $currency) {
             return self::where('currency_code', $currency)

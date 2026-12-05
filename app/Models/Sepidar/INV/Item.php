@@ -4,18 +4,27 @@ namespace App\Models\Sepidar\INV;
 
 use App\Models\Sepidar\FMK\User;
 use App\Models\Sepidar\GNR\Grouping;
+use App\Models\Sepidar\Local\ItemUsdtPriceStat;
+use App\Models\Sepidar\SLS\InvoiceItem;
+use App\Models\SetareganCo\Product;
+use App\Models\SetareganCo\ProductPrice;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
+use Illuminate\Support\Facades\Cache;
 
 class Item extends Model
 {
     public $table = 'INV.Item';
+
     public $connection = 'sqlsrv';
+
     public $primaryKey = 'ItemID';
+
     public $timestamps = false;
+
     protected $fillable = ['IranCode'];
 
     /**
@@ -51,12 +60,12 @@ class Item extends Model
 
     public function product(): HasOne
     {
-        return $this->hasOne(\App\Models\SetareganCo\Product::class, 'Id', 'IranCode');
+        return $this->hasOne(Product::class, 'Id', 'IranCode');
     }
 
     public function productPrices(): HasMany
     {
-        return $this->hasMany(\App\Models\SetareganCo\ProductPrice::class, 'ProductId', 'IranCode');
+        return $this->hasMany(ProductPrice::class, 'ProductId', 'IranCode');
     }
 
     public function inventoryReceiptItems(): HasMany
@@ -66,19 +75,24 @@ class Item extends Model
 
     public function invoiceItems(): HasMany
     {
-        return $this->hasMany(\App\Models\Sepidar\SLS\InvoiceItem::class, 'ItemRef', 'ItemID');
+        return $this->hasMany(InvoiceItem::class, 'ItemRef', 'ItemID');
+    }
+
+    public function usdtPriceStat(): HasOne
+    {
+        return $this->hasOne(ItemUsdtPriceStat::class, 'item_id', 'ItemID');
     }
 
     public function getLastPurchasePrice()
     {
-        return \Illuminate\Support\Facades\Cache::remember("item_{$this->ItemID}_last_purchase_price", now()->addHours(1), function () {
+        return Cache::remember("item_{$this->ItemID}_last_purchase_price", now()->addHours(1), function () {
             return $this->inventoryReceiptItems()->latest('InventoryReceiptItemID')->value('Fee') ?? 0;
         });
     }
 
     public function getLastSalePrice()
     {
-        return \Illuminate\Support\Facades\Cache::remember("item_{$this->ItemID}_last_sale_price", now()->addHours(1), function () {
+        return Cache::remember("item_{$this->ItemID}_last_sale_price", now()->addHours(1), function () {
             return $this->invoiceItems()->latest('InvoiceItemId')->value('Fee') ?? 0;
         });
     }

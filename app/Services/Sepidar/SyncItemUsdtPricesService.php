@@ -3,14 +3,17 @@
 namespace App\Services\Sepidar;
 
 use App\Models\CurrencyRate;
+use App\Models\LastRecordCheck;
 use App\Models\Sepidar\FMK\FiscalYear;
 use App\Models\Sepidar\INV\InventoryReceipt;
 use App\Models\Sepidar\INV\InventoryReceiptItem;
 use App\Models\Sepidar\Local\DocumentUsdtPrice;
 use App\Models\Sepidar\Local\ItemUsdtPrice;
+use App\Models\Sepidar\Local\ItemUsdtPriceStat;
 use App\Models\Sepidar\SLS\Invoice;
 use App\Models\Sepidar\SLS\InvoiceItem;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
 
 class SyncItemUsdtPricesService
 {
@@ -20,7 +23,8 @@ class SyncItemUsdtPricesService
      * @return array{
      *     fiscal_year_id: int,
      *     items: array{invoices: int, receipts: int, skipped: int, skip_reasons: array{missing_date: int, zero_amount: int, missing_rate: int}},
-     *     documents: array{invoices: int, receipts: int, skipped: int, skip_reasons: array{missing_date: int, zero_amount: int, missing_rate: int}}
+     *     documents: array{invoices: int, receipts: int, skipped: int, skip_reasons: array{missing_date: int, zero_amount: int, missing_rate: int}},
+     *     stats_rebuilt: int
      * }
      */
     public function syncByJalaliYear(int $jalaliYear): array
@@ -46,19 +50,26 @@ class SyncItemUsdtPricesService
      * @return array{
      *     fiscal_year_id: int,
      *     items: array{invoices: int, receipts: int, skipped: int, skip_reasons: array{missing_date: int, zero_amount: int, missing_rate: int}},
-     *     documents: array{invoices: int, receipts: int, skipped: int, skip_reasons: array{missing_date: int, zero_amount: int, missing_rate: int}}
+     *     documents: array{invoices: int, receipts: int, skipped: int, skip_reasons: array{missing_date: int, zero_amount: int, missing_rate: int}},
+     *     stats_rebuilt: int
      * }
      */
     public function syncByFiscalYearId(int $fiscalYearId): array
     {
+        CurrencyRate::forgetRateCache(now());
+
         $itemReasons = $this->emptyReasons();
         $documentReasons = $this->emptyReasons();
+        $touchedItemRefs = [];
 
-        $itemInvoiceSynced = $this->syncInvoiceItems($fiscalYearId, $itemReasons);
-        $itemReceiptSynced = $this->syncReceiptItems($fiscalYearId, $itemReasons);
+        $itemInvoiceSynced = $this->syncInvoiceItems($fiscalYearId, $itemReasons, $touchedItemRefs);
+        $itemReceiptSynced = $this->syncReceiptItems($fiscalYearId, $itemReasons, $touchedItemRefs);
 
         $documentInvoiceSynced = $this->syncInvoices($fiscalYearId, $documentReasons);
         $documentReceiptSynced = $this->syncReceipts($fiscalYearId, $documentReasons);
+
+        $statsRebuilt = $this->rebuildStatsForItems(array_keys($touchedItemRefs));
+        $this->advanceLastRecordCursors();
 
         return [
             'fiscal_year_id' => $fiscalYearId,
@@ -74,6 +85,38 @@ class SyncItemUsdtPricesService
                 'skipped' => array_sum($documentReasons),
                 'skip_reasons' => $documentReasons,
             ],
+            'stats_rebuilt' => $statsRebuilt,
+        ];
+    }
+
+    /**
+     * Incrementally sync new invoice/receipt line items using LastRecordCheck cursors.
+     *
+     * @return array{
+     *     items: array{invoices: int, receipts: int, skipped: int, skip_reasons: array{missing_date: int, zero_amount: int, missing_rate: int}},
+     *     stats_rebuilt: int
+     * }
+     */
+    public function syncIncremental(): array
+    {
+        CurrencyRate::forgetRateCache(now());
+
+        $itemReasons = $this->emptyReasons();
+        $touchedItemRefs = [];
+
+        $itemInvoiceSynced = $this->syncInvoiceItemsIncremental($itemReasons, $touchedItemRefs);
+        $itemReceiptSynced = $this->syncReceiptItemsIncremental($itemReasons, $touchedItemRefs);
+
+        $statsRebuilt = $this->rebuildStatsForItems(array_keys($touchedItemRefs));
+
+        return [
+            'items' => [
+                'invoices' => $itemInvoiceSynced,
+                'receipts' => $itemReceiptSynced,
+                'skipped' => array_sum($itemReasons),
+                'skip_reasons' => $itemReasons,
+            ],
+            'stats_rebuilt' => $statsRebuilt,
         ];
     }
 
@@ -91,8 +134,9 @@ class SyncItemUsdtPricesService
 
     /**
      * @param  array{missing_date: int, zero_amount: int, missing_rate: int}  $reasons
+     * @param  array<int, true>  $touchedItemRefs
      */
-    protected function syncInvoiceItems(int $fiscalYearId, array &$reasons): int
+    protected function syncInvoiceItems(int $fiscalYearId, array &$reasons, array &$touchedItemRefs): int
     {
         $synced = 0;
         $lastId = 0;
@@ -101,6 +145,7 @@ class SyncItemUsdtPricesService
             $items = InvoiceItem::query()
                 ->select([
                     'SLS.InvoiceItem.InvoiceItemID',
+                    'SLS.InvoiceItem.ItemRef',
                     'SLS.InvoiceItem.NetPrice',
                     'SLS.Invoice.Date as document_date',
                 ])
@@ -119,9 +164,11 @@ class SyncItemUsdtPricesService
                 if ($this->processItem(
                     ItemUsdtPrice::TYPE_INVOICE_ITEM,
                     (int) $item->InvoiceItemID,
+                    $item->ItemRef !== null ? (int) $item->ItemRef : null,
                     $item->document_date,
                     (float) ($item->NetPrice ?? 0),
-                    $reasons
+                    $reasons,
+                    $touchedItemRefs
                 )) {
                     $synced++;
                 }
@@ -135,8 +182,9 @@ class SyncItemUsdtPricesService
 
     /**
      * @param  array{missing_date: int, zero_amount: int, missing_rate: int}  $reasons
+     * @param  array<int, true>  $touchedItemRefs
      */
-    protected function syncReceiptItems(int $fiscalYearId, array &$reasons): int
+    protected function syncReceiptItems(int $fiscalYearId, array &$reasons, array &$touchedItemRefs): int
     {
         $synced = 0;
         $lastId = 0;
@@ -145,6 +193,7 @@ class SyncItemUsdtPricesService
             $items = InventoryReceiptItem::query()
                 ->select([
                     'INV.InventoryReceiptItem.InventoryReceiptItemID',
+                    'INV.InventoryReceiptItem.ItemRef',
                     'INV.InventoryReceiptItem.Price',
                     'INV.InventoryReceipt.Date as document_date',
                 ])
@@ -169,15 +218,147 @@ class SyncItemUsdtPricesService
                 if ($this->processItem(
                     ItemUsdtPrice::TYPE_INVENTORY_RECEIPT_ITEM,
                     (int) $item->InventoryReceiptItemID,
+                    $item->ItemRef !== null ? (int) $item->ItemRef : null,
                     $item->document_date,
                     (float) ($item->Price ?? 0),
-                    $reasons
+                    $reasons,
+                    $touchedItemRefs
                 )) {
                     $synced++;
                 }
             }
 
             $lastId = (int) $items->last()->InventoryReceiptItemID;
+        }
+
+        return $synced;
+    }
+
+    /**
+     * @param  array{missing_date: int, zero_amount: int, missing_rate: int}  $reasons
+     * @param  array<int, true>  $touchedItemRefs
+     */
+    protected function syncInvoiceItemsIncremental(array &$reasons, array &$touchedItemRefs): int
+    {
+        $lastRecord = LastRecordCheck::query()->firstOrCreate(
+            ['model' => ItemUsdtPrice::LAST_RECORD_INVOICE_ITEM],
+            ['last_record_id' => 0]
+        );
+
+        if ((int) $lastRecord->last_record_id === 0) {
+            $maxId = (int) (InvoiceItem::query()->max('InvoiceItemID') ?? 0);
+            $lastRecord->last_record_id = $maxId;
+            $lastRecord->save();
+
+            return 0;
+        }
+
+        $synced = 0;
+        $lastId = (int) $lastRecord->last_record_id;
+
+        while (true) {
+            $items = InvoiceItem::query()
+                ->select([
+                    'SLS.InvoiceItem.InvoiceItemID',
+                    'SLS.InvoiceItem.ItemRef',
+                    'SLS.InvoiceItem.NetPrice',
+                    'SLS.Invoice.Date as document_date',
+                ])
+                ->join('SLS.Invoice', 'SLS.InvoiceItem.InvoiceRef', '=', 'SLS.Invoice.InvoiceId')
+                ->where('SLS.InvoiceItem.InvoiceItemID', '>', $lastId)
+                ->orderBy('SLS.InvoiceItem.InvoiceItemID')
+                ->limit(500)
+                ->get();
+
+            if ($items->isEmpty()) {
+                break;
+            }
+
+            foreach ($items as $item) {
+                if ($this->processItem(
+                    ItemUsdtPrice::TYPE_INVOICE_ITEM,
+                    (int) $item->InvoiceItemID,
+                    $item->ItemRef !== null ? (int) $item->ItemRef : null,
+                    $item->document_date,
+                    (float) ($item->NetPrice ?? 0),
+                    $reasons,
+                    $touchedItemRefs
+                )) {
+                    $synced++;
+                }
+            }
+
+            $lastId = (int) $items->last()->InvoiceItemID;
+            $lastRecord->last_record_id = $lastId;
+            $lastRecord->save();
+        }
+
+        return $synced;
+    }
+
+    /**
+     * @param  array{missing_date: int, zero_amount: int, missing_rate: int}  $reasons
+     * @param  array<int, true>  $touchedItemRefs
+     */
+    protected function syncReceiptItemsIncremental(array &$reasons, array &$touchedItemRefs): int
+    {
+        $lastRecord = LastRecordCheck::query()->firstOrCreate(
+            ['model' => ItemUsdtPrice::LAST_RECORD_INVENTORY_RECEIPT_ITEM],
+            ['last_record_id' => 0]
+        );
+
+        if ((int) $lastRecord->last_record_id === 0) {
+            $maxId = (int) (InventoryReceiptItem::query()->max('InventoryReceiptItemID') ?? 0);
+            $lastRecord->last_record_id = $maxId;
+            $lastRecord->save();
+
+            return 0;
+        }
+
+        $synced = 0;
+        $lastId = (int) $lastRecord->last_record_id;
+
+        while (true) {
+            $items = InventoryReceiptItem::query()
+                ->select([
+                    'INV.InventoryReceiptItem.InventoryReceiptItemID',
+                    'INV.InventoryReceiptItem.ItemRef',
+                    'INV.InventoryReceiptItem.Price',
+                    'INV.InventoryReceipt.Date as document_date',
+                ])
+                ->join(
+                    'INV.InventoryReceipt',
+                    'INV.InventoryReceiptItem.InventoryReceiptRef',
+                    '=',
+                    'INV.InventoryReceipt.InventoryReceiptID'
+                )
+                ->where('INV.InventoryReceipt.IsReturn', 0)
+                ->where('INV.InventoryReceiptItem.InventoryReceiptItemID', '>', $lastId)
+                ->orderBy('INV.InventoryReceiptItem.InventoryReceiptItemID')
+                ->limit(500)
+                ->get();
+
+            if ($items->isEmpty()) {
+                break;
+            }
+
+            foreach ($items as $item) {
+                if ($this->processItem(
+                    ItemUsdtPrice::TYPE_INVENTORY_RECEIPT_ITEM,
+                    (int) $item->InventoryReceiptItemID,
+                    $item->ItemRef !== null ? (int) $item->ItemRef : null,
+                    $item->document_date,
+                    (float) ($item->Price ?? 0),
+                    $reasons,
+                    $touchedItemRefs
+                )) {
+                    $synced++;
+                }
+            }
+
+            $lastId = (int) $items->last()->InventoryReceiptItemID;
+            $lastRecord->last_record_id = $lastId;
+            $lastRecord->save();
         }
 
         return $synced;
@@ -271,14 +452,24 @@ class SyncItemUsdtPricesService
 
     /**
      * @param  array{missing_date: int, zero_amount: int, missing_rate: int}  $reasons
+     * @param  array<int, true>  $touchedItemRefs
      */
-    protected function processItem(string $itemType, int $sepidarItemId, mixed $date, float $amountIrr, array &$reasons): bool
-    {
+    protected function processItem(
+        string $itemType,
+        int $sepidarItemId,
+        ?int $itemRef,
+        mixed $date,
+        float $amountIrr,
+        array &$reasons,
+        array &$touchedItemRefs
+    ): bool {
         $payload = $this->resolveUsdtPayload($date, $amountIrr, $reasons);
 
         if ($payload === null) {
             return false;
         }
+
+        $payload['item_ref'] = $itemRef;
 
         ItemUsdtPrice::query()->updateOrCreate(
             [
@@ -287,6 +478,10 @@ class SyncItemUsdtPricesService
             ],
             $payload
         );
+
+        if ($itemRef !== null && $itemRef > 0) {
+            $touchedItemRefs[$itemRef] = true;
+        }
 
         return true;
     }
@@ -348,5 +543,193 @@ class SyncItemUsdtPricesService
             'price_usdt' => round($amountIrr / $rateIrr, 6),
             'rate_date' => $rateDate->toDateString(),
         ];
+    }
+
+    /**
+     * @param  list<int>  $itemIds
+     */
+    public function rebuildStatsForItems(array $itemIds): int
+    {
+        $itemIds = array_values(array_unique(array_filter($itemIds, fn ($id) => (int) $id > 0)));
+
+        if ($itemIds === []) {
+            return 0;
+        }
+
+        $rebuilt = 0;
+
+        foreach (array_chunk($itemIds, 200) as $chunk) {
+            $prices = ItemUsdtPrice::query()
+                ->whereIn('item_ref', $chunk)
+                ->whereNotNull('item_ref')
+                ->orderBy('rate_date')
+                ->orderBy('sepidar_item_id')
+                ->get(['item_type', 'item_ref', 'sepidar_item_id', 'price_usdt', 'rate_date']);
+
+            $grouped = $prices->groupBy('item_ref');
+
+            foreach ($chunk as $itemId) {
+                $rows = $grouped->get($itemId, collect());
+                $payload = $this->buildStatPayload((int) $itemId, $rows);
+
+                ItemUsdtPriceStat::query()->updateOrCreate(
+                    ['item_id' => (int) $itemId],
+                    $payload
+                );
+
+                $rebuilt++;
+            }
+        }
+
+        return $rebuilt;
+    }
+
+    /**
+     * @param  Collection<int, ItemUsdtPrice>  $rows
+     * @return array<string, mixed>
+     */
+    protected function buildStatPayload(int $itemId, Collection $rows): array
+    {
+        $purchaseRows = $rows->where('item_type', ItemUsdtPrice::TYPE_INVENTORY_RECEIPT_ITEM)->values();
+        $saleRows = $rows->where('item_type', ItemUsdtPrice::TYPE_INVOICE_ITEM)->values();
+
+        return array_merge(
+            ['item_id' => $itemId],
+            $this->sideStats($purchaseRows, 'purchase'),
+            $this->sideStats($saleRows, 'sale'),
+        );
+    }
+
+    /**
+     * @param  Collection<int, ItemUsdtPrice>  $rows
+     * @return array<string, mixed>
+     */
+    protected function sideStats(Collection $rows, string $prefix): array
+    {
+        if ($rows->isEmpty()) {
+            return [
+                "{$prefix}_avg_usdt" => null,
+                "{$prefix}_min_usdt" => null,
+                "{$prefix}_min_date" => null,
+                "{$prefix}_max_usdt" => null,
+                "{$prefix}_max_date" => null,
+                "{$prefix}_first_usdt" => null,
+                "{$prefix}_first_date" => null,
+                "{$prefix}_last_usdt" => null,
+                "{$prefix}_last_date" => null,
+            ];
+        }
+
+        $ordered = $rows->sortBy(function ($row) {
+            $date = $row->rate_date?->format('Y-m-d') ?? (string) $row->rate_date;
+
+            return sprintf('%s-%020d', $date, (int) $row->sepidar_item_id);
+        })->values();
+
+        $first = $ordered->first();
+        $last = $ordered->last();
+
+        $min = $ordered->reduce(function (?ItemUsdtPrice $carry, ItemUsdtPrice $row) {
+            if ($carry === null) {
+                return $row;
+            }
+
+            $rowPrice = (float) $row->price_usdt;
+            $carryPrice = (float) $carry->price_usdt;
+
+            if ($rowPrice < $carryPrice) {
+                return $row;
+            }
+
+            if ($rowPrice > $carryPrice) {
+                return $carry;
+            }
+
+            return $this->preferEarlierPriceRow($carry, $row);
+        }, null);
+
+        $max = $ordered->reduce(function (?ItemUsdtPrice $carry, ItemUsdtPrice $row) {
+            if ($carry === null) {
+                return $row;
+            }
+
+            $rowPrice = (float) $row->price_usdt;
+            $carryPrice = (float) $carry->price_usdt;
+
+            if ($rowPrice > $carryPrice) {
+                return $row;
+            }
+
+            if ($rowPrice < $carryPrice) {
+                return $carry;
+            }
+
+            return $this->preferEarlierPriceRow($carry, $row);
+        }, null);
+
+        return [
+            "{$prefix}_avg_usdt" => round((float) $ordered->avg('price_usdt'), 6),
+            "{$prefix}_min_usdt" => $min->price_usdt,
+            "{$prefix}_min_date" => $min->rate_date?->toDateString() ?? $min->rate_date,
+            "{$prefix}_max_usdt" => $max->price_usdt,
+            "{$prefix}_max_date" => $max->rate_date?->toDateString() ?? $max->rate_date,
+            "{$prefix}_first_usdt" => $first->price_usdt,
+            "{$prefix}_first_date" => $first->rate_date?->toDateString() ?? $first->rate_date,
+            "{$prefix}_last_usdt" => $last->price_usdt,
+            "{$prefix}_last_date" => $last->rate_date?->toDateString() ?? $last->rate_date,
+        ];
+    }
+
+    protected function preferEarlierPriceRow(ItemUsdtPrice $current, ItemUsdtPrice $candidate): ItemUsdtPrice
+    {
+        $currentDate = $current->rate_date?->format('Y-m-d') ?? (string) $current->rate_date;
+        $candidateDate = $candidate->rate_date?->format('Y-m-d') ?? (string) $candidate->rate_date;
+
+        if ($candidateDate < $currentDate) {
+            return $candidate;
+        }
+
+        if ($candidateDate > $currentDate) {
+            return $current;
+        }
+
+        return (int) $candidate->sepidar_item_id < (int) $current->sepidar_item_id
+            ? $candidate
+            : $current;
+    }
+
+    protected function bumpLastRecord(string $model, int $id): void
+    {
+        $record = LastRecordCheck::query()->firstOrCreate(
+            ['model' => $model],
+            ['last_record_id' => 0]
+        );
+
+        if ($id > (int) $record->last_record_id) {
+            $record->last_record_id = $id;
+            $record->save();
+        }
+    }
+
+    /**
+     * Ensure incremental cursors are at least at the global max Sepidar IDs already synced.
+     */
+    protected function advanceLastRecordCursors(): void
+    {
+        $maxInvoiceItemId = (int) ItemUsdtPrice::query()
+            ->where('item_type', ItemUsdtPrice::TYPE_INVOICE_ITEM)
+            ->max('sepidar_item_id');
+
+        $maxReceiptItemId = (int) ItemUsdtPrice::query()
+            ->where('item_type', ItemUsdtPrice::TYPE_INVENTORY_RECEIPT_ITEM)
+            ->max('sepidar_item_id');
+
+        if ($maxInvoiceItemId > 0) {
+            $this->bumpLastRecord(ItemUsdtPrice::LAST_RECORD_INVOICE_ITEM, $maxInvoiceItemId);
+        }
+
+        if ($maxReceiptItemId > 0) {
+            $this->bumpLastRecord(ItemUsdtPrice::LAST_RECORD_INVENTORY_RECEIPT_ITEM, $maxReceiptItemId);
+        }
     }
 }
