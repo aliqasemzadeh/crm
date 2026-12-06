@@ -296,6 +296,7 @@ return [
     // CRM / Follow Up
     'follow_up' => 'پیگیری',
     'follow_ups' => 'پیگیری‌ها',
+    'crm_follow_up_temporarily_disabled' => 'بخش پیگیری‌ها فعلاً غیرفعال است.',
     'call' => 'تماس',
     'invalid_mobile_number' => 'شماره موبایل نامعتبر است.',
     'phone_added_to_voip' => 'شماره با موفقیت در سیستم VoIP ثبت شد.',

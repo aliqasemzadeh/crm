@@ -18,7 +18,8 @@
             <flux:sidebar.item icon="file-text" href="{{ route('panels.crm.report.index') }}" :current="request()->routeIs('panels.crm.report.*')" wire:navigate>{{ __('app.call_report_title') }}</flux:sidebar.item>
         </flux:sidebar.group>
 
-        <flux:sidebar.item icon="phone-call" href="{{ route('panels.crm.follow-up.index') }}" wire:navigate>{{ __('app.follow_ups') }}</flux:sidebar.item>
+        {{-- Temporarily disabled: SQL Server 2100 parameter limit on customer whereNotIn --}}
+        {{-- <flux:sidebar.item icon="phone-call" href="{{ route('panels.crm.follow-up.index') }}" wire:navigate>{{ __('app.follow_ups') }}</flux:sidebar.item> --}}
         <flux:sidebar.item icon="users" href="{{ route('panels.crm.return.index') }}" wire:navigate>{{ __('app.customer_search') }}</flux:sidebar.item>
         <flux:sidebar.item icon="badge-percent" href="{{ route('panels.crm.cash-back-rule.index') }}" wire:navigate>{{ __('app.cash_back_rules') }}</flux:sidebar.item>
         <flux:sidebar.item icon="gift" href="{{ route('panels.crm.cash-back-generator.index') }}" wire:navigate>{{ __('app.cash_back_generator') }}</flux:sidebar.item>
