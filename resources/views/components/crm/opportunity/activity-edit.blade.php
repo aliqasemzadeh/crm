@@ -25,6 +25,9 @@ new class extends Component
         $this->form->due_at = $activity->due_at
             ? Jalalian::fromDateTime($activity->due_at)->format('Y/m/d')
             : '';
+        $this->form->due_time = $activity->hasDueTime()
+            ? $activity->due_at->format('H:i')
+            : '';
 
         Flux::modal('panels.crm.opportunity.activity-edit.modal')->show();
     }
@@ -68,6 +71,17 @@ new class extends Component
 
         <x-date-select wire:model="form.due_at" :label="__('app.crm_activity_due_at')" :description="__('app.crm_activity_due_at_hint')" />
         <flux:error name="form.due_at" />
+
+        <flux:time-picker
+            wire:model="form.due_time"
+            time-format="24-hour"
+            interval="15"
+            clearable
+            label="{{ __('app.crm_activity_due_time') }}"
+            description="{{ __('app.crm_activity_due_time_hint') }}"
+            placeholder="{{ __('app.crm_activity_due_time_placeholder') }}"
+        />
+        <flux:error name="form.due_time" />
 
         <flux:button type="submit" variant="primary" color="orange" class="w-full">
             {{ __('app.save') }}

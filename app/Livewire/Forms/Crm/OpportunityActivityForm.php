@@ -12,6 +12,8 @@ class OpportunityActivityForm extends Form
 
     public string $due_at = '';
 
+    public string $due_time = '';
+
     public function rules(): array
     {
         return [
@@ -37,6 +39,20 @@ class OpportunityActivityForm extends Form
                     }
                 },
             ],
+            'due_time' => [
+                'nullable',
+                'string',
+                'regex:/^([01]?\d|2[0-3]):[0-5]\d$/',
+                function (string $attribute, mixed $value, \Closure $fail): void {
+                    if (trim((string) $value) === '') {
+                        return;
+                    }
+
+                    if (trim($this->due_at) === '') {
+                        $fail(__('app.crm_activity_time_requires_date'));
+                    }
+                },
+            ],
         ];
     }
 
@@ -45,6 +61,7 @@ class OpportunityActivityForm extends Form
         return [
             'body' => __('app.crm_activity_body'),
             'due_at' => __('app.crm_activity_due_at'),
+            'due_time' => __('app.crm_activity_due_time'),
         ];
     }
 
@@ -52,16 +69,24 @@ class OpportunityActivityForm extends Form
     {
         $this->body = '';
         $this->due_at = '';
+        $this->due_time = '';
     }
 
     public function dueAtCarbon(): ?CarbonInterface
     {
-        $value = trim($this->due_at);
+        $date = trim($this->due_at);
 
-        if ($value === '') {
+        if ($date === '') {
             return null;
         }
 
-        return Jalalian::fromFormat('Y/m/d', $value)->toCarbon()->startOfDay();
+        $carbon = Jalalian::fromFormat('Y/m/d', $date)->toCarbon()->startOfDay();
+        $time = trim($this->due_time);
+
+        if ($time !== '' && preg_match('/^([01]?\d|2[0-3]):([0-5]\d)$/', $time, $matches) === 1) {
+            $carbon->setTime((int) $matches[1], (int) $matches[2], 0);
+        }
+
+        return $carbon;
     }
 }

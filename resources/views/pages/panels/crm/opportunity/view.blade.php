@@ -41,21 +41,6 @@ return new #[Layout('layouts.panels.crm')] class extends Component
             ->paginate(20);
     }
 
-    public function markCompleted(int $id): void
-    {
-        $this->authorize('crm_opportunity_edit');
-
-        $activity = OpportunityActivity::query()
-            ->where('opportunity_id', $this->opportunity->id)
-            ->whereKey($id)
-            ->firstOrFail();
-
-        $activity->update(['completed_at' => now()]);
-
-        unset($this->activities);
-        Flux::toast(__('app.crm_activity_completed'));
-    }
-
     public function markPending(int $id): void
     {
         $this->authorize('crm_opportunity_edit');
@@ -65,7 +50,10 @@ return new #[Layout('layouts.panels.crm')] class extends Component
             ->whereKey($id)
             ->firstOrFail();
 
-        $activity->update(['completed_at' => null]);
+        $activity->update([
+            'completed_at' => null,
+            'completion_note' => null,
+        ]);
 
         unset($this->activities);
         Flux::toast(__('app.crm_activity_reopened'));
@@ -129,6 +117,7 @@ return new #[Layout('layouts.panels.crm')] class extends Component
 
     <livewire:crm.opportunity.activity-create :key="'activity-create-'.$opportunity->id" />
     <livewire:crm.opportunity.activity-edit :key="'activity-edit-'.$opportunity->id" />
+    <livewire:crm.opportunity.activity-complete :key="'activity-complete-'.$opportunity->id" />
 
     <flux:card class="mb-6 space-y-3">
         <flux:heading size="sm">{{ __('app.description') }}</flux:heading>
@@ -175,6 +164,12 @@ return new #[Layout('layouts.panels.crm')] class extends Component
                 <flux:table.row :key="$activity->id">
                     <flux:table.cell class="max-w-[28rem]">
                         <div class="whitespace-pre-wrap">{{ $activity->body }}</div>
+                        @if ($activity->completion_note)
+                            <div class="mt-2 rounded-md border border-emerald-200 bg-emerald-50 p-2 text-sm text-emerald-900 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-100">
+                                <span class="font-medium">{{ __('app.crm_activity_completion_note') }}:</span>
+                                <div class="whitespace-pre-wrap">{{ $activity->completion_note }}</div>
+                            </div>
+                        @endif
                         <flux:text class="text-xs text-zinc-500">
                             {{ Jalalian::fromDateTime($activity->created_at)->format('Y/m/d H:i') }}
                         </flux:text>
@@ -183,9 +178,9 @@ return new #[Layout('layouts.panels.crm')] class extends Component
                         @if ($activity->due_at)
                             <span @class([
                                 'font-medium text-red-600 dark:text-red-400' => $activity->isOverdue(),
-                                'font-medium text-amber-600 dark:text-amber-400' => ! $activity->isOverdue() && ! $activity->isCompleted() && $activity->due_at->isToday(),
-                            ])>
-                                {{ Jalalian::fromDateTime($activity->due_at)->format('Y/m/d') }}
+                                'font-medium text-amber-600 dark:text-amber-400' => ! $activity->isOverdue() && $activity->isDueToday(),
+                            ]) dir="ltr">
+                                {{ $activity->dueAtJalaliLabel() }}
                             </span>
                         @else
                             —
@@ -226,7 +221,7 @@ return new #[Layout('layouts.panels.crm')] class extends Component
                                         wire:click="markPending({{ $activity->id }})"
                                     />
                                 </flux:tooltip>
-                            @elseif ($activity->due_at)
+                            @else
                                 <flux:tooltip content="{{ __('app.crm_activity_complete') }}">
                                     <flux:button
                                         size="xs"
@@ -234,7 +229,7 @@ return new #[Layout('layouts.panels.crm')] class extends Component
                                         color="emerald"
                                         icon="check"
                                         icon:variant="outline"
-                                        wire:click="markCompleted({{ $activity->id }})"
+                                        wire:click="$dispatch('panels.crm.opportunity.activity-complete.assign-data', { id: {{ $activity->id }} })"
                                     />
                                 </flux:tooltip>
                             @endif
