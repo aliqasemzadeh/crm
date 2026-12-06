@@ -140,6 +140,7 @@ return [
         'crm_customer_delete' => 'حذف مشتری CRM',
 
         'crm_opportunity_index' => 'فهرست فرصت‌های CRM',
+        'crm_opportunity_view' => 'مشاهده فرصت CRM',
         'crm_opportunity_create' => 'ایجاد فرصت CRM',
         'crm_opportunity_edit' => 'ویرایش فرصت CRM',
         'crm_opportunity_delete' => 'حذف فرصت CRM',

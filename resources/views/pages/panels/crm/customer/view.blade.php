@@ -284,6 +284,19 @@ return new #[Layout('layouts.panels.crm')] class extends Component
                         {{ __('app.invoices') }}: {{ $opportunity->invoice_links_count }}
                     </flux:table.cell>
                     <flux:table.cell class="whitespace-nowrap">
+                        @can('crm_opportunity_view')
+                            <flux:tooltip content="{{ __('app.view') }}">
+                                <flux:button
+                                    size="xs"
+                                    variant="primary"
+                                    color="sky"
+                                    icon="eye"
+                                    icon:variant="outline"
+                                    href="{{ route('panels.crm.opportunity.view', $opportunity) }}"
+                                    wire:navigate
+                                />
+                            </flux:tooltip>
+                        @endcan
                         @can('crm_opportunity_edit')
                             <flux:tooltip content="{{ __('app.edit') }}">
                                 <flux:button

@@ -71,6 +71,16 @@ class Opportunity extends Model implements HasMedia
                 $opportunity->profit_set_by = $opportunity->profit_amount === null ? null : $userId;
             }
         });
+
+        static::deleting(function (Opportunity $opportunity): void {
+            if ($opportunity->isForceDeleting()) {
+                return;
+            }
+
+            $opportunity->activities()->each(function (OpportunityActivity $activity): void {
+                $activity->delete();
+            });
+        });
     }
 
     public function registerMediaCollections(): void
@@ -106,6 +116,11 @@ class Opportunity extends Model implements HasMedia
     public function invoiceLinks(): HasMany
     {
         return $this->hasMany(OpportunityInvoice::class, 'opportunity_id');
+    }
+
+    public function activities(): HasMany
+    {
+        return $this->hasMany(OpportunityActivity::class, 'opportunity_id');
     }
 
     public function canViewProfit(?User $user = null): bool
