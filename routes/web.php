@@ -25,6 +25,7 @@ Route::livewire('/change-password/{token}', 'pages::auth.change-password')->name
 Route::middleware(['auth', 'local.network'])->group(function () {
     Route::livewire('/panels/crm/dashboard/index', 'pages::panels.crm.dashboard.index')->name('panels.crm.dashboard.index');
     Route::livewire('/panels/crm/customer/index', 'pages::panels.crm.customer.index')->name('panels.crm.customer.index');
+    Route::livewire('/panels/crm/customer/{customer}/view', 'pages::panels.crm.customer.view')->name('panels.crm.customer.view');
     Route::livewire('/panels/crm/call-analysis/index', 'pages::panels.crm.call-analysis.index')->name('panels.crm.call-analysis.index');
     Route::livewire('/panels/crm/follow-up/index', 'pages::panels.crm.follow-up.index')->name('panels.crm.follow-up.index');
     Route::livewire('/panels/crm/cash-back-rule/index', 'pages::panels.crm.cash-back-rule.index')->name('panels.crm.cash-back-rule.index');

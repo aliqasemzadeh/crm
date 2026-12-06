@@ -134,9 +134,15 @@ return [
         'crm_call_analysis_index' => 'آنالیز تماس',
 
         'crm_customer_index' => 'فهرست مشتریان CRM',
+        'crm_customer_view' => 'مشاهده مشتری CRM',
         'crm_customer_create' => 'ایجاد مشتری CRM',
         'crm_customer_edit' => 'ویرایش مشتری CRM',
         'crm_customer_delete' => 'حذف مشتری CRM',
+
+        'crm_opportunity_index' => 'فهرست فرصت‌های CRM',
+        'crm_opportunity_create' => 'ایجاد فرصت CRM',
+        'crm_opportunity_edit' => 'ویرایش فرصت CRM',
+        'crm_opportunity_delete' => 'حذف فرصت CRM',
 
         'crm_cash_back_rule_index' => 'فهرست قواعد کش‌بک',
         'crm_cash_back_rule_create' => 'ایجاد قاعده کش‌بک',

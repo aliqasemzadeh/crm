@@ -129,6 +129,19 @@ return new #[Layout('layouts.panels.crm')] class extends Component
                     <flux:table.cell>{{ $customer->creator?->name ?: '—' }}</flux:table.cell>
                     <flux:table.cell>{{ $customer->lastEditor?->name ?: '—' }}</flux:table.cell>
                     <flux:table.cell class="whitespace-nowrap">
+                        @can('crm_customer_view')
+                            <flux:tooltip content="{{ __('app.view') }}">
+                                <flux:button
+                                    size="xs"
+                                    variant="primary"
+                                    color="sky"
+                                    icon="eye"
+                                    icon:variant="outline"
+                                    href="{{ route('panels.crm.customer.view', $customer) }}"
+                                    wire:navigate
+                                />
+                            </flux:tooltip>
+                        @endcan
                         @can('crm_customer_edit')
                             <flux:tooltip content="{{ __('app.edit') }}">
                                 <flux:button
