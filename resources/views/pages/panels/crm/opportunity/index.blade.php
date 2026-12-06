@@ -5,22 +5,18 @@ use App\Models\Crm\Opportunity;
 use App\Models\User;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Layout;
-use Livewire\Attributes\Url;
 use Livewire\Component;
 use Livewire\WithPagination;
 use Morilog\Jalali\Jalalian;
 
-return new #[Layout('layouts.panels.crm')] class extends Component
+new #[Layout('layouts.panels.crm')] class extends Component
 {
     use WithPagination;
 
-    #[Url(except: '')]
     public string $search = '';
 
-    #[Url(except: '')]
     public string $status = '';
 
-    #[Url(except: '')]
     public string $creatorId = '';
 
     public string $creatorSearch = '';

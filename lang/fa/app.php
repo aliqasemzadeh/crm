@@ -197,6 +197,8 @@ return [
     'crm_dashboard_reminders_empty' => 'یادآوری بازی وجود ندارد.',
     'crm_reminder_scope_mine' => 'مال من',
     'crm_reminder_scope_all' => 'همه',
+    'crm_opportunity_due_today_bale_message' => ":name عزیز\nسررسید پیگیری فرصت امروز است؛ فعلاً فرصت را پیگیری کنید.\nمشتری: :customer\nاقدام: :body\nسررسید: :due_at\nمشاهده: :url",
+    'crm_opportunity_due_tomorrow_morning_bale_message' => ":name عزیز\nفردا صبح سررسید پیگیری فرصت دارید؛ از قبل آماده باشید.\nمشتری: :customer\nاقدام: :body\nسررسید: :due_at\nمشاهده: :url",
 
     'administrator' => 'مدیریت',
     'reports' => 'گزارشات',
