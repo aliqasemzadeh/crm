@@ -72,6 +72,8 @@ new class extends Component
             wire:model="form.due_time"
             time-format="24-hour"
             interval="15"
+            min="07:00"
+            max="22:00"
             clearable
             label="{{ __('app.crm_activity_due_time') }}"
             description="{{ __('app.crm_activity_due_time_hint') }}"

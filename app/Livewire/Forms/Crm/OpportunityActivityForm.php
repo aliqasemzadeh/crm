@@ -49,8 +49,16 @@ class OpportunityActivityForm extends Form
                         return;
                     }
 
-                    if (preg_match('/^([01]?\d|2[0-3]):[0-5]\d$/', $time) !== 1) {
+                    if (preg_match('/^([01]?\d|2[0-3]):([0-5]\d)$/', $time, $matches) !== 1) {
                         $fail(__('validation.date', ['attribute' => __('app.crm_activity_due_time')]));
+
+                        return;
+                    }
+
+                    $minutes = ((int) $matches[1] * 60) + (int) $matches[2];
+
+                    if ($minutes < 7 * 60 || $minutes > 22 * 60) {
+                        $fail(__('app.crm_activity_due_time_range'));
 
                         return;
                     }
