@@ -10,12 +10,17 @@
     <flux:sidebar.search placeholder="Search..." />
 
     <flux:sidebar.nav>
-        <flux:sidebar.item icon="home" href="{{ route('panels.crm.dashboard.index') }}" wire:navigate>{{ __('app.dashboard') }}</flux:sidebar.item>
+        <flux:sidebar.item icon="home" href="{{ route('panels.crm.dashboard.index') }}" :current="request()->routeIs('panels.crm.dashboard.*')" wire:navigate>{{ __('app.dashboard') }}</flux:sidebar.item>
+
+        <flux:sidebar.group expandable heading="{{ __('app.voip') }}" class="grid" :expanded="request()->routeIs('panels.crm.call-analysis.*') || request()->routeIs('panels.crm.report.*')">
+            <flux:sidebar.item icon="phone-call" href="{{ route('panels.crm.call-analysis.index') }}" :current="request()->routeIs('panels.crm.call-analysis.*')" wire:navigate>{{ __('app.call_analysis') }}</flux:sidebar.item>
+            <flux:sidebar.item icon="file-text" href="{{ route('panels.crm.report.index') }}" :current="request()->routeIs('panels.crm.report.*')" wire:navigate>{{ __('app.call_report_title') }}</flux:sidebar.item>
+        </flux:sidebar.group>
+
         <flux:sidebar.item icon="phone-call" href="{{ route('panels.crm.follow-up.index') }}" wire:navigate>{{ __('app.follow_ups') }}</flux:sidebar.item>
-        <flux:sidebar.item icon="file-text" href="{{ route('panels.crm.report.index') }}" wire:navigate>{{ __('app.call_report_title') }}</flux:sidebar.item>
         <flux:sidebar.item icon="users" href="{{ route('panels.crm.return.index') }}" wire:navigate>{{ __('app.customer_search') }}</flux:sidebar.item>
-            <flux:sidebar.item icon="badge-percent" href="{{ route('panels.crm.cash-back-rule.index') }}" wire:navigate>{{ __('app.cash_back_rules') }}</flux:sidebar.item>
-            <flux:sidebar.item icon="gift" href="{{ route('panels.crm.cash-back-generator.index') }}" wire:navigate>{{ __('app.cash_back_generator') }}</flux:sidebar.item>
+        <flux:sidebar.item icon="badge-percent" href="{{ route('panels.crm.cash-back-rule.index') }}" wire:navigate>{{ __('app.cash_back_rules') }}</flux:sidebar.item>
+        <flux:sidebar.item icon="gift" href="{{ route('panels.crm.cash-back-generator.index') }}" wire:navigate>{{ __('app.cash_back_generator') }}</flux:sidebar.item>
     </flux:sidebar.nav>
 
     <flux:sidebar.spacer />

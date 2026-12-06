@@ -131,6 +131,7 @@ return [
     'crm' => [
         'crm_access' => 'دسترسی CRM',
         'crm_access_dashboard_index' => 'داشبرد CRM',
+        'crm_call_analysis_index' => 'آنالیز تماس',
 
         'crm_cash_back_rule_index' => 'فهرست قواعد کش‌بک',
         'crm_cash_back_rule_create' => 'ایجاد قاعده کش‌بک',

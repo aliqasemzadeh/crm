@@ -25,7 +25,7 @@ new class extends Component
 
     public ?int $smsPartyId = null;
 
-    #[On('panels.crm.dashboard.index.send-sms')]
+    #[On('panels.crm.call-analysis.index.send-sms')]
     public function show($phone, $name = '')
     {
         $this->smsPartyId = null;

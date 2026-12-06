@@ -36,7 +36,7 @@ new class extends Component
 
     public string $manualNameLatin = '';
 
-    #[On('panels.crm.dashboard.index.link-phone')]
+    #[On('panels.crm.call-analysis.index.link-phone')]
     public function open(string $raw = '', string $name = ''): void
     {
         $this->reset(['partySearch', 'selectedPartyId', 'mode', 'manualNameFa', 'manualNameLatin', 'linkContextName']);
@@ -228,7 +228,7 @@ new class extends Component
             $this->modal('crm-link-phone-modal')->close();
             Flux::toast(__('app.phone_linked_to_party_success'));
 
-            $this->redirect(route('panels.crm.dashboard.index'), navigate: false);
+            $this->redirect(route('panels.crm.call-analysis.index'), navigate: false);
         } catch (\Throwable $e) {
             report($e);
             Flux::toast(__('app.phone_link_failed'), variant: 'danger');
@@ -267,7 +267,7 @@ new class extends Component
             $this->modal('crm-link-phone-modal')->close();
             Flux::toast(__('app.manual_phone_saved_success'));
 
-            $this->redirect(route('panels.crm.dashboard.index'), navigate: false);
+            $this->redirect(route('panels.crm.call-analysis.index'), navigate: false);
         } catch (\Throwable $e) {
             report($e);
             Flux::toast(__('app.phone_link_failed'), variant: 'danger');

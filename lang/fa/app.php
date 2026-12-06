@@ -60,6 +60,8 @@ return [
 
     // General / Navigation
     'dashboard' => 'داشبورد',
+    'voip' => 'VoIP',
+    'call_analysis' => 'آنالیز تماس',
     'user_management' => 'مدیریت کاربران',
     'users' => 'کاربران',
     'users_description' => 'مدیریت و مشاهده کاربران سیستم.',
