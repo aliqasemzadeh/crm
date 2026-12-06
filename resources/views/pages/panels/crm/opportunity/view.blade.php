@@ -93,7 +93,7 @@ return new #[Layout('layouts.panels.crm')] class extends Component
             </div>
             <div class="flex flex-wrap gap-2">
                 <flux:button
-                    href="{{ route('panels.crm.customer.view', $opportunity->customer_id) }}"
+                    href="{{ route('panels.crm.opportunity.index') }}"
                     wire:navigate
                     variant="ghost"
                     icon="arrow-right"

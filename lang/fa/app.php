@@ -80,6 +80,7 @@ return [
     'service_center' => 'مرکز خدمات',
     'shop' => 'فروشگاه',
     'crm' => 'ارتباط با مشتریان',
+    'site_customer_relation' => 'ارتباط با مشتری سایت',
     'crm_customers' => 'مشتریان',
     'crm_customers_description' => 'مدیریت مشتریان، مخاطبین و اتصال به طرف‌حساب سپیدار.',
     'crm_customers_manage' => 'مدیریت مشتریان',
@@ -123,6 +124,7 @@ return [
 
     'crm_opportunity' => 'فرصت',
     'crm_opportunities' => 'فرصت‌ها',
+    'crm_opportunities_description' => 'وضعیت فرصت‌ها، مسئول ایجاد و اقدام‌های مرتبط را اینجا ببینید.',
     'create_crm_opportunity' => 'ایجاد فرصت',
     'create_crm_opportunity_description' => 'نیاز یا درخواست مشتری را ثبت کنید.',
     'edit_crm_opportunity' => 'ویرایش فرصت',
