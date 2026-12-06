@@ -4,7 +4,6 @@ use App\Enums\CrmOpportunitySourceEnum;
 use App\Enums\CrmOpportunityStatusEnum;
 use App\Livewire\Forms\Crm\OpportunityForm;
 use App\Models\Crm\Customer;
-use App\Models\Crm\CustomerContact;
 use App\Models\Crm\Opportunity;
 use Flux\Flux;
 use Livewire\Attributes\Computed;
@@ -24,7 +23,6 @@ new class extends Component
 
         $this->customerId = $customerId;
         $this->form->resetDefaults();
-        unset($this->contacts);
 
         Flux::modal('panels.crm.opportunity.create.modal')->show();
     }
@@ -41,19 +39,6 @@ new class extends Component
         return CrmOpportunitySourceEnum::options();
     }
 
-    #[Computed]
-    public function contacts()
-    {
-        if (! $this->customerId) {
-            return collect();
-        }
-
-        return CustomerContact::query()
-            ->where('customer_id', $this->customerId)
-            ->orderBy('id')
-            ->get();
-    }
-
     public function save(): void
     {
         $this->authorize('crm_opportunity_create');
@@ -65,16 +50,8 @@ new class extends Component
         $this->form->normalizeAmounts();
         $validated = $this->form->validate();
 
-        if (! empty($validated['contact_id'])) {
-            CustomerContact::query()
-                ->where('customer_id', $this->customerId)
-                ->whereKey($validated['contact_id'])
-                ->firstOrFail();
-        }
-
         Opportunity::query()->create([
             'customer_id' => $this->customerId,
-            'contact_id' => $validated['contact_id'] ?: null,
             'description' => trim($validated['description']),
             'source' => $validated['source'],
             'setad_need_number' => filled($validated['setad_need_number'] ?? null) ? trim($validated['setad_need_number']) : null,
@@ -120,14 +97,6 @@ new class extends Component
         </flux:select>
         <flux:error name="form.status" />
 
-        <flux:select wire:model="form.contact_id" searchable clearable label="{{ __('app.crm_contact') }}">
-            <flux:select.option value="">{{ __('app.none') }}</flux:select.option>
-            @foreach ($this->contacts as $contact)
-                <flux:select.option value="{{ $contact->id }}">{{ $contact->displayLabel() }}</flux:select.option>
-            @endforeach
-        </flux:select>
-        <flux:error name="form.contact_id" />
-
         <flux:input
             type="text"
             inputmode="numeric"
@@ -142,7 +111,6 @@ new class extends Component
             inputmode="numeric"
             wire:model="form.profit_amount"
             label="{{ __('app.crm_opportunity_profit') }}"
-            description="{{ __('app.crm_opportunity_profit_hint') }}"
             mask:dynamic="$money($input, '.', ',', 0)"
         />
         <flux:error name="form.profit_amount" />

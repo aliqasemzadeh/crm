@@ -165,7 +165,6 @@ new class extends Component
                 inputmode="numeric"
                 wire:model="form.profit_amount"
                 label="{{ __('app.crm_opportunity_profit') }}"
-                description="{{ __('app.crm_opportunity_profit_hint') }}"
                 mask:dynamic="$money($input, '.', ',', 0)"
             />
             <flux:error name="form.profit_amount" />
