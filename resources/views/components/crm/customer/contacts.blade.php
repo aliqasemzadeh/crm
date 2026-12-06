@@ -16,6 +16,8 @@ new class extends Component
 
     public string $contactTitle = '';
 
+    public string $contactPhone = '';
+
     public ?int $editingContactId = null;
 
     #[On('panels.crm.customer.contacts.assign-data')]
@@ -64,14 +66,17 @@ new class extends Component
         $validated = $this->validate([
             'contactName' => ['required', 'string', 'max:255'],
             'contactTitle' => ['nullable', 'string', 'max:255'],
+            'contactPhone' => ['required', 'string', 'max:50'],
         ], [], [
             'contactName' => __('app.name'),
             'contactTitle' => __('app.crm_contact_title'),
+            'contactPhone' => __('app.crm_contact_phone'),
         ]);
 
         $payload = [
             'name' => trim($validated['contactName']),
             'title' => filled($validated['contactTitle'] ?? null) ? trim($validated['contactTitle']) : null,
+            'phone' => trim($validated['contactPhone']),
         ];
 
         if ($this->editingContactId) {
@@ -107,6 +112,7 @@ new class extends Component
         $this->editingContactId = $contact->id;
         $this->contactName = $contact->name;
         $this->contactTitle = (string) ($contact->title ?? '');
+        $this->contactPhone = (string) $contact->phone;
     }
 
     public function cancelContactEdit(): void
@@ -139,7 +145,8 @@ new class extends Component
         $this->editingContactId = null;
         $this->contactName = '';
         $this->contactTitle = '';
-        $this->resetValidation(['contactName', 'contactTitle']);
+        $this->contactPhone = '';
+        $this->resetValidation(['contactName', 'contactTitle', 'contactPhone']);
     }
 };
 ?>
@@ -163,6 +170,9 @@ new class extends Component
             <flux:input wire:model="contactTitle" label="{{ __('app.crm_contact_title') }}" placeholder="{{ __('app.crm_contact_title_placeholder') }}" />
             <flux:error name="contactTitle" />
 
+            <flux:input wire:model="contactPhone" label="{{ __('app.crm_contact_phone') }}" placeholder="{{ __('app.crm_contact_phone_placeholder') }}" />
+            <flux:error name="contactPhone" />
+
             <div class="flex gap-2">
                 <flux:button type="button" variant="primary" color="teal" class="w-full" wire:click="saveContact">
                     {{ $editingContactId ? __('app.save') : __('app.add') }}
@@ -179,6 +189,7 @@ new class extends Component
             <flux:table.columns>
                 <flux:table.column>{{ __('app.name') }}</flux:table.column>
                 <flux:table.column>{{ __('app.crm_contact_title') }}</flux:table.column>
+                <flux:table.column>{{ __('app.crm_contact_phone') }}</flux:table.column>
                 <flux:table.column>{{ __('app.options') }}</flux:table.column>
             </flux:table.columns>
             <flux:table.rows>
@@ -186,6 +197,7 @@ new class extends Component
                     <flux:table.row wire:key="crm-contact-{{ $contact->id }}">
                         <flux:table.cell>{{ $contact->name }}</flux:table.cell>
                         <flux:table.cell>{{ $contact->title ?: '—' }}</flux:table.cell>
+                        <flux:table.cell>{{ $contact->phone }}</flux:table.cell>
                         <flux:table.cell class="whitespace-nowrap">
                             <flux:tooltip content="{{ __('app.edit') }}">
                                 <flux:button
@@ -212,7 +224,7 @@ new class extends Component
                     </flux:table.row>
                 @empty
                     <flux:table.row>
-                        <flux:table.cell colspan="3" class="text-center py-3">
+                        <flux:table.cell colspan="4" class="text-center py-3">
                             {{ __('app.no_records_found') }}
                         </flux:table.cell>
                     </flux:table.row>

@@ -44,7 +44,8 @@ return new #[Layout('layouts.panels.crm')] class extends Component
                     $q->where('title', 'like', "%{$search}%")
                         ->orWhereHas('contacts', function ($contactQuery) use ($search) {
                             $contactQuery->where('name', 'like', "%{$search}%")
-                                ->orWhere('title', 'like', "%{$search}%");
+                                ->orWhere('title', 'like', "%{$search}%")
+                                ->orWhere('phone', 'like', "%{$search}%");
                         });
                 });
             })

@@ -48,7 +48,7 @@ new #[Layout('layouts.panels.crm')] class extends Component
             ->with([
                 'customer:id,title',
                 'creator:id,first_name,last_name',
-                'contact:id,name,title',
+                'contact:id,name,title,phone',
             ])
             ->withCount([
                 'activities',

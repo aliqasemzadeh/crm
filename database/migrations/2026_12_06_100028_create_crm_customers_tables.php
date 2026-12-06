@@ -21,6 +21,7 @@ return new class extends Migration
             $table->foreignId('customer_id')->constrained('crm_customers')->cascadeOnDelete();
             $table->string('name');
             $table->string('title')->nullable();
+            $table->string('phone');
             $table->timestamps();
         });
     }

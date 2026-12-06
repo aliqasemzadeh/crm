@@ -18,6 +18,7 @@ class CustomerContact extends Model
         'customer_id',
         'name',
         'title',
+        'phone',
         'created_by',
         'last_editor_id',
     ];
@@ -59,13 +60,12 @@ class CustomerContact extends Model
 
     public function displayLabel(): string
     {
-        $name = trim((string) $this->name);
-        $title = trim((string) ($this->title ?? ''));
+        $parts = array_values(array_filter([
+            trim((string) $this->name),
+            trim((string) ($this->title ?? '')),
+            trim((string) ($this->phone ?? '')),
+        ], fn (string $part): bool => $part !== '' && $part !== '-'));
 
-        if ($title === '') {
-            return $name;
-        }
-
-        return $name.' — '.$title;
+        return implode(' — ', $parts);
     }
 }
