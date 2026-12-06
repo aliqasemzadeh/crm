@@ -9,7 +9,6 @@ use Livewire\Attributes\Computed;
 use Livewire\Attributes\Layout;
 use Livewire\Component;
 use Livewire\WithPagination;
-use Morilog\Jalali\Jalalian;
 
 new #[Layout('layouts.panels.crm')] class extends Component
 {
@@ -125,13 +124,13 @@ new #[Layout('layouts.panels.crm')] class extends Component
                     <flux:table.cell>
                         <span @class([
                             'font-medium text-red-600 dark:text-red-400' => $activity->isOverdue(),
-                            'font-medium text-amber-600 dark:text-amber-400' => ! $activity->isOverdue() && $activity->due_at?->isToday(),
-                        ])>
-                            {{ Jalalian::fromDateTime($activity->due_at)->format('Y/m/d') }}
+                            'font-medium text-amber-600 dark:text-amber-400' => ! $activity->isOverdue() && $activity->isDueToday(),
+                        ]) dir="ltr">
+                            {{ $activity->dueAtJalaliLabel() }}
                         </span>
                         @if ($activity->isOverdue())
                             <flux:badge color="red" size="sm" class="ms-1">{{ __('app.crm_activity_status_overdue') }}</flux:badge>
-                        @elseif ($activity->due_at?->isToday())
+                        @elseif ($activity->isDueToday())
                             <flux:badge color="amber" size="sm" class="ms-1">{{ __('app.today') }}</flux:badge>
                         @endif
                     </flux:table.cell>
