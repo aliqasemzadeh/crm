@@ -133,6 +133,11 @@ return [
         'crm_access_dashboard_index' => 'داشبرد CRM',
         'crm_call_analysis_index' => 'آنالیز تماس',
 
+        'crm_customer_index' => 'فهرست مشتریان CRM',
+        'crm_customer_create' => 'ایجاد مشتری CRM',
+        'crm_customer_edit' => 'ویرایش مشتری CRM',
+        'crm_customer_delete' => 'حذف مشتری CRM',
+
         'crm_cash_back_rule_index' => 'فهرست قواعد کش‌بک',
         'crm_cash_back_rule_create' => 'ایجاد قاعده کش‌بک',
         'crm_cash_back_rule_edit' => 'ویرایش قاعده کش‌بک',

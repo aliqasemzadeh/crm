@@ -11,6 +11,7 @@
 
     <flux:sidebar.nav>
         <flux:sidebar.item icon="home" href="{{ route('panels.crm.dashboard.index') }}" :current="request()->routeIs('panels.crm.dashboard.*')" wire:navigate>{{ __('app.dashboard') }}</flux:sidebar.item>
+        <flux:sidebar.item icon="users" href="{{ route('panels.crm.customer.index') }}" :current="request()->routeIs('panels.crm.customer.*')" wire:navigate>{{ __('app.crm_customers') }}</flux:sidebar.item>
 
         <flux:sidebar.group expandable heading="{{ __('app.voip') }}" class="grid" :expanded="request()->routeIs('panels.crm.call-analysis.*') || request()->routeIs('panels.crm.report.*')">
             <flux:sidebar.item icon="phone-call" href="{{ route('panels.crm.call-analysis.index') }}" :current="request()->routeIs('panels.crm.call-analysis.*')" wire:navigate>{{ __('app.call_analysis') }}</flux:sidebar.item>

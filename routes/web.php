@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Panels\ServiceCenter\RepairPdfController;
 use App\Livewire\Panels\Accounting\FullReport\Party;
 use App\Livewire\Panels\Administrator\Announcement\Index;
 use App\Livewire\Panels\Customer\Invoice\History;
@@ -23,6 +24,7 @@ Route::livewire('/change-password/{token}', 'pages::auth.change-password')->name
 
 Route::middleware(['auth', 'local.network'])->group(function () {
     Route::livewire('/panels/crm/dashboard/index', 'pages::panels.crm.dashboard.index')->name('panels.crm.dashboard.index');
+    Route::livewire('/panels/crm/customer/index', 'pages::panels.crm.customer.index')->name('panels.crm.customer.index');
     Route::livewire('/panels/crm/call-analysis/index', 'pages::panels.crm.call-analysis.index')->name('panels.crm.call-analysis.index');
     Route::livewire('/panels/crm/follow-up/index', 'pages::panels.crm.follow-up.index')->name('panels.crm.follow-up.index');
     Route::livewire('/panels/crm/cash-back-rule/index', 'pages::panels.crm.cash-back-rule.index')->name('panels.crm.cash-back-rule.index');
@@ -53,7 +55,7 @@ Route::middleware(['auth', 'local.network'])->group(function () {
     Route::livewire('/panels/service-center/assembly/index', 'pages::panels.service-center.assembly.index')->name('panels.service-center.assembly.index');
     Route::livewire('/panels/service-center/repair/index', 'pages::panels.service-center.repair.index')->name('panels.service-center.repair.index');
     Route::livewire('/panels/service-center/repair/print/{repair}', 'pages::panels.service-center.repair.print')->name('panels.service-center.repair.print');
-    Route::get('/panels/service-center/repair/pdf/{repair}', \App\Http\Controllers\Panels\ServiceCenter\RepairPdfController::class)->name('panels.service-center.repair.pdf');
+    Route::get('/panels/service-center/repair/pdf/{repair}', RepairPdfController::class)->name('panels.service-center.repair.pdf');
 
     Route::livewire('/panels/warehouse/dashboard/index', 'pages::panels.warehouse.dashboard.index')->name('panels.warehouse.dashboard.index');
     Route::livewire('/panels/warehouse/item/index', 'pages::panels.warehouse.item.index')->name('panels.warehouse.item.index');
