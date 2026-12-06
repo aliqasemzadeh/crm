@@ -83,8 +83,8 @@ return new #[Layout('layouts.panels.crm')] class extends Component
 
     <livewire:crm.customer.create :key="'crm-customer-create'" />
     <livewire:crm.customer.edit :key="'crm-customer-edit'" />
+    <livewire:crm.customer.contacts :key="'crm-customer-contacts'" />
     <livewire:crm.customer.link-party :key="'crm-customer-link-party'" />
-    <livewire:crm.customer.party-phones :key="'crm-customer-party-phones'" />
 
     <flux:table :paginate="$this->customers">
         <flux:table.columns sticky class="bg-white dark:bg-zinc-900">
@@ -140,6 +140,16 @@ return new #[Layout('layouts.panels.crm')] class extends Component
                                     wire:click="$dispatch('panels.crm.customer.edit.assign-data', { id: {{ $customer->id }} })"
                                 />
                             </flux:tooltip>
+                            <flux:tooltip content="{{ __('app.crm_contacts') }}">
+                                <flux:button
+                                    size="xs"
+                                    variant="primary"
+                                    color="teal"
+                                    icon="user-group"
+                                    icon:variant="outline"
+                                    wire:click="$dispatch('panels.crm.customer.contacts.assign-data', { id: {{ $customer->id }} })"
+                                />
+                            </flux:tooltip>
                             <flux:tooltip content="{{ __('app.crm_link_party') }}">
                                 <flux:button
                                     size="xs"
@@ -150,18 +160,6 @@ return new #[Layout('layouts.panels.crm')] class extends Component
                                     wire:click="$dispatch('panels.crm.customer.link-party.assign-data', { id: {{ $customer->id }} })"
                                 />
                             </flux:tooltip>
-                            @if ($customer->party_id)
-                                <flux:tooltip content="{{ __('app.phones') }}">
-                                    <flux:button
-                                        size="xs"
-                                        variant="primary"
-                                        color="cyan"
-                                        icon="phone"
-                                        icon:variant="outline"
-                                        wire:click="$dispatch('panels.crm.customer.party-phones.assign-data', { id: {{ $customer->id }} })"
-                                    />
-                                </flux:tooltip>
-                            @endif
                         @endcan
                         @can('crm_customer_delete')
                             <flux:tooltip content="{{ __('app.delete') }}">
