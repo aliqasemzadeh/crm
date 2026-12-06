@@ -6,6 +6,7 @@ enum CrmOpportunitySourceEnum: string
 {
     case Phone = 'phone';
     case Setad = 'setad';
+    case Referral = 'referral';
     case Other = 'other';
 
     public function translationKey(): string
@@ -13,6 +14,7 @@ enum CrmOpportunitySourceEnum: string
         return match ($this) {
             self::Phone => 'crm_opportunity_source_phone',
             self::Setad => 'crm_opportunity_source_setad',
+            self::Referral => 'crm_opportunity_source_referral',
             self::Other => 'crm_opportunity_source_other',
         };
     }
@@ -27,6 +29,7 @@ enum CrmOpportunitySourceEnum: string
         return match ($this) {
             self::Phone => 'teal',
             self::Setad => 'indigo',
+            self::Referral => 'amber',
             self::Other => 'zinc',
         };
     }

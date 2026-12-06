@@ -130,6 +130,7 @@ return [
     'crm_opportunity_source' => 'منبع',
     'crm_opportunity_source_phone' => 'تماس تلفنی',
     'crm_opportunity_source_setad' => 'سامانه ستاد',
+    'crm_opportunity_source_referral' => 'معرفی',
     'crm_opportunity_source_other' => 'سایر',
     'crm_setad_need_number' => 'شماره نیاز ستاد',
     'crm_opportunity_status_new' => 'جدید',
