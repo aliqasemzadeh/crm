@@ -1,6 +1,7 @@
 <?php
 
 use App\Models\Sepidar\INV\Item;
+use App\Models\Sepidar\Local\INV\ItemAction;
 use App\Models\Sepidar\Local\ItemUsdtPrice;
 use App\Services\Sale\ItemSalesStatsService;
 use App\Services\Sepidar\SyncItemUsdtPricesService;
@@ -8,6 +9,7 @@ use Flux\Flux;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Layout;
+use Livewire\Attributes\On;
 use Livewire\Attributes\Url;
 use Livewire\Component;
 use Livewire\WithPagination;
@@ -25,6 +27,8 @@ new #[Layout('layouts.panels.sale')] class extends Component
     public bool $showRial = false;
 
     public string $selectedCustomerId = '';
+
+    public string $actionSearch = '';
 
     public function mount(Item $item, SyncItemUsdtPricesService $sync): void
     {
@@ -83,6 +87,33 @@ new #[Layout('layouts.panels.sale')] class extends Component
         unset($this->selectedCustomer, $this->customerInvoices);
 
         Flux::modal('panels.sale.item.stats.customer.modal')->show();
+    }
+
+    public function updatedActionSearch(): void
+    {
+        $this->resetPage('actionsPage');
+        unset($this->itemActions);
+    }
+
+    public function deleteAction(int $id): void
+    {
+        $this->authorize('sales_item_action_delete');
+
+        ItemAction::query()
+            ->where('item_ref', $this->item->ItemID)
+            ->whereKey($id)
+            ->firstOrFail()
+            ->delete();
+
+        unset($this->itemActions);
+
+        Flux::toast(__('app.deleted_successfully', ['name' => __('app.item_sales_action')]));
+    }
+
+    #[On('panels.sale.item.stats.actions-updated')]
+    public function refreshActions(): void
+    {
+        unset($this->itemActions);
     }
 
     /**
@@ -161,6 +192,25 @@ new #[Layout('layouts.panels.sale')] class extends Component
         }
 
         return collect($this->yearStats['customers'] ?? [])->firstWhere('id', $this->selectedCustomerId);
+    }
+
+    #[Computed]
+    public function itemActions(): LengthAwarePaginator
+    {
+        $search = trim($this->actionSearch);
+
+        return ItemAction::query()
+            ->with(['creator:id,first_name,last_name'])
+            ->where('item_ref', $this->item->ItemID)
+            ->when($search !== '', function ($query) use ($search): void {
+                $query->where(function ($inner) use ($search): void {
+                    $inner->where('title', 'like', '%'.$search.'%')
+                        ->orWhere('link', 'like', '%'.$search.'%');
+                });
+            })
+            ->orderByDesc('action_date')
+            ->orderByDesc('id')
+            ->paginate(10, pageName: 'actionsPage');
     }
 
     #[Computed]
@@ -565,5 +615,114 @@ new #[Layout('layouts.panels.sale')] class extends Component
         </div>
     </flux:modal>
 
+    <flux:card class="space-y-4 p-4">
+        <div class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+            <div>
+                <flux:heading size="lg">{{ __('app.item_sales_actions') }}</flux:heading>
+                <flux:text size="sm" class="mt-1 text-zinc-500">{{ __('app.item_sales_actions_description') }}</flux:text>
+            </div>
+            @can('sales_item_action_create')
+                <flux:tooltip content="{{ __('app.item_sales_action_create') }}">
+                    <flux:button
+                        size="xs"
+                        variant="primary"
+                        color="teal"
+                        icon="plus"
+                        icon:variant="outline"
+                        wire:click="$dispatch('panels.sale.item.action-create.assign-data', { itemId: {{ (int) $item->ItemID }} })"
+                    />
+                </flux:tooltip>
+            @endcan
+        </div>
+
+        <div class="overflow-x-auto">
+            <flux:table :paginate="$this->itemActions">
+                <flux:table.columns>
+                    <flux:table.column colspan="6">
+                        <div class="flex flex-col gap-1 pe-2 items-end">
+                            <flux:input
+                                size="sm"
+                                placeholder="{{ __('app.item_sales_action_search_placeholder') }}"
+                                wire:model.live.debounce.300ms="actionSearch"
+                            />
+                        </div>
+                    </flux:table.column>
+                </flux:table.columns>
+                <flux:table.columns>
+                    <flux:table.column class="w-1 whitespace-nowrap">{{ __('app.options') }}</flux:table.column>
+                    <flux:table.column>{{ __('app.item_sales_action_title') }}</flux:table.column>
+                    <flux:table.column>{{ __('app.item_sales_action_date') }}</flux:table.column>
+                    <flux:table.column>{{ __('app.item_sales_action_link') }}</flux:table.column>
+                    <flux:table.column>{{ __('app.item_sales_action_quantity') }}</flux:table.column>
+                    <flux:table.column>{{ __('app.creator') }}</flux:table.column>
+                </flux:table.columns>
+                <flux:table.rows>
+                    @forelse ($this->itemActions as $action)
+                        <flux:table.row :key="'item-action-'.$action->id">
+                            <flux:table.cell class="w-1 whitespace-nowrap">
+                                <div class="inline-flex items-center gap-1">
+                                    @if ($action->link)
+                                        <flux:tooltip content="{{ __('app.item_sales_action_link') }}">
+                                            <flux:button
+                                                size="xs"
+                                                variant="primary"
+                                                color="sky"
+                                                icon="external-link"
+                                                icon:variant="outline"
+                                                href="{{ $action->link }}"
+                                                target="_blank"
+                                                rel="noopener noreferrer"
+                                            />
+                                        </flux:tooltip>
+                                    @endif
+                                    @can('sales_item_action_edit')
+                                        <flux:tooltip content="{{ __('app.edit') }}">
+                                            <flux:button
+                                                size="xs"
+                                                variant="primary"
+                                                color="orange"
+                                                icon="pencil"
+                                                icon:variant="outline"
+                                                wire:click="$dispatch('panels.sale.item.action-edit.assign-data', { id: {{ $action->id }}, itemId: {{ (int) $item->ItemID }} })"
+                                            />
+                                        </flux:tooltip>
+                                    @endcan
+                                    @can('sales_item_action_delete')
+                                        <flux:tooltip content="{{ __('app.delete') }}">
+                                            <flux:button
+                                                size="xs"
+                                                variant="primary"
+                                                color="red"
+                                                icon="trash"
+                                                icon:variant="outline"
+                                                wire:click="deleteAction({{ $action->id }})"
+                                                wire:confirm="{{ __('app.are_you_sure') }}"
+                                            />
+                                        </flux:tooltip>
+                                    @endcan
+                                </div>
+                            </flux:table.cell>
+                            <flux:table.cell class="font-medium">{{ $action->title }}</flux:table.cell>
+                            <flux:table.cell class="whitespace-nowrap">
+                                {{ $action->action_date ? Jalalian::fromDateTime($action->action_date)->format('Y/m/d') : '—' }}
+                            </flux:table.cell>
+                            <flux:table.cell class="max-w-[16rem] truncate">
+                                {{ $action->link ?: '—' }}
+                            </flux:table.cell>
+                            <flux:table.cell class="tabular-nums">{{ number_format($action->sales_quantity) }}</flux:table.cell>
+                            <flux:table.cell>{{ $action->creator?->name ?: '—' }}</flux:table.cell>
+                        </flux:table.row>
+                    @empty
+                        <flux:table.row>
+                            <flux:table.cell colspan="6" class="text-center text-zinc-500">{{ __('app.item_sales_actions_empty') }}</flux:table.cell>
+                        </flux:table.row>
+                    @endforelse
+                </flux:table.rows>
+            </flux:table>
+        </div>
+    </flux:card>
+
+    <livewire:sale.item.action-create :key="'item-action-create-'.$item->ItemID" />
+    <livewire:sale.item.action-edit :key="'item-action-edit-'.$item->ItemID" />
     <livewire:panels.accounting.invoice.view />
 </div>

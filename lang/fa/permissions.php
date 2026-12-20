@@ -334,6 +334,10 @@ return [
         'sales_item_cluster_edit' => 'ویرایش خوشه کالا',
         'sales_item_cluster_delete' => 'حذف خوشه کالا',
 
+        'sales_item_action_create' => 'ایجاد اقدام فروش کالا',
+        'sales_item_action_edit' => 'ویرایش اقدام فروش کالا',
+        'sales_item_action_delete' => 'حذف اقدام فروش کالا',
+
         'sales_quick_pricing_index' => 'قیمت‌گذاری سریع',
 
         'sales_party_index' => 'فهرست مشتریان فروش',
