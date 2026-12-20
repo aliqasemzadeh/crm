@@ -13,7 +13,15 @@ return new class extends Migration
     {
         Schema::create('item_actions', function (Blueprint $table) {
             $table->id();
+            $table->unsignedBigInteger('item_ref')->index();
+            $table->string('title');
+            $table->date('action_date');
+            $table->string('link', 2048)->nullable();
+            $table->unsignedInteger('sales_quantity')->default(0);
+            $table->unsignedBigInteger('created_by')->nullable()->index();
             $table->timestamps();
+
+            $table->index(['item_ref', 'action_date']);
         });
     }
 
