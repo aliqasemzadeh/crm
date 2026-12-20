@@ -3,6 +3,7 @@
 namespace App\Services\Sale;
 
 use App\Models\CurrencyRate;
+use App\Models\Sepidar\INV\InventoryReceiptItem;
 use App\Models\Sepidar\Local\DocumentUsdtPrice;
 use App\Models\Sepidar\Local\ItemUsdtPrice;
 use App\Models\Sepidar\Local\ItemUsdtPriceStat;
@@ -20,28 +21,41 @@ class ItemSalesStatsService
 
     public static function cacheKey(int $itemId, int $jalaliYear): string
     {
-        return "sale_item_sales_stats_{$itemId}_{$jalaliYear}";
+        return "sale_item_sales_stats_v2_{$itemId}_{$jalaliYear}";
+    }
+
+    public static function purchaseCacheKey(int $itemId, int $jalaliYear): string
+    {
+        return "sale_item_purchase_stats_{$itemId}_{$jalaliYear}";
     }
 
     public static function yearsCacheKey(int $itemId): string
     {
-        return "sale_item_sales_stats_years_{$itemId}";
+        return "sale_item_sales_stats_years_v2_{$itemId}";
+    }
+
+    public static function lifetimeCacheKey(int $itemId): string
+    {
+        return "sale_item_usdt_lifetime_{$itemId}";
     }
 
     public static function clearCache(int $itemId, ?int $jalaliYear = null): void
     {
         Cache::forget(self::yearsCacheKey($itemId));
+        Cache::forget(self::lifetimeCacheKey($itemId));
 
         $currentYear = (int) Jalalian::now()->getYear();
 
         if ($jalaliYear !== null) {
             Cache::forget(self::cacheKey($itemId, $jalaliYear));
+            Cache::forget(self::purchaseCacheKey($itemId, $jalaliYear));
 
             return;
         }
 
-        for ($year = self::START_JALALI_YEAR; $year <= $currentYear; $year++) {
+        for ($year = self::START_JALALI_YEAR; $year <= $currentYear + 1; $year++) {
             Cache::forget(self::cacheKey($itemId, $year));
+            Cache::forget(self::purchaseCacheKey($itemId, $year));
         }
     }
 
@@ -53,7 +67,7 @@ class ItemSalesStatsService
         return Cache::remember(self::yearsCacheKey($itemId), now()->addMinutes(self::CACHE_TTL_MINUTES), function () use ($itemId) {
             $currentYear = (int) Jalalian::now()->getYear();
 
-            $dates = InvoiceItem::query()
+            $saleDates = InvoiceItem::query()
                 ->join('SLS.Invoice', 'SLS.InvoiceItem.InvoiceRef', '=', 'SLS.Invoice.InvoiceId')
                 ->where('SLS.InvoiceItem.ItemRef', $itemId)
                 ->where('SLS.Invoice.State', '<>', 2)
@@ -61,16 +75,27 @@ class ItemSalesStatsService
                 ->selectRaw('MIN(SLS.Invoice.Date) as min_date, MAX(SLS.Invoice.Date) as max_date')
                 ->first();
 
+            $purchaseDates = InventoryReceiptItem::query()
+                ->join('INV.InventoryReceipt', 'INV.InventoryReceiptItem.InventoryReceiptRef', '=', 'INV.InventoryReceipt.InventoryReceiptID')
+                ->where('INV.InventoryReceiptItem.ItemRef', $itemId)
+                ->where('INV.InventoryReceipt.IsReturn', 0)
+                ->whereNotNull('INV.InventoryReceipt.Date')
+                ->selectRaw('MIN(INV.InventoryReceipt.Date) as min_date, MAX(INV.InventoryReceipt.Date) as max_date')
+                ->first();
+
+            $minDates = collect([$saleDates?->min_date, $purchaseDates?->min_date])->filter();
+            $maxDates = collect([$saleDates?->max_date, $purchaseDates?->max_date])->filter();
+
             $startYear = $currentYear;
 
-            if ($dates?->min_date) {
-                $startYear = max(self::START_JALALI_YEAR, (int) Jalalian::fromDateTime($dates->min_date)->getYear());
+            if ($minDates->isNotEmpty()) {
+                $startYear = max(self::START_JALALI_YEAR, (int) Jalalian::fromDateTime($minDates->min())->getYear());
             }
 
             $endYear = $currentYear;
 
-            if ($dates?->max_date) {
-                $endYear = max($currentYear, (int) Jalalian::fromDateTime($dates->max_date)->getYear());
+            if ($maxDates->isNotEmpty()) {
+                $endYear = max($currentYear, (int) Jalalian::fromDateTime($maxDates->max())->getYear());
             }
 
             $years = [];
@@ -324,8 +349,6 @@ class ItemSalesStatsService
             ->values()
             ->all();
 
-        $stat = ItemUsdtPriceStat::query()->where('item_id', $itemId)->first();
-
         return [
             'summary' => [
                 'quantity' => round($totalQuantity, 4),
@@ -340,12 +363,215 @@ class ItemSalesStatsService
             'months' => array_values($months),
             'customers' => $customerRows,
             'lines' => $lines,
-            'lifetime' => [
-                'avg' => $stat?->sale_avg_usdt !== null ? (float) $stat->sale_avg_usdt : null,
-                'min' => $stat?->sale_min_usdt !== null ? (float) $stat->sale_min_usdt : null,
-                'max' => $stat?->sale_max_usdt !== null ? (float) $stat->sale_max_usdt : null,
-                'last' => $stat?->sale_last_usdt !== null ? (float) $stat->sale_last_usdt : null,
+            'lifetime' => $this->lifetimeStats($itemId)['sale'],
+        ];
+    }
+
+    /**
+     * @return array{
+     *     summary: array{
+     *         quantity: float,
+     *         rial: float,
+     *         usdt: float,
+     *         avg_usdt: float,
+     *         avg_rial: float,
+     *         receipts: int,
+     *         usdt_incomplete: bool
+     *     },
+     *     months: list<array{
+     *         month: string,
+     *         month_number: int,
+     *         quantity: float,
+     *         rial: float,
+     *         usdt: float,
+     *         avg_usdt: float,
+     *         avg_rial: float
+     *     }>,
+     *     lifetime: array{
+     *         avg: float|null,
+     *         min: float|null,
+     *         max: float|null,
+     *         last: float|null,
+     *         min_date: string|null,
+     *         max_date: string|null,
+     *         last_date: string|null
+     *     }
+     * }
+     */
+    public function yearPurchaseStats(int $itemId, int $jalaliYear): array
+    {
+        return Cache::remember(
+            self::purchaseCacheKey($itemId, $jalaliYear),
+            now()->addMinutes(self::CACHE_TTL_MINUTES),
+            fn (): array => $this->buildYearPurchaseStats($itemId, $jalaliYear)
+        );
+    }
+
+    /**
+     * @return array{sale: array<string, mixed>, purchase: array<string, mixed>}
+     */
+    public function lifetimeStats(int $itemId): array
+    {
+        return Cache::remember(
+            self::lifetimeCacheKey($itemId),
+            now()->addMinutes(self::CACHE_TTL_MINUTES),
+            function () use ($itemId): array {
+                $stat = ItemUsdtPriceStat::query()->where('item_id', $itemId)->first();
+
+                return [
+                    'sale' => $this->lifetimeSide($stat, 'sale'),
+                    'purchase' => $this->lifetimeSide($stat, 'purchase'),
+                ];
+            }
+        );
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    protected function buildYearPurchaseStats(int $itemId, int $jalaliYear): array
+    {
+        [$from, $to] = $this->jalaliYearBounds($jalaliYear);
+
+        $rows = InventoryReceiptItem::query()
+            ->join('INV.InventoryReceipt', 'INV.InventoryReceiptItem.InventoryReceiptRef', '=', 'INV.InventoryReceipt.InventoryReceiptID')
+            ->where('INV.InventoryReceiptItem.ItemRef', $itemId)
+            ->where('INV.InventoryReceipt.IsReturn', 0)
+            ->whereBetween('INV.InventoryReceipt.Date', [$from, $to])
+            ->orderBy('INV.InventoryReceipt.Date')
+            ->orderBy('INV.InventoryReceiptItem.InventoryReceiptItemID')
+            ->get([
+                'INV.InventoryReceiptItem.InventoryReceiptItemID as receipt_item_id',
+                'INV.InventoryReceiptItem.Quantity as quantity',
+                'INV.InventoryReceiptItem.Fee as fee',
+                'INV.InventoryReceiptItem.Price as price',
+                'INV.InventoryReceipt.InventoryReceiptID as receipt_id',
+                'INV.InventoryReceipt.Date as receipt_date',
+            ]);
+
+        $receiptItemIds = $rows->pluck('receipt_item_id')->map(fn ($id) => (int) $id)->all();
+
+        $usdtByItemId = $receiptItemIds === []
+            ? collect()
+            : ItemUsdtPrice::query()
+                ->where('item_type', ItemUsdtPrice::TYPE_INVENTORY_RECEIPT_ITEM)
+                ->whereIn('sepidar_item_id', $receiptItemIds)
+                ->get()
+                ->keyBy(fn (ItemUsdtPrice $row) => (int) $row->sepidar_item_id);
+
+        $rateByDate = $this->ratesForDates($rows->pluck('receipt_date'));
+
+        $months = [];
+
+        for ($month = 1; $month <= 12; $month++) {
+            $months[$month] = [
+                'month' => __('app.jalali_months.'.$month),
+                'month_number' => $month,
+                'quantity' => 0.0,
+                'rial' => 0.0,
+                'usdt' => 0.0,
+                'avg_usdt' => 0.0,
+                'avg_rial' => 0.0,
+            ];
+        }
+
+        $receiptIdsInYear = [];
+        $usdtIncomplete = false;
+        $totalQuantity = 0.0;
+        $totalRial = 0.0;
+        $totalUsdt = 0.0;
+
+        foreach ($rows as $row) {
+            if (! $row->receipt_date) {
+                continue;
+            }
+
+            $jalali = Jalalian::fromDateTime($row->receipt_date);
+            $month = (int) $jalali->getMonth();
+            $quantity = (float) $row->quantity;
+            $fee = (float) $row->fee;
+            $price = (float) $row->price;
+            $receiptItemId = (int) $row->receipt_item_id;
+            $receiptId = (int) $row->receipt_id;
+            $dateString = Carbon::parse($row->receipt_date)->toDateString();
+
+            $unitUsdt = $this->resolveUnitUsdt(
+                $usdtByItemId->get($receiptItemId),
+                $fee,
+                $rateByDate[$dateString] ?? null
+            );
+
+            $lineUsdt = $unitUsdt !== null ? round($unitUsdt * $quantity, 6) : null;
+
+            if ($lineUsdt === null) {
+                $usdtIncomplete = true;
+            }
+
+            $months[$month]['quantity'] += $quantity;
+            $months[$month]['rial'] += $price;
+
+            if ($lineUsdt !== null) {
+                $months[$month]['usdt'] += $lineUsdt;
+            }
+
+            $totalQuantity += $quantity;
+            $totalRial += $price;
+            $totalUsdt += $lineUsdt ?? 0;
+            $receiptIdsInYear[$receiptId] = true;
+        }
+
+        foreach ($months as $month => $data) {
+            $months[$month]['avg_usdt'] = $data['quantity'] > 0 ? round($data['usdt'] / $data['quantity'], 6) : 0.0;
+            $months[$month]['avg_rial'] = $data['quantity'] > 0 ? round($data['rial'] / $data['quantity'], 2) : 0.0;
+            $months[$month]['quantity'] = round($data['quantity'], 4);
+            $months[$month]['rial'] = round($data['rial'], 2);
+            $months[$month]['usdt'] = round($data['usdt'], 6);
+        }
+
+        return [
+            'summary' => [
+                'quantity' => round($totalQuantity, 4),
+                'rial' => round($totalRial, 2),
+                'usdt' => round($totalUsdt, 6),
+                'avg_usdt' => $totalQuantity > 0 ? round($totalUsdt / $totalQuantity, 6) : 0.0,
+                'avg_rial' => $totalQuantity > 0 ? round($totalRial / $totalQuantity, 2) : 0.0,
+                'receipts' => count($receiptIdsInYear),
+                'usdt_incomplete' => $usdtIncomplete,
             ],
+            'months' => array_values($months),
+            'lifetime' => $this->lifetimeStats($itemId)['purchase'],
+        ];
+    }
+
+    /**
+     * @return array{
+     *     avg: float|null,
+     *     min: float|null,
+     *     max: float|null,
+     *     last: float|null,
+     *     min_date: string|null,
+     *     max_date: string|null,
+     *     last_date: string|null
+     * }
+     */
+    protected function lifetimeSide(?ItemUsdtPriceStat $stat, string $prefix): array
+    {
+        $avg = $stat?->{$prefix.'_avg_usdt'};
+        $min = $stat?->{$prefix.'_min_usdt'};
+        $max = $stat?->{$prefix.'_max_usdt'};
+        $first = $stat?->{$prefix.'_first_usdt'};
+        $last = $stat?->{$prefix.'_last_usdt'};
+
+        return [
+            'avg' => $avg !== null ? (float) $avg : null,
+            'min' => $min !== null ? (float) $min : null,
+            'max' => $max !== null ? (float) $max : null,
+            'first' => $first !== null ? (float) $first : null,
+            'last' => $last !== null ? (float) $last : null,
+            'min_date' => $stat?->{$prefix.'_min_date'}?->toDateString(),
+            'max_date' => $stat?->{$prefix.'_max_date'}?->toDateString(),
+            'first_date' => $stat?->{$prefix.'_first_date'}?->toDateString(),
+            'last_date' => $stat?->{$prefix.'_last_date'}?->toDateString(),
         ];
     }
 
