@@ -180,7 +180,7 @@ new #[Layout('layouts.panels.sale')] class extends Component
             $perPage,
             $page,
             [
-                'path' => request()->url(),
+                'path' => route('panels.sale.item.stats', $this->item->ItemID),
                 'pageName' => 'customerInvoicesPage',
             ]
         );
@@ -323,7 +323,7 @@ new #[Layout('layouts.panels.sale')] class extends Component
     <div class="grid grid-cols-1 gap-6 xl:grid-cols-2" wire:loading.class="opacity-60" wire:target="selectedYear,reload,showRial">
         <flux:card class="p-4">
             <flux:heading size="lg" class="mb-4">{{ __('app.item_sales_monthly_quantity_chart') }}</flux:heading>
-            <flux:chart :value="$this->quantityChart" class="h-80">
+            <flux:chart :value="$this->quantityChart" class="h-80" wire:key="item-sales-qty-chart-{{ $selectedYear }}">
                 <flux:chart.viewport class="min-h-[20rem]">
                     <flux:chart.svg>
                         <flux:chart.bar field="quantity" class="text-sky-500" radius="4" width="70%" />
@@ -429,7 +429,7 @@ new #[Layout('layouts.panels.sale')] class extends Component
                         }
                     "
                 >
-                    <flux:chart :value="$this->customerChart" class="mx-auto max-w-md">
+                    <flux:chart :value="$this->customerChart" class="mx-auto max-w-md" wire:key="item-sales-customer-chart-{{ $selectedYear }}">
                         <flux:chart.viewport class="aspect-square">
                             <flux:chart.svg>
                                 <flux:chart.pie field="value" label-field="label" class="transition-opacity data-inactive:opacity-40" />

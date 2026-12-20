@@ -374,8 +374,7 @@ class ItemSalesStatsService
     {
         $rates = [];
 
-        foreach ($dates->filter()->unique() as $date) {
-            $dateString = Carbon::parse($date)->toDateString();
+        foreach ($dates->filter()->map(fn ($date) => Carbon::parse($date)->toDateString())->unique() as $dateString) {
             $rate = CurrencyRate::getRate($dateString);
 
             if ($rate) {
