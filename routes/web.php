@@ -115,6 +115,7 @@ Route::middleware(['auth', 'local.network'])->group(function () {
     Route::livewire('/panels/sale/invoice/print/{invoice}', 'pages::panels.sale.invoice.print')->name('panels.sale.invoice.print');
     Route::livewire('/panels/sale/assembly/index', 'pages::panels.sale.assembly.index')->name('panels.sale.assembly.index');
     Route::livewire('/panels/sale/item/index', 'pages::panels.sale.item.index')->name('panels.sale.item.index');
+    Route::livewire('/panels/sale/item/{item}/stats', 'pages::panels.sale.item.stats')->name('panels.sale.item.stats');
     Route::livewire('/panels/sale/item/{item}', 'pages::panels.sale.item.view')->name('panels.sale.item.view');
     Route::livewire('/panels/sale/item-price/index/{groupingId?}', 'pages::panels.sale.item-price.index')->name('panels.sale.item-price.index');
     Route::livewire('/panels/sale/item-cluster/index', 'pages::panels.sale.item-cluster.index')->name('panels.sale.item-cluster.index');

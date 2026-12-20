@@ -230,41 +230,58 @@ new #[Layout('layouts.panels.sale')] class extends Component
                     </flux:button>
                 </div>
             @endcan
-            @can('sales_item_image')
-                <flux:tooltip content="{{ __('app.warehouse_item_upload_image') }}">
+            @can('sales_item_view')
+                <flux:tooltip content="{{ __('app.item_sales_stats') }}">
                     <flux:button
                         size="xs"
                         variant="primary"
-                        color="violet"
-                        icon="image"
+                        color="sky"
+                        icon="chart-column"
                         icon:variant="outline"
-                        wire:click="$dispatch('panels.sale.item.upload-image.assign-data', { id: '{{ $item->ItemID }}' })"
+                        href="{{ route('panels.sale.item.stats', $item->ItemID) }}"
+                        wire:navigate
                     />
                 </flux:tooltip>
             @endcan
-            @can('sales_item_site_edit')
-                <flux:tooltip content="{{ __('app.website_edit') }}">
-                    <flux:button
-                        size="xs"
-                        variant="primary"
-                        color="rose"
-                        icon="globe"
-                        icon:variant="outline"
-                        wire:click="$dispatch('panels.sale.item-price.edit-site.assign-data', { id: '{{ $item->ItemID }}' })"
-                    />
-                </flux:tooltip>
-            @endcan
-            @if ($item->siteUrl())
-                <flux:button
-                    variant="primary"
-                    color="rose"
-                    icon="external-link"
-                    href="{{ $item->siteUrl() }}"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                >
-                    {{ __('app.website') }}
-                </flux:button>
+            @if (auth()->user()?->can('sales_item_image') || auth()->user()?->can('sales_item_site_edit') || $item->siteUrl())
+                <flux:dropdown>
+                    <flux:tooltip content="{{ __('app.item_actions') }}">
+                        <flux:button
+                            size="xs"
+                            variant="primary"
+                            color="zinc"
+                            icon="ellipsis-vertical"
+                            icon:variant="outline"
+                        />
+                    </flux:tooltip>
+                    <flux:menu>
+                        @can('sales_item_image')
+                            <flux:menu.item
+                                icon="image"
+                                wire:click="$dispatch('panels.sale.item.upload-image.assign-data', { id: '{{ $item->ItemID }}' })"
+                            >
+                                {{ __('app.warehouse_item_upload_image') }}
+                            </flux:menu.item>
+                        @endcan
+                        @can('sales_item_site_edit')
+                            <flux:menu.item
+                                icon="globe"
+                                wire:click="$dispatch('panels.sale.item-price.edit-site.assign-data', { id: '{{ $item->ItemID }}' })"
+                            >
+                                {{ __('app.website_edit') }}
+                            </flux:menu.item>
+                        @endcan
+                        @if ($item->siteUrl())
+                            <flux:menu.item
+                                icon="external-link"
+                                href="{{ $item->siteUrl() }}"
+                                target="_blank"
+                            >
+                                {{ __('app.website') }}
+                            </flux:menu.item>
+                        @endif
+                    </flux:menu>
+                </flux:dropdown>
             @endif
             <flux:button
                 variant="ghost"
