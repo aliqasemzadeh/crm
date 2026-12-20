@@ -2,8 +2,8 @@
 
 use App\Models\Sepidar\INV\InventoryReceiptItem;
 use App\Models\Sepidar\INV\Item;
-use App\Models\Sepidar\INV\ItemStockSummary;
 use App\Models\Sepidar\SLS\InvoiceItem;
+use App\Services\Sale\ItemViewStatsService;
 use App\Services\Sale\SaleTemporaryInvoice;
 use Flux\Flux;
 use Livewire\Attributes\Computed;
@@ -51,13 +51,38 @@ new #[Layout('layouts.panels.sale')] class extends Component
         $this->item->load('image');
     }
 
+    public function reload(): void
+    {
+        $this->authorize('sales_item_view');
+
+        ItemViewStatsService::clearCache((int) $this->item->ItemID);
+        $this->item->refresh()->load(['image', 'grouping', 'product', 'creator']);
+        unset(
+            $this->stock,
+            $this->lastPurchasePrice,
+            $this->lastSalePrice,
+            $this->sitePrice,
+            $this->mainGrouping,
+            $this->receipts,
+            $this->invoices,
+            $this->totalPurchasesQuantity,
+            $this->totalPurchasesCount,
+            $this->totalSalesQuantity,
+            $this->totalSalesCount,
+            $this->purchasesBySupplier,
+            $this->salesByCustomer,
+        );
+
+        Flux::toast(__('app.item_view_reloaded'));
+    }
+
     #[Computed]
     public function stock(): float
     {
-        return (float) ItemStockSummary::query()
-            ->where('ItemRef', $this->item->ItemID)
-            ->where('FiscalYearRef', config('sepidar.FiscalYearRef'))
-            ->sum('Quantity');
+        return app(ItemViewStatsService::class)->stock(
+            (int) $this->item->ItemID,
+            (string) config('sepidar.FiscalYearRef')
+        );
     }
 
     #[Computed]
@@ -107,58 +132,37 @@ new #[Layout('layouts.panels.sale')] class extends Component
     #[Computed]
     public function totalPurchasesQuantity(): float
     {
-        return (float) InventoryReceiptItem::query()
-            ->where('ItemRef', $this->item->ItemID)
-            ->sum('Quantity');
+        return app(ItemViewStatsService::class)->totalPurchasesQuantity((int) $this->item->ItemID);
     }
 
     #[Computed]
     public function totalPurchasesCount(): int
     {
-        return (int) InventoryReceiptItem::query()
-            ->where('ItemRef', $this->item->ItemID)
-            ->count();
+        return app(ItemViewStatsService::class)->totalPurchasesCount((int) $this->item->ItemID);
     }
 
     #[Computed]
     public function totalSalesQuantity(): float
     {
-        return (float) InvoiceItem::query()
-            ->where('ItemRef', $this->item->ItemID)
-            ->sum('Quantity');
+        return app(ItemViewStatsService::class)->totalSalesQuantity((int) $this->item->ItemID);
     }
 
     #[Computed]
     public function totalSalesCount(): int
     {
-        return (int) InvoiceItem::query()
-            ->where('ItemRef', $this->item->ItemID)
-            ->count();
+        return app(ItemViewStatsService::class)->totalSalesCount((int) $this->item->ItemID);
     }
 
     #[Computed]
     public function purchasesBySupplier()
     {
-        return InventoryReceiptItem::query()
-            ->join('INV.InventoryReceipt', 'INV.InventoryReceiptItem.InventoryReceiptRef', '=', 'INV.InventoryReceipt.InventoryReceiptID')
-            ->leftJoin('ACC.DL', 'INV.InventoryReceipt.DelivererDLRef', '=', 'ACC.DL.DLId')
-            ->where('INV.InventoryReceiptItem.ItemRef', $this->item->ItemID)
-            ->selectRaw('COALESCE(ACC.DL.Title, CAST(INV.InventoryReceipt.DelivererDLRef AS NVARCHAR(50))) as party_name, COUNT(DISTINCT INV.InventoryReceipt.InventoryReceiptID) as receipt_count, SUM(INV.InventoryReceiptItem.Quantity) as total_quantity')
-            ->groupBy('ACC.DL.Title', 'INV.InventoryReceipt.DelivererDLRef')
-            ->orderByDesc('total_quantity')
-            ->get();
+        return app(ItemViewStatsService::class)->purchasesBySupplier((int) $this->item->ItemID);
     }
 
     #[Computed]
     public function salesByCustomer()
     {
-        return InvoiceItem::query()
-            ->join('SLS.Invoice', 'SLS.InvoiceItem.InvoiceRef', '=', 'SLS.Invoice.InvoiceId')
-            ->where('SLS.InvoiceItem.ItemRef', $this->item->ItemID)
-            ->selectRaw('COALESCE(SLS.Invoice.CustomerRealName, N\'نامشخص\') as customer_name, COUNT(DISTINCT SLS.Invoice.InvoiceId) as invoice_count, SUM(SLS.InvoiceItem.Quantity) as total_quantity')
-            ->groupBy('SLS.Invoice.CustomerRealName')
-            ->orderByDesc('total_quantity')
-            ->get();
+        return app(ItemViewStatsService::class)->salesByCustomer((int) $this->item->ItemID);
     }
 };
 ?>
@@ -167,32 +171,32 @@ new #[Layout('layouts.panels.sale')] class extends Component
     {{ $item->Title }} - {{ config('app.name') }}
 </x-slot>
 
-<div class="space-y-8">
+<div class="space-y-5 sm:space-y-8">
     {{-- Header --}}
     <div class="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-        <div class="flex gap-4">
+        <div class="flex min-w-0 gap-3 sm:gap-4">
             <div class="shrink-0">
                 @if ($item->image?->Thumbnail)
                     <img
                         src="data:image/jpeg;base64,{{ base64_encode($item->image->Thumbnail) }}"
                         alt="{{ $item->Title }}"
-                        class="size-24 rounded-xl object-cover shadow-md sm:size-28"
+                        class="size-16 rounded-xl object-cover shadow-md sm:size-24"
                     >
                 @elseif ($item->image)
                     <img
                         src="{{ route('item.image', $item->ItemID) }}"
                         alt="{{ $item->Title }}"
-                        class="size-24 rounded-xl object-cover shadow-md sm:size-28"
+                        class="size-16 rounded-xl object-cover shadow-md sm:size-24"
                     >
                 @else
-                    <div class="flex size-24 items-center justify-center rounded-xl bg-zinc-100 dark:bg-zinc-800 sm:size-28">
-                        <flux:icon name="package" class="size-10 text-zinc-400" />
+                    <div class="flex size-16 items-center justify-center rounded-xl bg-zinc-100 dark:bg-zinc-800 sm:size-24">
+                        <flux:icon name="package" class="size-8 text-zinc-400" />
                     </div>
                 @endif
             </div>
 
             <div class="min-w-0 space-y-2">
-                <flux:heading size="xl" class="break-words">{{ $item->Title }}</flux:heading>
+                <flux:heading size="xl" class="break-words text-lg sm:text-xl">{{ $item->Title }}</flux:heading>
                 <div class="flex flex-wrap items-center gap-2 text-sm text-zinc-500">
                     <span>{{ __('app.code') }}: <span class="font-medium text-zinc-800 dark:text-zinc-200">{{ $item->Code }}</span></span>
                     @if ($item->IranCode)
@@ -211,86 +215,102 @@ new #[Layout('layouts.panels.sale')] class extends Component
             </div>
         </div>
 
-        <div class="flex flex-shrink-0 flex-wrap items-center gap-2">
+        <div class="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:flex-wrap sm:items-center sm:justify-end">
             @can('sales_invoice_create')
-                <div class="flex items-center gap-1">
+                <div class="flex min-w-0 items-center gap-1">
                     <flux:input
                         type="number"
                         min="1"
                         wire:model="temporaryQuantity"
-                        class="w-20"
+                        class="w-16 sm:w-20"
                     />
                     <flux:button
+                        size="sm"
                         variant="primary"
                         color="teal"
                         icon="file-text"
                         wire:click="sendToTemporaryInvoice"
+                        class="min-w-0 flex-1 whitespace-normal sm:flex-none"
                     >
                         {{ __('app.send_to_temporary_invoice') }}
                     </flux:button>
                 </div>
             @endcan
-            @can('sales_item_view')
-                <flux:tooltip content="{{ __('app.item_sales_stats') }}">
+            <div class="flex flex-wrap items-center gap-2">
+                <flux:tooltip content="{{ __('app.reload') }}">
                     <flux:button
-                        size="xs"
-                        variant="primary"
-                        color="sky"
-                        icon="chart-column"
+                        size="sm"
+                        wire:click="reload"
+                        icon="arrow-path"
                         icon:variant="outline"
-                        href="{{ route('panels.sale.item.stats', $item->ItemID) }}"
+                        variant="subtle"
+                        wire:loading.attr="disabled"
+                    />
+                </flux:tooltip>
+                @can('sales_item_view')
+                    <flux:tooltip content="{{ __('app.item_sales_stats') }}">
+                        <flux:button
+                            size="sm"
+                            variant="primary"
+                            color="sky"
+                            icon="chart-column"
+                            icon:variant="outline"
+                            href="{{ route('panels.sale.item.stats', $item->ItemID) }}"
+                            wire:navigate
+                        />
+                    </flux:tooltip>
+                @endcan
+                @if (auth()->user()?->can('sales_item_image') || auth()->user()?->can('sales_item_site_edit') || $item->siteUrl())
+                    <flux:dropdown>
+                        <flux:tooltip content="{{ __('app.item_actions') }}">
+                            <flux:button
+                                size="sm"
+                                variant="primary"
+                                color="zinc"
+                                icon="ellipsis-vertical"
+                                icon:variant="outline"
+                            />
+                        </flux:tooltip>
+                        <flux:menu>
+                            @can('sales_item_image')
+                                <flux:menu.item
+                                    icon="image"
+                                    wire:click="$dispatch('panels.sale.item.upload-image.assign-data', { id: '{{ $item->ItemID }}' })"
+                                >
+                                    {{ __('app.warehouse_item_upload_image') }}
+                                </flux:menu.item>
+                            @endcan
+                            @can('sales_item_site_edit')
+                                <flux:menu.item
+                                    icon="globe"
+                                    wire:click="$dispatch('panels.sale.item-price.edit-site.assign-data', { id: '{{ $item->ItemID }}' })"
+                                >
+                                    {{ __('app.website_edit') }}
+                                </flux:menu.item>
+                            @endcan
+                            @if ($item->siteUrl())
+                                <flux:menu.item
+                                    icon="external-link"
+                                    href="{{ $item->siteUrl() }}"
+                                    target="_blank"
+                                >
+                                    {{ __('app.website') }}
+                                </flux:menu.item>
+                            @endif
+                        </flux:menu>
+                    </flux:dropdown>
+                @endif
+                <flux:tooltip content="{{ __('app.back') }}">
+                    <flux:button
+                        size="sm"
+                        variant="ghost"
+                        icon="arrow-right"
+                        icon:variant="outline"
+                        href="{{ route('panels.sale.item.index') }}"
                         wire:navigate
                     />
                 </flux:tooltip>
-            @endcan
-            @if (auth()->user()?->can('sales_item_image') || auth()->user()?->can('sales_item_site_edit') || $item->siteUrl())
-                <flux:dropdown>
-                    <flux:tooltip content="{{ __('app.item_actions') }}">
-                        <flux:button
-                            size="xs"
-                            variant="primary"
-                            color="zinc"
-                            icon="ellipsis-vertical"
-                            icon:variant="outline"
-                        />
-                    </flux:tooltip>
-                    <flux:menu>
-                        @can('sales_item_image')
-                            <flux:menu.item
-                                icon="image"
-                                wire:click="$dispatch('panels.sale.item.upload-image.assign-data', { id: '{{ $item->ItemID }}' })"
-                            >
-                                {{ __('app.warehouse_item_upload_image') }}
-                            </flux:menu.item>
-                        @endcan
-                        @can('sales_item_site_edit')
-                            <flux:menu.item
-                                icon="globe"
-                                wire:click="$dispatch('panels.sale.item-price.edit-site.assign-data', { id: '{{ $item->ItemID }}' })"
-                            >
-                                {{ __('app.website_edit') }}
-                            </flux:menu.item>
-                        @endcan
-                        @if ($item->siteUrl())
-                            <flux:menu.item
-                                icon="external-link"
-                                href="{{ $item->siteUrl() }}"
-                                target="_blank"
-                            >
-                                {{ __('app.website') }}
-                            </flux:menu.item>
-                        @endif
-                    </flux:menu>
-                </flux:dropdown>
-            @endif
-            <flux:button
-                variant="ghost"
-                icon="arrow-right"
-                href="{{ route('panels.sale.item.index') }}"
-                wire:navigate
-            >
-                {{ __('app.back') }}
-            </flux:button>
+            </div>
         </div>
     </div>
 
@@ -298,36 +318,32 @@ new #[Layout('layouts.panels.sale')] class extends Component
     <livewire:panels.sale.item-price.edit-site />
 
     {{-- Price and Summary cards --}}
-    <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
-        <flux:card class="flex flex-col gap-1 bg-teal-50 p-4 dark:bg-teal-950/20">
+    <div class="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3 xl:grid-cols-6" wire:loading.class="opacity-60" wire:target="reload">
+        <flux:card class="flex flex-col gap-1 bg-teal-50 p-3 sm:p-4 dark:bg-teal-950/20">
             <flux:text class="font-bold text-teal-700 dark:text-teal-400">{{ __('general.stock') }}</flux:text>
-            <flux:heading size="lg">{{ number_format($this->stock) }}</flux:heading>
+            <flux:heading size="lg" class="tabular-nums">{{ number_format($this->stock) }}</flux:heading>
         </flux:card>
-        <flux:card class="flex flex-col gap-1 bg-emerald-50 p-4 dark:bg-emerald-950/20">
+        <flux:card class="flex flex-col gap-1 bg-emerald-50 p-3 sm:p-4 dark:bg-emerald-950/20">
             <flux:text class="font-bold text-emerald-700 dark:text-emerald-400">{{ __('general.total_purchases_quantity') }}</flux:text>
-            <div class="flex items-baseline justify-between gap-1">
-                <flux:heading size="lg">{{ number_format($this->totalPurchasesQuantity) }}</flux:heading>
-                <flux:text size="sm" class="text-emerald-600 dark:text-emerald-400">({{ number_format($this->totalPurchasesCount) }} {{ __('general.receipts_count_label') }})</flux:text>
-            </div>
+            <flux:heading size="lg" class="tabular-nums">{{ number_format($this->totalPurchasesQuantity) }}</flux:heading>
+            <flux:text size="sm" class="text-emerald-600 dark:text-emerald-400">{{ number_format($this->totalPurchasesCount) }} {{ __('general.receipts_count_label') }}</flux:text>
         </flux:card>
-        <flux:card class="flex flex-col gap-1 bg-blue-50 p-4 dark:bg-blue-950/20">
+        <flux:card class="flex flex-col gap-1 bg-blue-50 p-3 sm:p-4 dark:bg-blue-950/20">
             <flux:text class="font-bold text-blue-700 dark:text-blue-400">{{ __('general.total_sales_quantity') }}</flux:text>
-            <div class="flex items-baseline justify-between gap-1">
-                <flux:heading size="lg">{{ number_format($this->totalSalesQuantity) }}</flux:heading>
-                <flux:text size="sm" class="text-blue-600 dark:text-blue-400">({{ number_format($this->totalSalesCount) }} {{ __('general.invoices_count_label') }})</flux:text>
-            </div>
+            <flux:heading size="lg" class="tabular-nums">{{ number_format($this->totalSalesQuantity) }}</flux:heading>
+            <flux:text size="sm" class="text-blue-600 dark:text-blue-400">{{ number_format($this->totalSalesCount) }} {{ __('general.invoices_count_label') }}</flux:text>
         </flux:card>
-        <flux:card class="flex flex-col gap-1 bg-sky-50 p-4 dark:bg-sky-950/20">
+        <flux:card class="flex flex-col gap-1 bg-sky-50 p-3 sm:p-4 dark:bg-sky-950/20">
             <flux:text class="font-bold text-sky-700 dark:text-sky-400">{{ __('app.last_sale_price') }}</flux:text>
-            <flux:heading size="lg">{{ number_format($this->lastSalePrice) }} <span class="text-sm font-normal">{{ __('app.rial') }}</span></flux:heading>
+            <flux:heading size="lg" class="break-words tabular-nums">{{ number_format($this->lastSalePrice) }} <span class="text-sm font-normal">{{ __('app.rial') }}</span></flux:heading>
         </flux:card>
-        <flux:card class="flex flex-col gap-1 bg-amber-50 p-4 dark:bg-amber-950/20">
+        <flux:card class="flex flex-col gap-1 bg-amber-50 p-3 sm:p-4 dark:bg-amber-950/20">
             <flux:text class="font-bold text-amber-700 dark:text-amber-400">{{ __('app.last_purchase_price') }}</flux:text>
-            <flux:heading size="lg">{{ number_format($this->lastPurchasePrice) }} <span class="text-sm font-normal">{{ __('app.rial') }}</span></flux:heading>
+            <flux:heading size="lg" class="break-words tabular-nums">{{ number_format($this->lastPurchasePrice) }} <span class="text-sm font-normal">{{ __('app.rial') }}</span></flux:heading>
         </flux:card>
-        <flux:card class="flex flex-col gap-1 bg-rose-50 p-4 dark:bg-rose-950/20">
+        <flux:card class="flex flex-col gap-1 bg-rose-50 p-3 sm:p-4 dark:bg-rose-950/20">
             <flux:text class="font-bold text-rose-700 dark:text-rose-400">{{ __('app.site_price') }}</flux:text>
-            <flux:heading size="lg">
+            <flux:heading size="lg" class="break-words tabular-nums">
                 @if ($this->sitePrice !== null)
                     {{ number_format($this->sitePrice) }} <span class="text-sm font-normal">{{ __('app.rial') }}</span>
                 @else
@@ -339,8 +355,8 @@ new #[Layout('layouts.panels.sale')] class extends Component
 
     {{-- Details + site --}}
     <div class="grid grid-cols-1 gap-6 lg:grid-cols-2">
-        <flux:card class="space-y-4 p-4">
-            <flux:heading size="lg">{{ __('app.item_details') }}</flux:heading>
+        <flux:card class="space-y-4 p-3 sm:p-4">
+            <flux:heading size="lg" class="text-base sm:text-lg">{{ __('app.item_details') }}</flux:heading>
             <dl class="grid grid-cols-1 gap-3 text-sm sm:grid-cols-2">
                 <div>
                     <dt class="text-zinc-500">{{ __('app.title') }}</dt>
@@ -391,13 +407,13 @@ new #[Layout('layouts.panels.sale')] class extends Component
             </dl>
         </flux:card>
 
-        <flux:card class="space-y-4 p-4">
+        <flux:card class="space-y-4 p-3 sm:p-4">
             <div class="flex items-center justify-between gap-2">
-                <flux:heading size="lg">{{ __('app.website') }}</flux:heading>
+                <flux:heading size="lg" class="text-base sm:text-lg">{{ __('app.website') }}</flux:heading>
                 @if ($item->siteUrl())
-                    <flux:button size="xs" variant="primary" color="rose" icon="external-link" href="{{ $item->siteUrl() }}" target="_blank" rel="noopener noreferrer">
-                        {{ __('app.site_link') }}
-                    </flux:button>
+                    <flux:tooltip content="{{ __('app.site_link') }}">
+                        <flux:button size="sm" variant="primary" color="rose" icon="external-link" icon:variant="outline" href="{{ $item->siteUrl() }}" target="_blank" rel="noopener noreferrer" />
+                    </flux:tooltip>
                 @endif
             </div>
 
@@ -464,12 +480,12 @@ new #[Layout('layouts.panels.sale')] class extends Component
 
     {{-- Price fetchers --}}
     @can('sales_item_fetchers')
-        <flux:card class="space-y-4 p-4">
+        <flux:card class="space-y-4 p-3 sm:p-4">
             <div class="flex flex-wrap items-center justify-between gap-2">
-                <flux:heading size="lg">{{ __('app.fetchers') }}</flux:heading>
+                <flux:heading size="lg" class="text-base sm:text-lg">{{ __('app.fetchers') }}</flux:heading>
                 <flux:tooltip content="{{ __('app.get_price') }}">
                     <flux:button
-                        size="xs"
+                        size="sm"
                         variant="primary"
                         color="yellow"
                         icon="chart-candlestick"
@@ -486,8 +502,8 @@ new #[Layout('layouts.panels.sale')] class extends Component
     {{-- Inventory receipts --}}
     <div class="space-y-4">
         <div class="flex flex-wrap items-center justify-between gap-3 border-b border-zinc-200 pb-3 dark:border-zinc-700">
-            <div class="flex items-center gap-2">
-                <flux:heading size="xl">{{ __('general.purchases_section') }}</flux:heading>
+            <div class="flex flex-wrap items-center gap-2">
+                <flux:heading size="lg" class="sm:text-xl">{{ __('general.purchases_section') }}</flux:heading>
                 <flux:badge color="emerald" size="sm">{{ __('general.total') }}: {{ number_format($this->totalPurchasesQuantity) }} {{ __('general.units') }}</flux:badge>
                 <flux:badge color="zinc" size="sm">{{ number_format($this->totalPurchasesCount) }} {{ __('general.receipts_count_label') }}</flux:badge>
             </div>
@@ -496,8 +512,8 @@ new #[Layout('layouts.panels.sale')] class extends Component
         <div class="space-y-4">
             {{-- Grouped Purchases by Supplier --}}
             @if ($this->purchasesBySupplier->isNotEmpty())
-                <flux:card class="p-4 space-y-3">
-                    <div class="flex items-center justify-between">
+                <flux:card class="space-y-3 p-3 sm:p-4">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
                         <flux:heading size="md" class="text-zinc-700 dark:text-zinc-300">{{ __('general.purchases_by_supplier') }}</flux:heading>
                         <flux:badge color="emerald" size="sm">{{ $this->purchasesBySupplier->count() }} {{ __('general.supplier_name') }}</flux:badge>
                     </div>
@@ -514,7 +530,7 @@ new #[Layout('layouts.panels.sale')] class extends Component
                                     <flux:table.row :key="'supplier-'.$loop->index">
                                         <flux:table.cell class="w-12 text-zinc-500">{{ $loop->iteration }}</flux:table.cell>
                                         <flux:table.cell class="font-medium">{{ $supplier->party_name ?: __('general.unknown') }}</flux:table.cell>
-                                        <flux:table.cell>{{ number_format($supplier->receipt_count) }} {{ __('general.receipts_count_label') }}</flux:cell>
+                                        <flux:table.cell>{{ number_format($supplier->receipt_count) }} {{ __('general.receipts_count_label') }}</flux:table.cell>
                                         <flux:table.cell align="end">
                                             <flux:badge color="emerald" size="sm">{{ number_format($supplier->total_quantity) }} {{ __('general.units') }}</flux:badge>
                                         </flux:table.cell>
@@ -527,8 +543,8 @@ new #[Layout('layouts.panels.sale')] class extends Component
             @endif
 
             {{-- Detailed Receipts Table --}}
-            <flux:card class="p-4 space-y-3">
-                <div class="flex items-center justify-between">
+            <flux:card class="space-y-3 p-3 sm:p-4">
+                <div class="flex flex-wrap items-center justify-between gap-2">
                     <flux:heading size="md" class="text-zinc-700 dark:text-zinc-300">{{ __('general.inventory_receipts_list') }}</flux:heading>
                     <flux:badge color="zinc" size="sm">{{ number_format($this->totalPurchasesCount) }} {{ __('general.receipts_count_label') }}</flux:badge>
                 </div>
@@ -582,8 +598,8 @@ new #[Layout('layouts.panels.sale')] class extends Component
     {{-- Invoices --}}
     <div class="space-y-4">
         <div class="flex flex-wrap items-center justify-between gap-3 border-b border-zinc-200 pb-3 dark:border-zinc-700">
-            <div class="flex items-center gap-2">
-                <flux:heading size="xl">{{ __('general.sales_section') }}</flux:heading>
+            <div class="flex flex-wrap items-center gap-2">
+                <flux:heading size="lg" class="sm:text-xl">{{ __('general.sales_section') }}</flux:heading>
                 <flux:badge color="blue" size="sm">{{ __('general.total') }}: {{ number_format($this->totalSalesQuantity) }} {{ __('general.units') }}</flux:badge>
                 <flux:badge color="zinc" size="sm">{{ number_format($this->totalSalesCount) }} {{ __('general.invoices_count_label') }}</flux:badge>
             </div>
@@ -592,8 +608,8 @@ new #[Layout('layouts.panels.sale')] class extends Component
         <div class="space-y-4">
             {{-- Grouped Sales by Customer --}}
             @if ($this->salesByCustomer->isNotEmpty())
-                <flux:card class="p-4 space-y-3">
-                    <div class="flex items-center justify-between">
+                <flux:card class="space-y-3 p-3 sm:p-4">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
                         <flux:heading size="md" class="text-zinc-700 dark:text-zinc-300">{{ __('general.sales_by_customer') }}</flux:heading>
                         <flux:badge color="blue" size="sm">{{ $this->salesByCustomer->count() }} {{ __('general.customer') }}</flux:badge>
                     </div>
@@ -623,8 +639,8 @@ new #[Layout('layouts.panels.sale')] class extends Component
             @endif
 
             {{-- Detailed Invoices Table --}}
-            <flux:card class="p-4 space-y-3">
-                <div class="flex items-center justify-between">
+            <flux:card class="space-y-3 p-3 sm:p-4">
+                <div class="flex flex-wrap items-center justify-between gap-2">
                     <flux:heading size="md" class="text-zinc-700 dark:text-zinc-300">{{ __('general.sales_invoices_list') }}</flux:heading>
                     <flux:badge color="zinc" size="sm">{{ number_format($this->totalSalesCount) }} {{ __('general.invoices_count_label') }}</flux:badge>
                 </div>
@@ -676,4 +692,5 @@ new #[Layout('layouts.panels.sale')] class extends Component
     </div>
 
     <livewire:panels.accounting.invoice.view />
+    <livewire:panels.accounting.inventory-receipt.view />
 </div>

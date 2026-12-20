@@ -2,7 +2,7 @@
 
 use App\Models\Sepidar\INV\Item;
 use App\Models\Sepidar\Local\INV\ItemAction;
-use App\Models\Sepidar\Local\ItemUsdtPrice;
+use App\Models\Sepidar\Local\ItemUsdtPriceStat;
 use App\Services\Sale\ItemSalesStatsService;
 use App\Services\Sepidar\SyncItemUsdtPricesService;
 use Flux\Flux;
@@ -43,12 +43,11 @@ new #[Layout('layouts.panels.sale')] class extends Component
             $this->selectedYear = $years[0] ?? (int) Jalalian::now()->getYear();
         }
 
-        $hasUsdt = ItemUsdtPrice::query()
-            ->where('item_ref', $this->item->ItemID)
-            ->where('item_type', ItemUsdtPrice::TYPE_INVOICE_ITEM)
+        $hasStat = ItemUsdtPriceStat::query()
+            ->where('item_id', $this->item->ItemID)
             ->exists();
 
-        if (! $hasUsdt) {
+        if (! $hasStat) {
             $sync->ensureItemUsdtData((int) $this->item->ItemID);
             ItemSalesStatsService::clearCache((int) $this->item->ItemID);
         }
@@ -58,16 +57,17 @@ new #[Layout('layouts.panels.sale')] class extends Component
     {
         $this->selectedCustomerId = '';
         $this->resetPage('customerInvoicesPage');
-        unset($this->yearStats, $this->priceChart, $this->quantityChart, $this->customerChart, $this->selectedCustomer, $this->customerInvoices);
+        unset($this->yearStats, $this->yearPurchaseStats, $this->priceChart, $this->quantityChart, $this->purchaseQuantityChart, $this->purchasePriceChart, $this->customerChart, $this->selectedCustomer, $this->customerInvoices);
         Flux::modal('panels.sale.item.stats.customer.modal')->close();
     }
 
-    public function reload(): void
+    public function reload(SyncItemUsdtPricesService $sync): void
     {
         $this->authorize('sales_item_view');
 
+        $sync->ensureItemUsdtData((int) $this->item->ItemID);
         ItemSalesStatsService::clearCache((int) $this->item->ItemID, $this->selectedYear);
-        unset($this->yearStats, $this->priceChart, $this->quantityChart, $this->customerChart, $this->selectedCustomer, $this->customerInvoices, $this->availableYears);
+        unset($this->yearStats, $this->yearPurchaseStats, $this->lifetimeStats, $this->priceChart, $this->quantityChart, $this->purchaseQuantityChart, $this->purchasePriceChart, $this->customerChart, $this->selectedCustomer, $this->customerInvoices, $this->availableYears);
 
         Flux::toast(__('app.item_sales_stats_reloaded'));
     }
@@ -135,6 +135,24 @@ new #[Layout('layouts.panels.sale')] class extends Component
     }
 
     /**
+     * @return array<string, mixed>
+     */
+    #[Computed]
+    public function yearPurchaseStats(): array
+    {
+        return app(ItemSalesStatsService::class)->yearPurchaseStats((int) $this->item->ItemID, $this->selectedYear);
+    }
+
+    /**
+     * @return array{sale: array<string, mixed>, purchase: array<string, mixed>}
+     */
+    #[Computed]
+    public function lifetimeStats(): array
+    {
+        return app(ItemSalesStatsService::class)->lifetimeStats((int) $this->item->ItemID);
+    }
+
+    /**
      * @return list<array{month: string, quantity: float}>
      */
     #[Computed]
@@ -155,6 +173,36 @@ new #[Layout('layouts.panels.sale')] class extends Component
     public function priceChart(): array
     {
         return collect($this->yearStats['months'] ?? [])
+            ->map(fn (array $month) => [
+                'month' => $month['month'],
+                'price' => $this->showRial ? (float) $month['avg_rial'] : (float) $month['avg_usdt'],
+                'avg_usdt' => (float) $month['avg_usdt'],
+                'avg_rial' => (float) $month['avg_rial'],
+            ])
+            ->all();
+    }
+
+    /**
+     * @return list<array{month: string, quantity: float}>
+     */
+    #[Computed]
+    public function purchaseQuantityChart(): array
+    {
+        return collect($this->yearPurchaseStats['months'] ?? [])
+            ->map(fn (array $month) => [
+                'month' => $month['month'],
+                'quantity' => (float) $month['quantity'],
+            ])
+            ->all();
+    }
+
+    /**
+     * @return list<array{month: string, price: float, avg_usdt: float, avg_rial: float}>
+     */
+    #[Computed]
+    public function purchasePriceChart(): array
+    {
+        return collect($this->yearPurchaseStats['months'] ?? [])
             ->map(fn (array $month) => [
                 'month' => $month['month'],
                 'price' => $this->showRial ? (float) $month['avg_rial'] : (float) $month['avg_usdt'],
@@ -242,9 +290,9 @@ new #[Layout('layouts.panels.sale')] class extends Component
     {{ __('app.item_sales_stats') }} — {{ $item->Title }} - {{ config('app.name') }}
 </x-slot>
 
-<div class="space-y-6">
+<div class="space-y-5 sm:space-y-6">
     <div class="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
-        <div class="flex min-w-0 gap-4">
+        <div class="flex min-w-0 gap-3 sm:gap-4">
             <div class="shrink-0">
                 @if ($item->image?->Thumbnail)
                     <img
@@ -265,24 +313,37 @@ new #[Layout('layouts.panels.sale')] class extends Component
                 @endif
             </div>
             <div class="min-w-0 space-y-1">
-                <flux:heading size="xl" class="break-words">{{ __('app.item_sales_stats_title') }}</flux:heading>
+                <flux:heading size="xl" class="break-words text-lg sm:text-xl">{{ __('app.item_sales_stats_title') }}</flux:heading>
                 <flux:text class="break-words">{{ $item->Title }}</flux:text>
                 <flux:text size="sm" class="text-zinc-500">{{ __('app.code') }}: {{ $item->Code }}</flux:text>
                 <flux:text size="sm" class="text-zinc-500">{{ __('app.item_sales_stats_description') }}</flux:text>
             </div>
         </div>
 
-        <div class="flex flex-wrap items-end gap-2">
-            <flux:button
-                wire:click="reload"
-                icon="arrow-path"
-                size="sm"
-                variant="subtle"
-                wire:loading.attr="disabled"
-            >
-                {{ __('app.reload') }}
-            </flux:button>
-            <flux:field class="w-40">
+        <div class="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:flex-wrap sm:items-end">
+            <div class="flex items-center gap-2">
+                <flux:tooltip content="{{ __('app.reload') }}">
+                    <flux:button
+                        wire:click="reload"
+                        icon="arrow-path"
+                        icon:variant="outline"
+                        size="sm"
+                        variant="subtle"
+                        wire:loading.attr="disabled"
+                    />
+                </flux:tooltip>
+                <flux:tooltip content="{{ __('app.back') }}">
+                    <flux:button
+                        size="sm"
+                        variant="ghost"
+                        icon="arrow-right"
+                        icon:variant="outline"
+                        href="{{ route('panels.sale.item.view', $item->ItemID) }}"
+                        wire:navigate
+                    />
+                </flux:tooltip>
+            </div>
+            <flux:field class="w-full sm:w-40">
                 <flux:label>{{ __('app.item_sales_year') }}</flux:label>
                 <flux:select wire:model.live="selectedYear" searchable>
                     @foreach ($this->availableYears as $year)
@@ -290,14 +351,6 @@ new #[Layout('layouts.panels.sale')] class extends Component
                     @endforeach
                 </flux:select>
             </flux:field>
-            <flux:button
-                variant="ghost"
-                icon="arrow-right"
-                href="{{ route('panels.sale.item.view', $item->ItemID) }}"
-                wire:navigate
-            >
-                {{ __('app.back') }}
-            </flux:button>
         </div>
     </div>
 
@@ -307,74 +360,183 @@ new #[Layout('layouts.panels.sale')] class extends Component
         </flux:callout>
     @endif
 
-    <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3" wire:loading.class="opacity-60" wire:target="selectedYear,reload">
-        <flux:card class="flex flex-col gap-1 bg-blue-50 p-4 dark:bg-blue-950/20">
-            <flux:text class="font-bold text-blue-700 dark:text-blue-400">{{ __('app.item_sales_year_quantity') }}</flux:text>
-            <flux:heading size="lg" class="tabular-nums">{{ number_format($this->yearStats['summary']['quantity'] ?? 0) }}</flux:heading>
-        </flux:card>
-        <flux:card class="flex flex-col gap-1 bg-emerald-50 p-4 dark:bg-emerald-950/20">
-            <flux:text class="font-bold text-emerald-700 dark:text-emerald-400">{{ __('app.item_sales_year_rial') }}</flux:text>
-            <flux:heading size="lg" class="tabular-nums">
-                {{ number_format($this->yearStats['summary']['rial'] ?? 0) }}
-                <span class="text-sm font-normal">{{ __('app.rial') }}</span>
-            </flux:heading>
-        </flux:card>
-        <flux:card class="flex flex-col gap-1 bg-amber-50 p-4 dark:bg-amber-950/20">
-            <flux:text class="font-bold text-amber-700 dark:text-amber-400">{{ __('app.item_sales_year_usdt') }}</flux:text>
-            <flux:heading size="lg" class="tabular-nums">
-                {{ number_format($this->yearStats['summary']['usdt'] ?? 0, 2) }}
-                <span class="text-sm font-normal">{{ __('app.usdt') }}</span>
-            </flux:heading>
-        </flux:card>
-        <flux:card class="flex flex-col gap-1 bg-violet-50 p-4 dark:bg-violet-950/20">
-            <flux:text class="font-bold text-violet-700 dark:text-violet-400">{{ __('app.item_sales_avg_usdt') }}</flux:text>
-            <flux:heading size="lg" class="tabular-nums">
-                {{ number_format($this->yearStats['summary']['avg_usdt'] ?? 0, 2) }}
-                <span class="text-sm font-normal">{{ __('app.usdt') }}</span>
-            </flux:heading>
-        </flux:card>
-        <flux:card class="flex flex-col gap-1 bg-sky-50 p-4 dark:bg-sky-950/20">
-            <flux:text class="font-bold text-sky-700 dark:text-sky-400">{{ __('app.item_sales_avg_rial') }}</flux:text>
-            <flux:heading size="lg" class="tabular-nums">
-                {{ number_format($this->yearStats['summary']['avg_rial'] ?? 0) }}
-                <span class="text-sm font-normal">{{ __('app.rial') }}</span>
-            </flux:heading>
-        </flux:card>
-        <flux:card class="flex flex-col gap-1 bg-rose-50 p-4 dark:bg-rose-950/20">
-            <flux:text class="font-bold text-rose-700 dark:text-rose-400">{{ __('app.item_sales_customer_count') }}</flux:text>
-            <flux:heading size="lg" class="tabular-nums">{{ number_format($this->yearStats['summary']['customers'] ?? 0) }}</flux:heading>
-        </flux:card>
-    </div>
-
-    @if (($this->yearStats['lifetime']['avg'] ?? null) !== null)
-        <flux:card class="space-y-3 p-4">
-            <flux:heading size="md">{{ __('app.item_sales_lifetime_usdt') }}</flux:heading>
-            <div class="grid grid-cols-2 gap-3 text-sm md:grid-cols-4">
-                <div>
-                    <div class="text-zinc-500">{{ __('app.avg') }}</div>
-                    <div class="font-medium tabular-nums">{{ number_format((float) $this->yearStats['lifetime']['avg'], 2) }} {{ __('app.usdt') }}</div>
-                </div>
-                <div>
-                    <div class="text-zinc-500">{{ __('app.min') }}</div>
-                    <div class="font-medium tabular-nums">{{ number_format((float) $this->yearStats['lifetime']['min'], 2) }} {{ __('app.usdt') }}</div>
-                </div>
-                <div>
-                    <div class="text-zinc-500">{{ __('app.max') }}</div>
-                    <div class="font-medium tabular-nums">{{ number_format((float) $this->yearStats['lifetime']['max'], 2) }} {{ __('app.usdt') }}</div>
-                </div>
-                <div>
-                    <div class="text-zinc-500">{{ __('app.last') }}</div>
-                    <div class="font-medium tabular-nums">{{ number_format((float) $this->yearStats['lifetime']['last'], 2) }} {{ __('app.usdt') }}</div>
-                </div>
-            </div>
-        </flux:card>
+    @if ($this->yearPurchaseStats['summary']['usdt_incomplete'] ?? false)
+        <flux:callout variant="warning" icon="triangle-alert">
+            {{ __('app.item_purchase_usdt_incomplete') }}
+        </flux:callout>
     @endif
 
+    <div class="space-y-3" wire:loading.class="opacity-60" wire:target="selectedYear,reload">
+        <flux:heading size="md">{{ __('app.item_stats_sales_section') }} {{ $selectedYear }}</flux:heading>
+        <div class="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-3">
+            <flux:card class="flex flex-col gap-1 bg-blue-50 p-3 sm:p-4 dark:bg-blue-950/20">
+                <flux:text class="font-bold text-blue-700 dark:text-blue-400">{{ __('app.item_sales_year_quantity') }}</flux:text>
+                <flux:heading size="lg" class="tabular-nums">{{ number_format($this->yearStats['summary']['quantity'] ?? 0) }}</flux:heading>
+            </flux:card>
+            <flux:card class="flex flex-col gap-1 bg-emerald-50 p-3 sm:p-4 dark:bg-emerald-950/20">
+                <flux:text class="font-bold text-emerald-700 dark:text-emerald-400">{{ __('app.item_sales_year_rial') }}</flux:text>
+                <flux:heading size="lg" class="break-words tabular-nums">
+                    {{ number_format($this->yearStats['summary']['rial'] ?? 0) }}
+                    <span class="text-sm font-normal">{{ __('app.rial') }}</span>
+                </flux:heading>
+            </flux:card>
+            <flux:card class="flex flex-col gap-1 bg-amber-50 p-3 sm:p-4 dark:bg-amber-950/20">
+                <flux:text class="font-bold text-amber-700 dark:text-amber-400">{{ __('app.item_sales_year_usdt') }}</flux:text>
+                <flux:heading size="lg" class="break-words tabular-nums">
+                    {{ number_format($this->yearStats['summary']['usdt'] ?? 0, 2) }}
+                    <span class="text-sm font-normal">{{ __('app.usdt') }}</span>
+                </flux:heading>
+            </flux:card>
+            <flux:card class="flex flex-col gap-1 bg-violet-50 p-3 sm:p-4 dark:bg-violet-950/20">
+                <flux:text class="font-bold text-violet-700 dark:text-violet-400">{{ __('app.item_sales_avg_usdt') }}</flux:text>
+                <flux:heading size="lg" class="break-words tabular-nums">
+                    {{ number_format($this->yearStats['summary']['avg_usdt'] ?? 0, 2) }}
+                    <span class="text-sm font-normal">{{ __('app.usdt') }}</span>
+                </flux:heading>
+            </flux:card>
+            <flux:card class="flex flex-col gap-1 bg-sky-50 p-3 sm:p-4 dark:bg-sky-950/20">
+                <flux:text class="font-bold text-sky-700 dark:text-sky-400">{{ __('app.item_sales_avg_rial') }}</flux:text>
+                <flux:heading size="lg" class="break-words tabular-nums">
+                    {{ number_format($this->yearStats['summary']['avg_rial'] ?? 0) }}
+                    <span class="text-sm font-normal">{{ __('app.rial') }}</span>
+                </flux:heading>
+            </flux:card>
+            <flux:card class="flex flex-col gap-1 bg-rose-50 p-3 sm:p-4 dark:bg-rose-950/20">
+                <flux:text class="font-bold text-rose-700 dark:text-rose-400">{{ __('app.item_sales_customer_count') }}</flux:text>
+                <flux:heading size="lg" class="tabular-nums">{{ number_format($this->yearStats['summary']['customers'] ?? 0) }}</flux:heading>
+            </flux:card>
+        </div>
+    </div>
+
+    <div class="space-y-3" wire:loading.class="opacity-60" wire:target="selectedYear,reload">
+        <flux:heading size="md">{{ __('app.item_stats_purchase_section') }} {{ $selectedYear }}</flux:heading>
+        <div class="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-3">
+            <flux:card class="flex flex-col gap-1 bg-teal-50 p-3 sm:p-4 dark:bg-teal-950/20">
+                <flux:text class="font-bold text-teal-700 dark:text-teal-400">{{ __('app.item_purchase_year_quantity') }}</flux:text>
+                <flux:heading size="lg" class="tabular-nums">{{ number_format($this->yearPurchaseStats['summary']['quantity'] ?? 0) }}</flux:heading>
+            </flux:card>
+            <flux:card class="flex flex-col gap-1 bg-emerald-50 p-3 sm:p-4 dark:bg-emerald-950/20">
+                <flux:text class="font-bold text-emerald-700 dark:text-emerald-400">{{ __('app.item_purchase_year_rial') }}</flux:text>
+                <flux:heading size="lg" class="break-words tabular-nums">
+                    {{ number_format($this->yearPurchaseStats['summary']['rial'] ?? 0) }}
+                    <span class="text-sm font-normal">{{ __('app.rial') }}</span>
+                </flux:heading>
+            </flux:card>
+            <flux:card class="flex flex-col gap-1 bg-amber-50 p-3 sm:p-4 dark:bg-amber-950/20">
+                <flux:text class="font-bold text-amber-700 dark:text-amber-400">{{ __('app.item_purchase_year_usdt') }}</flux:text>
+                <flux:heading size="lg" class="break-words tabular-nums">
+                    {{ number_format($this->yearPurchaseStats['summary']['usdt'] ?? 0, 2) }}
+                    <span class="text-sm font-normal">{{ __('app.usdt') }}</span>
+                </flux:heading>
+            </flux:card>
+            <flux:card class="flex flex-col gap-1 bg-violet-50 p-3 sm:p-4 dark:bg-violet-950/20">
+                <flux:text class="font-bold text-violet-700 dark:text-violet-400">{{ __('app.item_purchase_avg_usdt') }}</flux:text>
+                <flux:heading size="lg" class="break-words tabular-nums">
+                    {{ number_format($this->yearPurchaseStats['summary']['avg_usdt'] ?? 0, 2) }}
+                    <span class="text-sm font-normal">{{ __('app.usdt') }}</span>
+                </flux:heading>
+            </flux:card>
+            <flux:card class="flex flex-col gap-1 bg-sky-50 p-3 sm:p-4 dark:bg-sky-950/20">
+                <flux:text class="font-bold text-sky-700 dark:text-sky-400">{{ __('app.item_purchase_avg_rial') }}</flux:text>
+                <flux:heading size="lg" class="break-words tabular-nums">
+                    {{ number_format($this->yearPurchaseStats['summary']['avg_rial'] ?? 0) }}
+                    <span class="text-sm font-normal">{{ __('app.rial') }}</span>
+                </flux:heading>
+            </flux:card>
+            <flux:card class="flex flex-col gap-1 bg-cyan-50 p-3 sm:p-4 dark:bg-cyan-950/20">
+                <flux:text class="font-bold text-cyan-700 dark:text-cyan-400">{{ __('app.item_purchase_receipt_count') }}</flux:text>
+                <flux:heading size="lg" class="tabular-nums">{{ number_format($this->yearPurchaseStats['summary']['receipts'] ?? 0) }}</flux:heading>
+            </flux:card>
+        </div>
+    </div>
+
+    <div class="grid grid-cols-1 gap-4 lg:grid-cols-2">
+        @if (($this->lifetimeStats['sale']['avg'] ?? null) !== null)
+            <flux:card class="space-y-3 p-3 sm:p-4">
+                <flux:heading size="md">{{ __('app.item_sales_lifetime_usdt_title') }}</flux:heading>
+                <div class="grid grid-cols-2 gap-3 text-sm sm:grid-cols-3">
+                    <div>
+                        <div class="text-zinc-500">{{ __('app.avg') }}</div>
+                        <div class="font-medium tabular-nums">{{ number_format((float) $this->lifetimeStats['sale']['avg'], 2) }} {{ __('app.usdt') }}</div>
+                    </div>
+                    <div>
+                        <div class="text-zinc-500">{{ __('app.min') }}</div>
+                        <div class="font-medium tabular-nums">{{ number_format((float) ($this->lifetimeStats['sale']['min'] ?? 0), 2) }} {{ __('app.usdt') }}</div>
+                        @if ($this->lifetimeStats['sale']['min_date'] ?? null)
+                            <div class="text-xs text-zinc-500">{{ Jalalian::fromDateTime($this->lifetimeStats['sale']['min_date'])->format('Y/m/d') }}</div>
+                        @endif
+                    </div>
+                    <div>
+                        <div class="text-zinc-500">{{ __('app.max') }}</div>
+                        <div class="font-medium tabular-nums">{{ number_format((float) ($this->lifetimeStats['sale']['max'] ?? 0), 2) }} {{ __('app.usdt') }}</div>
+                        @if ($this->lifetimeStats['sale']['max_date'] ?? null)
+                            <div class="text-xs text-zinc-500">{{ Jalalian::fromDateTime($this->lifetimeStats['sale']['max_date'])->format('Y/m/d') }}</div>
+                        @endif
+                    </div>
+                    <div>
+                        <div class="text-zinc-500">{{ __('app.first') }}</div>
+                        <div class="font-medium tabular-nums">{{ number_format((float) ($this->lifetimeStats['sale']['first'] ?? 0), 2) }} {{ __('app.usdt') }}</div>
+                        @if ($this->lifetimeStats['sale']['first_date'] ?? null)
+                            <div class="text-xs text-zinc-500">{{ Jalalian::fromDateTime($this->lifetimeStats['sale']['first_date'])->format('Y/m/d') }}</div>
+                        @endif
+                    </div>
+                    <div>
+                        <div class="text-zinc-500">{{ __('app.last') }}</div>
+                        <div class="font-medium tabular-nums">{{ number_format((float) ($this->lifetimeStats['sale']['last'] ?? 0), 2) }} {{ __('app.usdt') }}</div>
+                        @if ($this->lifetimeStats['sale']['last_date'] ?? null)
+                            <div class="text-xs text-zinc-500">{{ Jalalian::fromDateTime($this->lifetimeStats['sale']['last_date'])->format('Y/m/d') }}</div>
+                        @endif
+                    </div>
+                </div>
+            </flux:card>
+        @endif
+
+        @if (($this->lifetimeStats['purchase']['avg'] ?? null) !== null)
+            <flux:card class="space-y-3 p-3 sm:p-4">
+                <flux:heading size="md">{{ __('app.item_purchase_lifetime_usdt') }}</flux:heading>
+                <div class="grid grid-cols-2 gap-3 text-sm sm:grid-cols-3">
+                    <div>
+                        <div class="text-zinc-500">{{ __('app.avg') }}</div>
+                        <div class="font-medium tabular-nums">{{ number_format((float) $this->lifetimeStats['purchase']['avg'], 2) }} {{ __('app.usdt') }}</div>
+                    </div>
+                    <div>
+                        <div class="text-zinc-500">{{ __('app.min') }}</div>
+                        <div class="font-medium tabular-nums">{{ number_format((float) ($this->lifetimeStats['purchase']['min'] ?? 0), 2) }} {{ __('app.usdt') }}</div>
+                        @if ($this->lifetimeStats['purchase']['min_date'] ?? null)
+                            <div class="text-xs text-zinc-500">{{ Jalalian::fromDateTime($this->lifetimeStats['purchase']['min_date'])->format('Y/m/d') }}</div>
+                        @endif
+                    </div>
+                    <div>
+                        <div class="text-zinc-500">{{ __('app.max') }}</div>
+                        <div class="font-medium tabular-nums">{{ number_format((float) ($this->lifetimeStats['purchase']['max'] ?? 0), 2) }} {{ __('app.usdt') }}</div>
+                        @if ($this->lifetimeStats['purchase']['max_date'] ?? null)
+                            <div class="text-xs text-zinc-500">{{ Jalalian::fromDateTime($this->lifetimeStats['purchase']['max_date'])->format('Y/m/d') }}</div>
+                        @endif
+                    </div>
+                    <div>
+                        <div class="text-zinc-500">{{ __('app.first') }}</div>
+                        <div class="font-medium tabular-nums">{{ number_format((float) ($this->lifetimeStats['purchase']['first'] ?? 0), 2) }} {{ __('app.usdt') }}</div>
+                        @if ($this->lifetimeStats['purchase']['first_date'] ?? null)
+                            <div class="text-xs text-zinc-500">{{ Jalalian::fromDateTime($this->lifetimeStats['purchase']['first_date'])->format('Y/m/d') }}</div>
+                        @endif
+                    </div>
+                    <div>
+                        <div class="text-zinc-500">{{ __('app.last') }}</div>
+                        <div class="font-medium tabular-nums">{{ number_format((float) ($this->lifetimeStats['purchase']['last'] ?? 0), 2) }} {{ __('app.usdt') }}</div>
+                        @if ($this->lifetimeStats['purchase']['last_date'] ?? null)
+                            <div class="text-xs text-zinc-500">{{ Jalalian::fromDateTime($this->lifetimeStats['purchase']['last_date'])->format('Y/m/d') }}</div>
+                        @endif
+                    </div>
+                </div>
+            </flux:card>
+        @endif
+    </div>
+
     <div class="grid grid-cols-1 gap-6 xl:grid-cols-2" wire:loading.class="opacity-60" wire:target="selectedYear,reload,showRial">
-        <flux:card class="p-4">
-            <flux:heading size="lg" class="mb-4">{{ __('app.item_sales_monthly_quantity_chart') }}</flux:heading>
-            <flux:chart :value="$this->quantityChart" class="h-80" wire:key="item-sales-qty-chart-{{ $selectedYear }}">
-                <flux:chart.viewport class="min-h-[20rem]">
+        <flux:card class="p-3 sm:p-4">
+            <flux:heading size="lg" class="mb-4 text-base sm:text-lg">{{ __('app.item_sales_monthly_quantity_chart') }}</flux:heading>
+            <flux:chart :value="$this->quantityChart" class="h-64 sm:h-80" wire:key="item-sales-qty-chart-{{ $selectedYear }}">
+                <flux:chart.viewport class="min-h-[16rem] sm:min-h-[20rem]">
                     <flux:chart.svg>
                         <flux:chart.bar field="quantity" class="text-sky-500" radius="4" width="70%" />
                         <flux:chart.axis axis="x" field="month">
@@ -394,13 +556,13 @@ new #[Layout('layouts.panels.sale')] class extends Component
             </flux:chart>
         </flux:card>
 
-        <flux:card class="p-4">
+        <flux:card class="p-3 sm:p-4">
             <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
-                <flux:heading size="lg">{{ __('app.item_sales_monthly_price_chart') }}</flux:heading>
+                <flux:heading size="lg" class="text-base sm:text-lg">{{ __('app.item_sales_monthly_price_chart') }}</flux:heading>
                 <flux:switch wire:model.live="showRial" :label="$showRial ? __('app.item_sales_show_rial') : __('app.item_sales_show_usdt')" />
             </div>
-            <flux:chart :value="$this->priceChart" class="h-80" wire:key="item-sales-price-chart-{{ $selectedYear }}-{{ $showRial ? 'rial' : 'usdt' }}">
-                <flux:chart.viewport class="min-h-[20rem]">
+            <flux:chart :value="$this->priceChart" class="h-64 sm:h-80" wire:key="item-sales-price-chart-{{ $selectedYear }}-{{ $showRial ? 'rial' : 'usdt' }}">
+                <flux:chart.viewport class="min-h-[16rem] sm:min-h-[20rem]">
                     <flux:chart.svg>
                         <flux:chart.line field="price" class="{{ $showRial ? 'text-emerald-500' : 'text-amber-500' }}" />
                         <flux:chart.point field="price" class="{{ $showRial ? 'text-emerald-500' : 'text-amber-500' }}" />
@@ -423,8 +585,8 @@ new #[Layout('layouts.panels.sale')] class extends Component
         </flux:card>
     </div>
 
-    <flux:card class="space-y-3 p-4" wire:loading.class="opacity-60" wire:target="selectedYear,reload">
-        <flux:heading size="lg">{{ __('app.item_monthly_sales_breakdown', ['year' => $selectedYear]) }}</flux:heading>
+    <flux:card class="space-y-3 p-3 sm:p-4" wire:loading.class="opacity-60" wire:target="selectedYear,reload">
+        <flux:heading size="lg" class="text-base sm:text-lg">{{ __('app.item_monthly_sales_breakdown', ['year' => $selectedYear]) }}</flux:heading>
         <div class="overflow-x-auto">
             <flux:table>
                 <flux:table.columns>
@@ -459,9 +621,98 @@ new #[Layout('layouts.panels.sale')] class extends Component
         </div>
     </flux:card>
 
+    <div class="grid grid-cols-1 gap-6 xl:grid-cols-2" wire:loading.class="opacity-60" wire:target="selectedYear,reload,showRial">
+        <flux:card class="p-3 sm:p-4">
+            <flux:heading size="lg" class="mb-4 text-base sm:text-lg">{{ __('app.item_purchase_monthly_quantity_chart') }}</flux:heading>
+            <flux:chart :value="$this->purchaseQuantityChart" class="h-64 sm:h-80" wire:key="item-purchase-qty-chart-{{ $selectedYear }}">
+                <flux:chart.viewport class="min-h-[16rem] sm:min-h-[20rem]">
+                    <flux:chart.svg>
+                        <flux:chart.bar field="quantity" class="text-teal-500" radius="4" width="70%" />
+                        <flux:chart.axis axis="x" field="month">
+                            <flux:chart.axis.tick />
+                        </flux:chart.axis>
+                        <flux:chart.axis axis="y" :format="['useGrouping' => true]">
+                            <flux:chart.axis.grid />
+                            <flux:chart.axis.tick />
+                        </flux:chart.axis>
+                        <flux:chart.cursor type="area" />
+                    </flux:chart.svg>
+                </flux:chart.viewport>
+                <flux:chart.tooltip>
+                    <flux:chart.tooltip.heading field="month" />
+                    <flux:chart.tooltip.value field="quantity" :label="__('app.quantity')" :format="['useGrouping' => true]" />
+                </flux:chart.tooltip>
+            </flux:chart>
+        </flux:card>
+
+        <flux:card class="p-3 sm:p-4">
+            <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
+                <flux:heading size="lg" class="text-base sm:text-lg">{{ __('app.item_purchase_monthly_price_chart') }}</flux:heading>
+                <flux:switch wire:model.live="showRial" :label="$showRial ? __('app.item_sales_show_rial') : __('app.item_sales_show_usdt')" />
+            </div>
+            <flux:chart :value="$this->purchasePriceChart" class="h-64 sm:h-80" wire:key="item-purchase-price-chart-{{ $selectedYear }}-{{ $showRial ? 'rial' : 'usdt' }}">
+                <flux:chart.viewport class="min-h-[16rem] sm:min-h-[20rem]">
+                    <flux:chart.svg>
+                        <flux:chart.line field="price" class="{{ $showRial ? 'text-emerald-500' : 'text-amber-500' }}" />
+                        <flux:chart.point field="price" class="{{ $showRial ? 'text-emerald-500' : 'text-amber-500' }}" />
+                        <flux:chart.axis axis="x" field="month">
+                            <flux:chart.axis.tick />
+                        </flux:chart.axis>
+                        <flux:chart.axis axis="y" :format="['useGrouping' => true]">
+                            <flux:chart.axis.grid />
+                            <flux:chart.axis.tick />
+                        </flux:chart.axis>
+                        <flux:chart.cursor />
+                    </flux:chart.svg>
+                </flux:chart.viewport>
+                <flux:chart.tooltip>
+                    <flux:chart.tooltip.heading field="month" />
+                    <flux:chart.tooltip.value field="avg_usdt" :label="__('app.usdt')" :format="['useGrouping' => true, 'maximumFractionDigits' => 2]" />
+                    <flux:chart.tooltip.value field="avg_rial" :label="__('app.rial')" :format="['useGrouping' => true]" />
+                </flux:chart.tooltip>
+            </flux:chart>
+        </flux:card>
+    </div>
+
+    <flux:card class="space-y-3 p-3 sm:p-4" wire:loading.class="opacity-60" wire:target="selectedYear,reload">
+        <flux:heading size="lg" class="text-base sm:text-lg">{{ __('app.item_monthly_purchase_breakdown', ['year' => $selectedYear]) }}</flux:heading>
+        <div class="overflow-x-auto">
+            <flux:table>
+                <flux:table.columns>
+                    <flux:table.column>{{ __('app.item_sales_month') }}</flux:table.column>
+                    <flux:table.column>{{ __('app.quantity') }}</flux:table.column>
+                    <flux:table.column>{{ __('app.item_purchase_year_rial') }}</flux:table.column>
+                    <flux:table.column>{{ __('app.item_purchase_year_usdt') }}</flux:table.column>
+                    <flux:table.column>{{ __('app.item_purchase_avg_rial') }}</flux:table.column>
+                    <flux:table.column>{{ __('app.item_purchase_avg_usdt') }}</flux:table.column>
+                </flux:table.columns>
+                <flux:table.rows>
+                    @foreach ($this->yearPurchaseStats['months'] ?? [] as $month)
+                        <flux:table.row :key="'purchase-month-'.$selectedYear.'-'.$month['month_number']">
+                            <flux:table.cell>{{ $month['month'] }}</flux:table.cell>
+                            <flux:table.cell class="tabular-nums">{{ number_format($month['quantity']) }}</flux:table.cell>
+                            <flux:table.cell class="whitespace-nowrap tabular-nums">{{ number_format($month['rial']) }}</flux:table.cell>
+                            <flux:table.cell class="whitespace-nowrap tabular-nums">{{ number_format($month['usdt'], 2) }}</flux:table.cell>
+                            <flux:table.cell class="whitespace-nowrap tabular-nums">{{ number_format($month['avg_rial']) }}</flux:table.cell>
+                            <flux:table.cell class="whitespace-nowrap tabular-nums">{{ number_format($month['avg_usdt'], 2) }}</flux:table.cell>
+                        </flux:table.row>
+                    @endforeach
+                    <flux:table.row class="font-semibold">
+                        <flux:table.cell>{{ __('app.item_purchase_chart_year', ['year' => $selectedYear]) }}</flux:table.cell>
+                        <flux:table.cell class="tabular-nums">{{ number_format($this->yearPurchaseStats['summary']['quantity'] ?? 0) }}</flux:table.cell>
+                        <flux:table.cell class="whitespace-nowrap tabular-nums">{{ number_format($this->yearPurchaseStats['summary']['rial'] ?? 0) }}</flux:table.cell>
+                        <flux:table.cell class="whitespace-nowrap tabular-nums">{{ number_format($this->yearPurchaseStats['summary']['usdt'] ?? 0, 2) }}</flux:table.cell>
+                        <flux:table.cell class="whitespace-nowrap tabular-nums">{{ number_format($this->yearPurchaseStats['summary']['avg_rial'] ?? 0) }}</flux:table.cell>
+                        <flux:table.cell class="whitespace-nowrap tabular-nums">{{ number_format($this->yearPurchaseStats['summary']['avg_usdt'] ?? 0, 2) }}</flux:table.cell>
+                    </flux:table.row>
+                </flux:table.rows>
+            </flux:table>
+        </div>
+    </flux:card>
+
     <div class="grid grid-cols-1 gap-6 xl:grid-cols-2" wire:loading.class="opacity-60" wire:target="selectedYear,reload">
-        <flux:card class="p-4">
-            <flux:heading size="lg" class="mb-2">{{ __('app.item_sales_customer_share') }}</flux:heading>
+        <flux:card class="p-3 sm:p-4">
+            <flux:heading size="lg" class="mb-2 text-base sm:text-lg">{{ __('app.item_sales_customer_share') }}</flux:heading>
             <flux:text size="sm" class="mb-4 text-zinc-500">{{ __('app.item_sales_open_customer') }}</flux:text>
 
             @if ($this->customerChart === [])
@@ -495,7 +746,7 @@ new #[Layout('layouts.panels.sale')] class extends Component
             @endif
         </flux:card>
 
-        <flux:card class="space-y-3 p-4">
+        <flux:card class="space-y-3 p-3 sm:p-4">
             <div class="flex items-center justify-between gap-2">
                 <flux:heading size="md">{{ __('app.customers') }}</flux:heading>
                 <flux:badge color="blue" size="sm">{{ number_format($this->yearStats['summary']['customers'] ?? 0) }}</flux:badge>
@@ -615,14 +866,16 @@ new #[Layout('layouts.panels.sale')] class extends Component
         </div>
     </flux:modal>
 
-    <flux:card class="space-y-4 p-4">
+    <flux:card class="space-y-4 p-3 sm:p-4">
         <div class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
             <div>
-                <flux:heading size="lg">{{ __('app.item_sales_actions') }}</flux:heading>
+                <flux:heading size="lg" class="text-base sm:text-lg">{{ __('app.item_sales_actions') }}</flux:heading>
                 <flux:text size="sm" class="mt-1 text-zinc-500">{{ __('app.item_sales_actions_description') }}</flux:text>
             </div>
             @can('sales_item_action_create')
                 <flux:button
+                    class="w-full sm:w-auto"
+                    size="sm"
                     variant="primary"
                     color="teal"
                     icon="plus"
@@ -637,8 +890,9 @@ new #[Layout('layouts.panels.sale')] class extends Component
             <flux:table :paginate="$this->itemActions">
                 <flux:table.columns>
                     <flux:table.column colspan="6">
-                        <div class="flex flex-col gap-1 pe-2 items-end">
+                        <div class="flex w-full flex-col gap-1 pe-2 sm:items-end">
                             <flux:input
+                                class="w-full sm:w-72"
                                 size="sm"
                                 placeholder="{{ __('app.item_sales_action_search_placeholder') }}"
                                 wire:model.live.debounce.300ms="actionSearch"
