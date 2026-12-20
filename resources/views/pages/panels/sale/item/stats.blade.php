@@ -432,8 +432,8 @@ new #[Layout('layouts.panels.sale')] class extends Component
                     <flux:table.column>{{ __('app.quantity') }}</flux:table.column>
                     <flux:table.column>{{ __('app.item_sales_year_rial') }}</flux:table.column>
                     <flux:table.column>{{ __('app.item_sales_year_usdt') }}</flux:table.column>
-                    <flux:table.column>{{ __('app.item_sales_avg_usdt') }}</flux:table.column>
                     <flux:table.column>{{ __('app.item_sales_avg_rial') }}</flux:table.column>
+                    <flux:table.column>{{ __('app.item_sales_avg_usdt') }}</flux:table.column>
                 </flux:table.columns>
                 <flux:table.rows>
                     @foreach ($this->yearStats['months'] ?? [] as $month)
@@ -442,8 +442,8 @@ new #[Layout('layouts.panels.sale')] class extends Component
                             <flux:table.cell class="tabular-nums">{{ number_format($month['quantity']) }}</flux:table.cell>
                             <flux:table.cell class="whitespace-nowrap tabular-nums">{{ number_format($month['rial']) }}</flux:table.cell>
                             <flux:table.cell class="whitespace-nowrap tabular-nums">{{ number_format($month['usdt'], 2) }}</flux:table.cell>
-                            <flux:table.cell class="whitespace-nowrap tabular-nums">{{ number_format($month['avg_usdt'], 2) }}</flux:table.cell>
                             <flux:table.cell class="whitespace-nowrap tabular-nums">{{ number_format($month['avg_rial']) }}</flux:table.cell>
+                            <flux:table.cell class="whitespace-nowrap tabular-nums">{{ number_format($month['avg_usdt'], 2) }}</flux:table.cell>
                         </flux:table.row>
                     @endforeach
                     <flux:table.row class="font-semibold">
@@ -451,8 +451,8 @@ new #[Layout('layouts.panels.sale')] class extends Component
                         <flux:table.cell class="tabular-nums">{{ number_format($this->yearStats['summary']['quantity'] ?? 0) }}</flux:table.cell>
                         <flux:table.cell class="whitespace-nowrap tabular-nums">{{ number_format($this->yearStats['summary']['rial'] ?? 0) }}</flux:table.cell>
                         <flux:table.cell class="whitespace-nowrap tabular-nums">{{ number_format($this->yearStats['summary']['usdt'] ?? 0, 2) }}</flux:table.cell>
-                        <flux:table.cell class="whitespace-nowrap tabular-nums">{{ number_format($this->yearStats['summary']['avg_usdt'] ?? 0, 2) }}</flux:table.cell>
                         <flux:table.cell class="whitespace-nowrap tabular-nums">{{ number_format($this->yearStats['summary']['avg_rial'] ?? 0) }}</flux:table.cell>
+                        <flux:table.cell class="whitespace-nowrap tabular-nums">{{ number_format($this->yearStats['summary']['avg_usdt'] ?? 0, 2) }}</flux:table.cell>
                     </flux:table.row>
                 </flux:table.rows>
             </flux:table>
@@ -622,16 +622,14 @@ new #[Layout('layouts.panels.sale')] class extends Component
                 <flux:text size="sm" class="mt-1 text-zinc-500">{{ __('app.item_sales_actions_description') }}</flux:text>
             </div>
             @can('sales_item_action_create')
-                <flux:tooltip content="{{ __('app.item_sales_action_create') }}">
-                    <flux:button
-                        size="xs"
-                        variant="primary"
-                        color="teal"
-                        icon="plus"
-                        icon:variant="outline"
-                        wire:click="$dispatch('panels.sale.item.action-create.assign-data', { itemId: {{ (int) $item->ItemID }} })"
-                    />
-                </flux:tooltip>
+                <flux:button
+                    variant="primary"
+                    color="teal"
+                    icon="plus"
+                    wire:click="$dispatch('panels.sale.item.action-create.assign-data', { itemId: {{ (int) $item->ItemID }} })"
+                >
+                    {{ __('app.item_sales_action_create') }}
+                </flux:button>
             @endcan
         </div>
 
