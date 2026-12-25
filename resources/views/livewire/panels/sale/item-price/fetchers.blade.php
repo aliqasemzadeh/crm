@@ -22,8 +22,15 @@
                 <flux:error name="link" />
             </flux:field>
 
-            <div class="flex items-end">
-                <flux:button wire:click="add" variant="primary">{{ __('app.add_fetcher') }}</flux:button>
+            <flux:input wire:model="floor" type="number" min="0" label="کف قیمت (تومان)" />
+            <flux:select wire:model="unit" label="واحد خروجی دریافت‌کننده">
+                <flux:select.option value="auto">تشخیص خودکار در صورت وجود شاهد</flux:select.option>
+                <flux:select.option value="rial">ریال</flux:select.option>
+                <flux:select.option value="toman">تومان</flux:select.option>
+            </flux:select>
+            <div class="flex items-end gap-2">
+                <flux:button wire:click="add" variant="primary">{{ $editingId ? 'ذخیرهٔ تنظیمات' : __('app.add_fetcher') }}</flux:button>
+                @if ($editingId) <flux:button wire:click="resetForm">انصراف</flux:button> @endif
             </div>
         </div>
 
@@ -32,6 +39,7 @@
                 <flux:table.column>{{ __('app.fetcher') }}</flux:table.column>
                 <flux:table.column>{{ __('app.link') }}</flux:table.column>
                 <flux:table.column>{{ __('app.last_fetched_price') }}</flux:table.column>
+                <flux:table.column>کف و آخرین تست</flux:table.column>
                 <flux:table.column>{{ __('app.message') }}</flux:table.column>
                 <flux:table.column>{{ __('app.action') }}</flux:table.column>
             </flux:table.columns>
@@ -41,6 +49,16 @@
                         <flux:table.cell>{{ $itemFetcher->fetcher }}</flux:table.cell>
                         <flux:table.cell class="max-w-xs truncate" title="{{ $itemFetcher->link }}">{{ $itemFetcher->link }}</flux:table.cell>
                         <flux:table.cell>{{ $itemFetcher->price ? number_format($itemFetcher->price) : '-' }}</flux:table.cell>
+                        <flux:table.cell>
+                            <div>کف: {{ number_format($itemFetcher->floor_toman) }} تومان</div>
+                            @if ($check = $itemFetcher->last_test)
+                                <div>{{ $check['status'] }} · {{ $check['at'] }}</div>
+                                <div>خروجی: {{ $check['amount'] === null ? '—' : number_format($check['amount']) }} {{ ['rial' => 'ریال', 'toman' => 'تومان'][$check['unit']] ?? 'واحد نامشخص' }} ({{ $check['basis'] }})</div>
+                                @if ($check['toman'] !== null) <div>معادل: {{ number_format($check['toman'], fmod($check['toman'], 1) ? 1 : 0) }} تومان</div> @endif
+                            @else
+                                <div>تست نشده</div>
+                            @endif
+                        </flux:table.cell>
                         <flux:table.cell>
                             @if($itemFetcher->message)
                                 <span class="text-red-500 text-xs">{{ $itemFetcher->message }}</span>
@@ -55,7 +73,9 @@
                                 <flux:button size="xs" href="{{ $itemFetcher->link }}" target="_blank" rel="nofollow noopener noreferrer">
                                     <flux:icon.link class="w-4 h-4" />
                                 </flux:button>
-                                <flux:button size="xs" wire:click="run({{ $itemFetcher->id }})" variant="primary" color="green" wire:loading.attr="disabled">
+                                <flux:button size="xs" wire:click="edit({{ $itemFetcher->id }})">تنظیمات</flux:button>
+                                <flux:button size="xs" wire:click="testPrice({{ $itemFetcher->id }})" wire:loading.attr="disabled">تست قیمت</flux:button>
+                                <flux:button size="xs" title="دریافت و ذخیرهٔ قیمت" wire:click="run({{ $itemFetcher->id }})" variant="primary" color="green" wire:loading.attr="disabled">
                                     <flux:icon.play class="w-4 h-4" />
                                 </flux:button>
                                 <flux:button size="xs" wire:click="delete({{ $itemFetcher->id }})" variant="danger" wire:confirm="{{ __('app.are_you_sure') }}">

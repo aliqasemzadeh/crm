@@ -19,6 +19,9 @@ new #[Layout('layouts.panels.sale')] class extends Component
 {
     use WithPagination;
 
+    #[\Livewire\Attributes\Locked]
+    public bool $fetcherPage = false;
+
     public string $viewMode = 'stats';
 
     public string $search = '';
@@ -39,6 +42,13 @@ new #[Layout('layouts.panels.sale')] class extends Component
     public function mount(): void
     {
         $this->authorize('sales_item_index');
+        if (request()->routeIs('panels.sale.item.fetchers')) {
+            $this->fetcherPage = true;
+            $this->viewMode = 'list';
+            $this->siteCodeFilter = 'without_fetcher';
+            $this->groupingFilter = request()->string('group')->toString();
+            $this->stockFilter = request('stock') === 'all' ? '' : 'in_stock';
+        }
     }
 
     public function sendToTemporaryInvoice(int $itemId, SaleTemporaryInvoice $draft): void
@@ -90,6 +100,10 @@ new #[Layout('layouts.panels.sale')] class extends Component
 
     public function filterByStat(string $key): void
     {
+        if ($key === 'without_fetcher') {
+            $this->redirectRoute('panels.sale.item.fetchers', ['group' => $this->groupingFilter, 'stock' => $this->stockFilter ?: 'all'], navigate: true);
+            return;
+        }
         $this->siteCodeFilter = match ($key) {
             'without_irancode' => 'without',
             'without_fetcher', 'exceptions' => $key,
@@ -102,6 +116,10 @@ new #[Layout('layouts.panels.sale')] class extends Component
 
     public function backToStats(): void
     {
+        if ($this->fetcherPage) {
+            $this->redirectRoute('panels.sale.item.index', navigate: true);
+            return;
+        }
         $this->viewMode = 'stats';
         $this->siteCodeFilter = '';
         $this->search = '';
@@ -238,6 +256,10 @@ new #[Layout('layouts.panels.sale')] class extends Component
 
         $query->notSiteExcluded();
 
+        if ($filter === 'with_site_code') {
+            return $query->withSiteCode();
+        }
+
         if ($filter === 'without_fetcher') {
             // Fetcher assignments and Sepidar items use separate database connections.
             $assignedIds = ItemPriceFetcher::query()->whereNotNull('item_id')->distinct()->pluck('item_id');
@@ -256,6 +278,7 @@ new #[Layout('layouts.panels.sale')] class extends Component
     {
         return match ($this->siteCodeFilter) {
             'without' => __('app.sales_items_without_site_code_excepted'),
+            'with_site_code' => 'همهٔ کالاهای دارای کد سایت',
             'without_fetcher' => __('app.sales_items_with_site_code_without_fetcher'),
             'exceptions' => __('app.sales_items_site_exclusions'),
             default => $this->stockFilter === 'in_stock'
@@ -331,6 +354,13 @@ new #[Layout('layouts.panels.sale')] class extends Component
                 'icon_text' => 'text-amber-700 dark:text-amber-400',
             ],
         ]);
+    }
+
+    #[Computed]
+    public function pageFetchers(): Collection
+    {
+        $this->authorize('sales_item_fetchers');
+        return ItemPriceFetcher::whereIn('item_id', $this->items->getCollection()->modelKeys())->get()->groupBy('item_id');
     }
 
     #[Computed]
@@ -444,6 +474,12 @@ new #[Layout('layouts.panels.sale')] class extends Component
 
         <div class="mb-4">
             <flux:heading size="lg">{{ $this->listTitle() }}</flux:heading>
+            @if ($fetcherPage)
+                <flux:select wire:model.live="siteCodeFilter" label="نمایش کالاها">
+                    <flux:select.option value="without_fetcher">بدون دریافت‌کنندهٔ قیمت</flux:select.option>
+                    <flux:select.option value="with_site_code">همهٔ کالاهای دارای کد سایت</flux:select.option>
+                </flux:select>
+            @endif
         </div>
 
         <flux:card class="mb-6">
@@ -491,6 +527,7 @@ new #[Layout('layouts.panels.sale')] class extends Component
                 <flux:table.column class="w-1 whitespace-nowrap">{{ __('app.options') }}</flux:table.column>
                 <flux:table.column sortable :sorted="$sortBy === 'Code'" :direction="$sortDirection" wire:click="sort('Code')">{{ __('app.code') }}</flux:table.column>
                 <flux:table.column sortable :sorted="$sortBy === 'Title'" :direction="$sortDirection" wire:click="sort('Title')">{{ __('app.title') }}</flux:table.column>
+                @if ($fetcherPage) @can('sales_item_fetchers') <flux:table.column>وضعیت دریافت‌کننده‌ها</flux:table.column> @endcan @endif
                 <flux:table.column>{{ __('app.irancode') }}</flux:table.column>
                 <flux:table.column>{{ __('app.grouping') }}</flux:table.column>
                 @can('sales_item_stock_summary')
@@ -561,6 +598,17 @@ new #[Layout('layouts.panels.sale')] class extends Component
                                 {{ $item->Title }}
                             </a>
                         </flux:table.cell>
+                        @if ($fetcherPage)
+                            @can('sales_item_fetchers')
+                                <flux:table.cell>
+                                    @forelse ($this->pageFetchers->get($item->ItemID, []) as $assignment)
+                                        <div>{{ $assignment->fetcher }} · {{ $assignment->price ?? '—' }} · {{ $assignment->last_test['status'] ?? 'تست نشده' }}</div>
+                                    @empty
+                                        بدون دریافت‌کننده
+                                    @endforelse
+                                </flux:table.cell>
+                            @endcan
+                        @endif
                         <flux:table.cell>
                             @if ($item->hasSiteCode())
                                 <span class="break-all font-medium">{{ trim((string) $item->IranCode) }}</span>

@@ -6,8 +6,9 @@ use Illuminate\Support\Facades\Http;
 
 class WooPriceFetcher
 {
-    public static function fetchPrice(string $url, $logger = null): ?int
+    public static function fetchPrice(string $url, $logger = null, ?string &$unit = null): ?int
     {
+        $unit = null;
         if ($logger) {
             $logger->info("Fetching price from WooCommerce (plazadigital): {$url}");
         }
@@ -35,6 +36,8 @@ class WooPriceFetcher
 
                     $price = self::parsePrice($priceText);
                     if ($price) {
+                        $label = html_entity_decode($priceText);
+                        $unit = str_contains($label, 'تومان') ? 'toman' : (str_contains($label, 'ریال') ? 'rial' : null);
                         return $price;
                     }
                 }
@@ -43,6 +46,9 @@ class WooPriceFetcher
                 if (preg_match('/<meta[^>]*property=["\']product:price:amount["\'][^>]*content=["\']([^"\']+)["\']/', $html, $matches)) {
                     $price = (int) $matches[1];
                     if ($price > 0) {
+                        if (preg_match('/<meta[^>]*property=["\']product:price:currency["\'][^>]*content=["\'](IRR|IRT)["\']/i', $html, $currency)) {
+                            $unit = strtoupper($currency[1]) === 'IRR' ? 'rial' : 'toman';
+                        }
                         return $price;
                     }
                 }

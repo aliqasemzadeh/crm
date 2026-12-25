@@ -6,8 +6,9 @@ use Illuminate\Support\Facades\Http;
 
 class DigikalaPriceFetcher
 {
-    public static function fetchPrice(string $url, $logger = null): ?int
+    public static function fetchPrice(string $url, $logger = null, ?string &$unit = null): ?int
     {
+        $unit = null;
         // Extract product ID from URL
         if (! preg_match('/dkp-(\d+)/', $url, $matches)) {
             if ($logger) {
@@ -29,6 +30,7 @@ class DigikalaPriceFetcher
         }
         $price = self::tryApiMethod($productId, $logger);
         if ($price) {
+            $unit = 'toman';
             if ($logger) {
                 $logger->info("Price found via API method: {$price} Toman");
             }
@@ -41,6 +43,7 @@ class DigikalaPriceFetcher
         }
         $price = self::tryWebApiMethod($productId, $logger);
         if ($price) {
+            $unit = 'toman';
             if ($logger) {
                 $logger->info("Price found via web API method: {$price} Toman");
             }
