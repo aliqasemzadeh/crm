@@ -3,6 +3,7 @@
 namespace App\Livewire\Panels\Sale\ItemPrice;
 
 use App\Models\Accounting\PriceNote\ItemPriceFetcher;
+use App\Services\PriceFetcher\FetcherUpdater;
 use Flux\Flux;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
@@ -148,32 +149,8 @@ class Fetchers extends Component
     {
         $itemFetcher = $this->assignment($id);
 
-        $fetcherClass = $this->supportedFetchers[$itemFetcher->fetcher] ?? null;
-
-        if ($fetcherClass) {
-            try {
-                $logger = Log::channel('single');
-                $price = $fetcherClass::fetchPrice($itemFetcher->link, $logger);
-
-                if ($price) {
-                    $itemFetcher->update([
-                        'price' => (string) $price,
-                        'message' => null,
-                    ]);
-                    Flux::toast(__('app.saved_successfully', ['name' => __('app.fetcher')]));
-                } else {
-                    $itemFetcher->update([
-                        'message' => 'Could not fetch price',
-                    ]);
-                    Flux::toast(text: 'Could not fetch price', variant: 'danger');
-                }
-            } catch (\Exception $e) {
-                $itemFetcher->update([
-                    'message' => $e->getMessage(),
-                ]);
-                Flux::toast(text: $e->getMessage(), variant: 'danger');
-            }
-        }
+        $success = app(FetcherUpdater::class)->update($itemFetcher);
+        Flux::toast($success ? __('app.saved_successfully', ['name' => __('app.fetcher')]) : 'دریافت ناموفق بود یا قیمت از کف تعیین‌شده کمتر است.', variant: $success ? 'success' : 'danger');
 
         $this->bustFetchersCache();
     }
