@@ -5,6 +5,8 @@ use App\Models\Sepidar\INV\Item;
 use App\Models\Sepidar\INV\ItemStockSummary;
 use App\Services\Sale\SaleTemporaryInvoice;
 use Flux\Flux;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Layout;
@@ -21,6 +23,8 @@ new #[Layout('layouts.panels.sale')] class extends Component
     public string $groupingFilter = '';
 
     public string $stockFilter = 'in_stock';
+
+    public string $siteCodeFilter = '';
 
     public string $sortBy = 'CreationDate';
 
@@ -67,11 +71,25 @@ new #[Layout('layouts.panels.sale')] class extends Component
     public function updatedGroupingFilter(): void
     {
         $this->resetPage();
+        unset($this->stats);
     }
 
     public function updatedStockFilter(): void
     {
         $this->resetPage();
+        unset($this->stats);
+    }
+
+    public function updatedSiteCodeFilter(): void
+    {
+        $this->resetPage();
+    }
+
+    public function filterByStat(string $key): void
+    {
+        $this->siteCodeFilter = $key === 'without_irancode' ? 'without' : '';
+        $this->resetPage();
+        unset($this->items);
     }
 
     public function toggleItem(int $itemId): void
@@ -146,6 +164,50 @@ new #[Layout('layouts.panels.sale')] class extends Component
         unset($this->items);
     }
 
+    #[On('panels.sale.item-price.items.refresh')]
+    public function refreshAfterSiteCodeUpdate(): void
+    {
+        unset($this->items, $this->stats);
+    }
+
+    public function itemHasSiteCode(Item $item): bool
+    {
+        return filled(trim((string) ($item->IranCode ?? '')));
+    }
+
+    /**
+     * @return Builder<Item>
+     */
+    private function itemsBaseQuery(bool $withRelations = true): Builder
+    {
+        return Item::query()
+            ->when($withRelations, function (Builder $query): void {
+                $query->with(['grouping', 'image', 'creator']);
+            })
+            ->when($this->groupingFilter !== '', function (Builder $query): void {
+                $grouping = Grouping::query()->find((int) $this->groupingFilter);
+                if (! $grouping) {
+                    return;
+                }
+
+                $query->whereIn('CodingGroupRef', $grouping->getAllChildrenIds());
+            })
+            ->when($this->stockFilter === 'in_stock', function (Builder $query): void {
+                $query->whereInStock(config('sepidar.FiscalYearRef'));
+            });
+    }
+
+    /**
+     * @param  Builder<Item>  $query
+     */
+    private function applyWithoutSiteCodeFilter(Builder $query): void
+    {
+        $query->where(function (Builder $inner): void {
+            $inner->whereNull('IranCode')
+                ->orWhereRaw("LTRIM(RTRIM([IranCode])) = ''");
+        });
+    }
+
     #[Computed]
     public function groupings()
     {
@@ -166,29 +228,58 @@ new #[Layout('layouts.panels.sale')] class extends Component
     }
 
     #[Computed]
+    public function stats(): Collection
+    {
+        $baseQuery = $this->itemsBaseQuery(false);
+        $total = (clone $baseQuery)->count();
+        $withoutIranCodeQuery = clone $baseQuery;
+        $this->applyWithoutSiteCodeFilter($withoutIranCodeQuery);
+        $withoutIranCode = $withoutIranCodeQuery->count();
+
+        return collect([
+            [
+                'key' => 'all',
+                'label' => $this->stockFilter === 'in_stock'
+                    ? __('app.warehouse_stats_in_stock_total')
+                    : __('app.all_items'),
+                'value' => $total,
+                'icon' => 'boxes',
+                'frame' => 'border-zinc-200 dark:border-zinc-700 hover:border-zinc-400 dark:hover:border-zinc-500',
+                'selected' => 'ring-2 ring-zinc-500 ring-offset-2 ring-offset-white dark:ring-offset-zinc-800',
+                'icon_bg' => 'bg-zinc-100 dark:bg-zinc-900/30',
+                'icon_text' => 'text-zinc-600 dark:text-zinc-400',
+            ],
+            [
+                'key' => 'without_irancode',
+                'label' => __('app.without_irancode'),
+                'value' => $withoutIranCode,
+                'icon' => 'shield-alert',
+                'frame' => 'border-zinc-200 dark:border-zinc-700 hover:border-rose-400',
+                'selected' => 'ring-2 ring-rose-500 ring-offset-2 ring-offset-white dark:ring-offset-zinc-800',
+                'icon_bg' => 'bg-rose-100 dark:bg-rose-900/30',
+                'icon_text' => 'text-rose-700 dark:text-rose-400',
+            ],
+        ]);
+    }
+
+    #[Computed]
     public function items()
     {
-        return Item::query()
-            ->with(['grouping', 'image', 'creator'])
-            ->when($this->search !== '', function ($query) {
-                $query->where(function ($q) {
-                    $q->where('Code', 'like', '%'.$this->search.'%')
+        $query = $this->itemsBaseQuery()
+            ->when($this->search !== '', function (Builder $query): void {
+                $query->where(function (Builder $inner): void {
+                    $inner->where('Code', 'like', '%'.$this->search.'%')
                         ->orWhere('Title', 'like', '%'.$this->search.'%')
                         ->orWhere('IranCode', 'like', '%'.$this->search.'%');
                 });
-            })
-            ->when($this->groupingFilter !== '', function ($query) {
-                $grouping = Grouping::query()->find((int) $this->groupingFilter);
-                if (! $grouping) {
-                    return;
-                }
+            });
 
-                $query->whereIn('CodingGroupRef', $grouping->getAllChildrenIds());
-            })
-            ->when($this->stockFilter === 'in_stock', function ($query) {
-                $query->whereInStock(config('sepidar.FiscalYearRef'));
-            })
-            ->tap(fn ($query) => $this->sortBy ? $query->orderBy($this->sortBy, $this->sortDirection) : $query)
+        if ($this->siteCodeFilter === 'without') {
+            $this->applyWithoutSiteCodeFilter($query);
+        }
+
+        return $query
+            ->tap(fn (Builder $query) => $this->sortBy ? $query->orderBy($this->sortBy, $this->sortDirection) : $query)
             ->paginate(150);
     }
 };
@@ -232,6 +323,24 @@ new #[Layout('layouts.panels.sale')] class extends Component
     <livewire:panels.sale.item-price.edit-site />
     <livewire:panels.sale.item-price.fetchers />
     <livewire:panels.sale.item.upload-image />
+
+    <div class="mb-6 grid grid-cols-1 gap-4 md:grid-cols-2">
+        @foreach ($this->stats as $stat)
+            <button
+                type="button"
+                wire:click="filterByStat('{{ $stat['key'] }}')"
+                class="relative w-full cursor-pointer rounded-xl border bg-white p-4 text-start shadow-sm transition-colors dark:bg-zinc-800 {{ $stat['frame'] }} {{ ($stat['key'] === 'without_irancode' && $siteCodeFilter === 'without') || ($stat['key'] === 'all' && $siteCodeFilter === '') ? $stat['selected'] : '' }}"
+            >
+                <flux:subheading size="sm" class="uppercase tracking-wider">{{ $stat['label'] }}</flux:subheading>
+                <div class="mt-2 flex items-end justify-between">
+                    <flux:heading size="xl" class="leading-none tabular-nums">{{ number_format($stat['value']) }}</flux:heading>
+                    <div class="rounded-lg p-2 {{ $stat['icon_bg'] }}">
+                        <flux:icon icon="{{ $stat['icon'] }}" variant="micro" class="{{ $stat['icon_text'] }}" />
+                    </div>
+                </div>
+            </button>
+        @endforeach
+    </div>
 
     <flux:card class="mb-6">
         <div class="grid grid-cols-1 gap-3 md:grid-cols-3">
@@ -278,6 +387,7 @@ new #[Layout('layouts.panels.sale')] class extends Component
             <flux:table.column class="w-1 whitespace-nowrap">{{ __('app.options') }}</flux:table.column>
             <flux:table.column sortable :sorted="$sortBy === 'Code'" :direction="$sortDirection" wire:click="sort('Code')">{{ __('app.code') }}</flux:table.column>
             <flux:table.column sortable :sorted="$sortBy === 'Title'" :direction="$sortDirection" wire:click="sort('Title')">{{ __('app.title') }}</flux:table.column>
+            <flux:table.column>{{ __('app.irancode') }}</flux:table.column>
             <flux:table.column>{{ __('app.grouping') }}</flux:table.column>
             @can('sales_item_stock_summary')
                 <flux:table.column>{{ __('app.stock') }}</flux:table.column>
@@ -285,7 +395,7 @@ new #[Layout('layouts.panels.sale')] class extends Component
         </flux:table.columns>
 
         <flux:table.rows>
-            @foreach ($this->items as $item)
+            @forelse ($this->items as $item)
                 <flux:table.row :key="$item->ItemID">
                     @can('sales_item_cluster_create')
                         <flux:table.cell>
@@ -340,6 +450,13 @@ new #[Layout('layouts.panels.sale')] class extends Component
                             {{ $item->Title }}
                         </a>
                     </flux:table.cell>
+                    <flux:table.cell>
+                        @if ($this->itemHasSiteCode($item))
+                            <span class="break-all font-medium">{{ trim((string) $item->IranCode) }}</span>
+                        @else
+                            <flux:badge color="rose" size="sm">{{ __('app.warehouse_item_site_code_badge_missing') }}</flux:badge>
+                        @endif
+                    </flux:table.cell>
                     <flux:table.cell>{{ $item->grouping->Title ?? '-' }}</flux:table.cell>
                     @can('sales_item_stock_summary')
                         <flux:table.cell>
@@ -352,7 +469,11 @@ new #[Layout('layouts.panels.sale')] class extends Component
                         </flux:table.cell>
                     @endcan
                 </flux:table.row>
-            @endforeach
+            @empty
+                <flux:table.row>
+                    <flux:table.cell colspan="9" class="text-center text-zinc-500">{{ __('app.no_results') }}</flux:table.cell>
+                </flux:table.row>
+            @endforelse
         </flux:table.rows>
     </flux:table>
 </div>

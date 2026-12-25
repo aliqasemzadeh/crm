@@ -1037,7 +1037,7 @@ return [
     'sales_expert_progress_vs_previous' => 'درصد پیشرفت نسبت به دوره قبل',
     'sales_expert_sales_conversion' => 'درصد تبدیل فروش',
     'value' => 'مقدار',
-    'sales_items_description' => 'فهرست کالاها همراه با موجودی، جستجو و تنظیمات متادیتای فروش.',
+    'sales_items_description' => 'فهرست کالاها همراه با موجودی، جستجو و آمار کالاهای بدون کد سایت. با انتخاب کارت بدون کد سایت، همان کالاها در لیست نمایش داده می‌شوند.',
     'sales_item_price_description' => 'قیمت‌گذاری و مشاهده کالاها بر اساس دسته‌بندی اصلی.',
     'item_cluster' => 'خوشه کالا',
     'item_clusters' => 'خوشه کالاها',
