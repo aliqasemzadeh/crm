@@ -89,7 +89,7 @@ Route::middleware(['auth', 'local.network'])->group(function () {
     Route::livewire('/panels/accounting/invoice/view/{invoice}', 'pages::panels.accounting.invoice.view')->name('panels.accounting.invoice.view');
     Route::livewire('/panels/accounting/invoice/print/{invoice}', 'pages::panels.accounting.invoice.print')->name('panels.accounting.invoice.print');
     Route::livewire('/panels/accounting/inventory-receipt/index', App\Livewire\Panels\Accounting\InventoryReceipt\Index::class)->name('panels.accounting.inventory-receipt.index');
-    Route::livewire('/panels/accounting/item/index', App\Livewire\Panels\Accounting\Item\Index::class)->name('panels.accounting.item.index');
+    Route::livewire('/panels/accounting/item/index', 'pages::panels.accounting.item.index')->name('panels.accounting.item.index');
     Route::livewire('/panels/accounting/item/{item}', 'pages::panels.accounting.item.show')->name('panels.accounting.item.show');
     Route::livewire('/panels/accounting/grouping/index/{groupingId?}', App\Livewire\Panels\Accounting\Grouping\Index::class)->name('panels.accounting.grouping.index');
     Route::livewire('/panels/accounting/price-note/index/{groupingId?}', App\Livewire\Panels\Accounting\PriceNote\Index::class)->name('panels.accounting.price-note.index');

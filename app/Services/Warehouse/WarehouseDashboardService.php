@@ -228,9 +228,7 @@ class WarehouseDashboardService
         return [
             'total' => (clone $base)->count(),
             'without_image' => (clone $base)->doesntHave('image')->count(),
-            'without_irancode' => (clone $base)->where(function ($q) {
-                $q->whereNull('IranCode')->orWhere('IranCode', '=', '');
-            })->count(),
+            'without_irancode' => (clone $base)->withoutSiteCode()->count(),
         ];
     }
 

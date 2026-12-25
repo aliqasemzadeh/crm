@@ -72,17 +72,13 @@ new #[Layout('layouts::panels.warehouse')] class extends Component
                 $q->doesntHave('image');
             })
             ->when($this->statusFilter === 'without_irancode', function (Builder $q) {
-                $q->where(function (Builder $inner) {
-                    $inner->whereNull('IranCode')->orWhere('IranCode', '=', '');
-                });
+                $q->withoutSiteCode();
             })
             ->when($this->iranCodeFilter === 'has', function (Builder $q) {
-                $q->whereNotNull('IranCode')->where('IranCode', '!=', '');
+                $q->withSiteCode();
             })
             ->when($this->iranCodeFilter === 'none', function (Builder $q) {
-                $q->where(function (Builder $inner) {
-                    $inner->whereNull('IranCode')->orWhere('IranCode', '=', '');
-                });
+                $q->withoutSiteCode();
             });
 
         if ($fiscalYearRef !== null) {
@@ -104,9 +100,7 @@ new #[Layout('layouts::panels.warehouse')] class extends Component
             'out_of_stock' => $query->whereRaw("{$sql} <= 0", [$fiscalYearRef]),
             'low_stock' => $query->whereRaw("{$sql} > 0 AND {$sql} < ?", [$fiscalYearRef, 10]),
             'without_image' => $query->whereInStock($fiscalYearRef)->doesntHave('image'),
-            'without_irancode' => $query->whereInStock($fiscalYearRef)->where(function (Builder $inner) {
-                $inner->whereNull('IranCode')->orWhere('IranCode', '=', '');
-            }),
+            'without_irancode' => $query->whereInStock($fiscalYearRef)->withoutSiteCode(),
             default => $query->whereInStock($fiscalYearRef),
         };
     }
@@ -221,9 +215,7 @@ new #[Layout('layouts::panels.warehouse')] class extends Component
 
         $total = (clone $baseQuery)->count();
         $withoutImage = (clone $baseQuery)->doesntHave('image')->count();
-        $withoutIranCode = (clone $baseQuery)->where(function (Builder $q) {
-            $q->whereNull('IranCode')->orWhere('IranCode', '=', '');
-        })->count();
+        $withoutIranCode = (clone $baseQuery)->withoutSiteCode()->count();
 
         return collect([
             [
@@ -535,12 +527,12 @@ new #[Layout('layouts::panels.warehouse')] class extends Component
                                         <flux:badge color="{{ $item->image?->Thumbnail ? 'emerald' : 'zinc' }}">
                                             {{ $item->image?->Thumbnail ? __('app.warehouse_item_image_badge_set') : __('app.warehouse_item_image_badge_missing') }}
                                         </flux:badge>
-                                        <flux:badge color="{{ $item->IranCode ? 'sky' : 'rose' }}">
-                                            {{ $item->IranCode ? __('app.warehouse_item_site_code_badge_set') : __('app.warehouse_item_site_code_badge_missing') }}
+                                        <flux:badge color="{{ $item->hasSiteCode() ? 'sky' : 'rose' }}">
+                                            {{ $item->hasSiteCode() ? __('app.warehouse_item_site_code_badge_set') : __('app.warehouse_item_site_code_badge_missing') }}
                                         </flux:badge>
                                     </div>
-                                    @if($item->IranCode)
-                                        <span class="text-xs text-zinc-800 dark:text-zinc-100 break-all">{{ $item->IranCode }}</span>
+                                    @if($item->hasSiteCode())
+                                        <span class="text-xs text-zinc-800 dark:text-zinc-100 break-all">{{ trim((string) $item->IranCode) }}</span>
                                     @endif
                                     <div class="flex flex-wrap gap-1">
                                         <flux:tooltip content="{{ __('app.warehouse_item_tooltip_edit_site') }}">

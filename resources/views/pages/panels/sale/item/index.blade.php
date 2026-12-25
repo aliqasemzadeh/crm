@@ -2,7 +2,6 @@
 
 use App\Models\Sepidar\GNR\Grouping;
 use App\Models\Sepidar\INV\Item;
-use App\Models\Sepidar\INV\ItemStockSummary;
 use App\Services\Sale\SaleTemporaryInvoice;
 use Flux\Flux;
 use Illuminate\Database\Eloquent\Builder;
@@ -170,19 +169,21 @@ new #[Layout('layouts.panels.sale')] class extends Component
         unset($this->items, $this->stats);
     }
 
-    public function itemHasSiteCode(Item $item): bool
-    {
-        return filled(trim((string) ($item->IranCode ?? '')));
-    }
-
     /**
      * @return Builder<Item>
      */
     private function itemsBaseQuery(bool $withRelations = true): Builder
     {
+        $fiscalYearRef = (string) config('sepidar.FiscalYearRef');
+
         return Item::query()
-            ->when($withRelations, function (Builder $query): void {
-                $query->with(['grouping', 'image', 'creator']);
+            ->when($withRelations, function (Builder $query) use ($fiscalYearRef): void {
+                $query->with(['grouping', 'image', 'creator'])
+                    ->withSum([
+                        'stockSummaries as stock_quantity' => function ($stockQuery) use ($fiscalYearRef): void {
+                            $stockQuery->where('FiscalYearRef', $fiscalYearRef);
+                        },
+                    ], 'Quantity');
             })
             ->when($this->groupingFilter !== '', function (Builder $query): void {
                 $grouping = Grouping::query()->find((int) $this->groupingFilter);
@@ -192,20 +193,9 @@ new #[Layout('layouts.panels.sale')] class extends Component
 
                 $query->whereIn('CodingGroupRef', $grouping->getAllChildrenIds());
             })
-            ->when($this->stockFilter === 'in_stock', function (Builder $query): void {
-                $query->whereInStock(config('sepidar.FiscalYearRef'));
+            ->when($this->stockFilter === 'in_stock', function (Builder $query) use ($fiscalYearRef): void {
+                $query->whereInStock($fiscalYearRef);
             });
-    }
-
-    /**
-     * @param  Builder<Item>  $query
-     */
-    private function applyWithoutSiteCodeFilter(Builder $query): void
-    {
-        $query->where(function (Builder $inner): void {
-            $inner->whereNull('IranCode')
-                ->orWhereRaw("LTRIM(RTRIM([IranCode])) = ''");
-        });
     }
 
     #[Computed]
@@ -232,9 +222,7 @@ new #[Layout('layouts.panels.sale')] class extends Component
     {
         $baseQuery = $this->itemsBaseQuery(false);
         $total = (clone $baseQuery)->count();
-        $withoutIranCodeQuery = clone $baseQuery;
-        $this->applyWithoutSiteCodeFilter($withoutIranCodeQuery);
-        $withoutIranCode = $withoutIranCodeQuery->count();
+        $withoutIranCode = (clone $baseQuery)->withoutSiteCode()->count();
 
         return collect([
             [
@@ -275,7 +263,7 @@ new #[Layout('layouts.panels.sale')] class extends Component
             });
 
         if ($this->siteCodeFilter === 'without') {
-            $this->applyWithoutSiteCodeFilter($query);
+            $query->withoutSiteCode();
         }
 
         return $query
@@ -451,7 +439,7 @@ new #[Layout('layouts.panels.sale')] class extends Component
                         </a>
                     </flux:table.cell>
                     <flux:table.cell>
-                        @if ($this->itemHasSiteCode($item))
+                        @if ($item->hasSiteCode())
                             <span class="break-all font-medium">{{ trim((string) $item->IranCode) }}</span>
                         @else
                             <flux:badge color="rose" size="sm">{{ __('app.warehouse_item_site_code_badge_missing') }}</flux:badge>
@@ -459,14 +447,7 @@ new #[Layout('layouts.panels.sale')] class extends Component
                     </flux:table.cell>
                     <flux:table.cell>{{ $item->grouping->Title ?? '-' }}</flux:table.cell>
                     @can('sales_item_stock_summary')
-                        <flux:table.cell>
-                            {{ number_format(
-                                ItemStockSummary::query()
-                                    ->where('ItemRef', $item->ItemID)
-                                    ->where('FiscalYearRef', config('sepidar.FiscalYearRef'))
-                                    ->sum('Quantity')
-                            ) }}
-                        </flux:table.cell>
+                        <flux:table.cell class="tabular-nums">{{ number_format((float) ($item->stock_quantity ?? 0)) }}</flux:table.cell>
                     @endcan
                 </flux:table.row>
             @empty

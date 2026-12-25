@@ -38,6 +38,33 @@ class Item extends Model
         return $query->whereRaw("{$sql} > 0", [$fiscalYearRef]);
     }
 
+    /**
+     * @param  Builder<Item>  $query
+     * @return Builder<Item>
+     */
+    public function scopeWithoutSiteCode(Builder $query): Builder
+    {
+        return $query->where(function (Builder $inner): void {
+            $inner->whereNull('IranCode')
+                ->orWhereRaw("LTRIM(RTRIM([IranCode])) = ''");
+        });
+    }
+
+    /**
+     * @param  Builder<Item>  $query
+     * @return Builder<Item>
+     */
+    public function scopeWithSiteCode(Builder $query): Builder
+    {
+        return $query->whereNotNull('IranCode')
+            ->whereRaw("LTRIM(RTRIM([IranCode])) <> ''");
+    }
+
+    public function hasSiteCode(): bool
+    {
+        return filled(trim((string) ($this->IranCode ?? '')));
+    }
+
     public function grouping(): BelongsTo
     {
         return $this->belongsTo(Grouping::class, 'CodingGroupRef', 'GroupingID');
