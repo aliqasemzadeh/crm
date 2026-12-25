@@ -53,6 +53,7 @@ class Fetchers extends Component
     {
         Cache::forget('item-fetchers-'.$this->itemId);
         unset($this->fetchers);
+        $this->dispatch('panels.sale.item-price.items.refresh');
     }
 
     public function add()

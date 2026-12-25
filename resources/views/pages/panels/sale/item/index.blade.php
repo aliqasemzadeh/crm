@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\Accounting\PriceNote\ItemPriceFetcher;
 use App\Models\Sepidar\GNR\Grouping;
 use App\Models\Sepidar\INV\Item;
 use App\Models\Sepidar\Local\INV\ItemSiteExclusion;
@@ -91,7 +92,7 @@ new #[Layout('layouts.panels.sale')] class extends Component
     {
         $this->siteCodeFilter = match ($key) {
             'without_irancode' => 'without',
-            'exceptions' => 'exceptions',
+            'without_fetcher', 'exceptions' => $key,
             default => '',
         };
         $this->viewMode = 'list';
@@ -229,15 +230,22 @@ new #[Layout('layouts.panels.sale')] class extends Component
      * @param  Builder<Item>  $query
      * @return Builder<Item>
      */
-    private function applySiteListFilter(Builder $query): Builder
+    private function applySiteListFilter(Builder $query, string $filter): Builder
     {
-        if ($this->siteCodeFilter === 'exceptions') {
+        if ($filter === 'exceptions') {
             return $query->siteExcluded();
         }
 
         $query->notSiteExcluded();
 
-        if ($this->siteCodeFilter === 'without') {
+        if ($filter === 'without_fetcher') {
+            // Fetcher assignments and Sepidar items use separate database connections.
+            $assignedIds = ItemPriceFetcher::query()->whereNotNull('item_id')->distinct()->pluck('item_id');
+
+            return $query->withSiteCode()->whereIntegerNotInRaw('ItemID', $assignedIds);
+        }
+
+        if ($filter === 'without') {
             $query->withoutSiteCode();
         }
 
@@ -248,6 +256,7 @@ new #[Layout('layouts.panels.sale')] class extends Component
     {
         return match ($this->siteCodeFilter) {
             'without' => __('app.sales_items_without_site_code_excepted'),
+            'without_fetcher' => __('app.sales_items_with_site_code_without_fetcher'),
             'exceptions' => __('app.sales_items_site_exclusions'),
             default => $this->stockFilter === 'in_stock'
                 ? __('app.warehouse_stats_in_stock_total')
@@ -304,6 +313,15 @@ new #[Layout('layouts.panels.sale')] class extends Component
                 'icon_text' => 'text-rose-700 dark:text-rose-400',
             ],
             [
+                'key' => 'without_fetcher',
+                'label' => __('app.sales_items_with_site_code_without_fetcher'),
+                'value' => $this->applySiteListFilter(clone $baseQuery, 'without_fetcher')->count(),
+                'icon' => 'arrow-down-tray',
+                'frame' => 'border-zinc-200 dark:border-zinc-700 hover:border-sky-400',
+                'icon_bg' => 'bg-sky-100 dark:bg-sky-900/30',
+                'icon_text' => 'text-sky-700 dark:text-sky-400',
+            ],
+            [
                 'key' => 'exceptions',
                 'label' => __('app.sales_items_site_exclusions'),
                 'value' => $exceptions,
@@ -327,7 +345,7 @@ new #[Layout('layouts.panels.sale')] class extends Component
                 });
             });
 
-        $this->applySiteListFilter($query);
+        $this->applySiteListFilter($query, $this->siteCodeFilter);
 
         return $query
             ->tap(fn (Builder $query) => $this->sortBy ? $query->orderBy($this->sortBy, $this->sortDirection) : $query)
@@ -386,7 +404,7 @@ new #[Layout('layouts.panels.sale')] class extends Component
             </div>
         </flux:card>
 
-        <div class="mb-6 grid grid-cols-1 gap-4 md:grid-cols-3">
+        <div class="mb-6 grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
             @foreach ($this->stats as $stat)
                 <button
                     type="button"
