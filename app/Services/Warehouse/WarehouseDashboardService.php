@@ -7,6 +7,7 @@ use App\Models\Sepidar\GNR\Grouping;
 use App\Models\Sepidar\INV\InventoryReceiptItem;
 use App\Models\Sepidar\INV\Item;
 use App\Models\Sepidar\INV\ItemStockSummary;
+use App\Models\Sepidar\Local\INV\ItemSiteExclusion;
 use App\Models\SetareganCo\Product;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\Cache;
@@ -35,8 +36,9 @@ class WarehouseDashboardService
         $monthKey = $month === null ? 'all' : (string) $month;
         $stockKey = $stockRef === null ? 'all' : (string) $stockRef;
         $groupKey = $groupingId === null ? 'all' : (string) $groupingId;
+        $exclusionKey = substr(md5(implode(',', ItemSiteExclusion::cachedItemRefs())), 0, 8);
 
-        return "warehouse_dashboard_{$fiscalYearRef}_{$monthKey}_{$stockKey}_{$groupKey}_{$suffix}";
+        return "warehouse_dashboard_{$fiscalYearRef}_{$monthKey}_{$stockKey}_{$groupKey}_{$exclusionKey}_{$suffix}";
     }
 
     /**
@@ -228,7 +230,7 @@ class WarehouseDashboardService
         return [
             'total' => (clone $base)->count(),
             'without_image' => (clone $base)->doesntHave('image')->count(),
-            'without_irancode' => (clone $base)->withoutSiteCode()->count(),
+            'without_irancode' => (clone $base)->notSiteExcluded()->withoutSiteCode()->count(),
         ];
     }
 

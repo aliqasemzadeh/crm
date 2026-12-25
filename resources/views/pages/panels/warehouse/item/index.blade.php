@@ -72,13 +72,13 @@ new #[Layout('layouts::panels.warehouse')] class extends Component
                 $q->doesntHave('image');
             })
             ->when($this->statusFilter === 'without_irancode', function (Builder $q) {
-                $q->withoutSiteCode();
+                $q->notSiteExcluded()->withoutSiteCode();
             })
             ->when($this->iranCodeFilter === 'has', function (Builder $q) {
                 $q->withSiteCode();
             })
             ->when($this->iranCodeFilter === 'none', function (Builder $q) {
-                $q->withoutSiteCode();
+                $q->notSiteExcluded()->withoutSiteCode();
             });
 
         if ($fiscalYearRef !== null) {
@@ -100,7 +100,7 @@ new #[Layout('layouts::panels.warehouse')] class extends Component
             'out_of_stock' => $query->whereRaw("{$sql} <= 0", [$fiscalYearRef]),
             'low_stock' => $query->whereRaw("{$sql} > 0 AND {$sql} < ?", [$fiscalYearRef, 10]),
             'without_image' => $query->whereInStock($fiscalYearRef)->doesntHave('image'),
-            'without_irancode' => $query->whereInStock($fiscalYearRef)->withoutSiteCode(),
+            'without_irancode' => $query->whereInStock($fiscalYearRef)->notSiteExcluded()->withoutSiteCode(),
             default => $query->whereInStock($fiscalYearRef),
         };
     }
@@ -215,7 +215,7 @@ new #[Layout('layouts::panels.warehouse')] class extends Component
 
         $total = (clone $baseQuery)->count();
         $withoutImage = (clone $baseQuery)->doesntHave('image')->count();
-        $withoutIranCode = (clone $baseQuery)->withoutSiteCode()->count();
+        $withoutIranCode = (clone $baseQuery)->notSiteExcluded()->withoutSiteCode()->count();
 
         return collect([
             [

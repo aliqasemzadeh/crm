@@ -85,7 +85,7 @@ new #[Layout('layouts.panels.accounting')] class extends Component
             [
                 'key' => 'without_irancode',
                 'label' => __('app.without_irancode'),
-                'value' => (clone $baseQuery)->withoutSiteCode()->count(),
+                'value' => (clone $baseQuery)->notSiteExcluded()->withoutSiteCode()->count(),
                 'icon' => 'shield-alert',
                 'frame' => 'border-zinc-200 dark:border-zinc-700 hover:border-rose-400',
                 'selected' => 'ring-2 ring-rose-500 ring-offset-2 ring-offset-white dark:ring-offset-zinc-800',
@@ -106,7 +106,7 @@ new #[Layout('layouts.panels.accounting')] class extends Component
                         ->orWhere('IranCode', 'like', '%'.$this->search.'%');
                 });
             })
-            ->when($this->siteCodeFilter === 'without', fn (Builder $query) => $query->withoutSiteCode())
+            ->when($this->siteCodeFilter === 'without', fn (Builder $query) => $query->notSiteExcluded()->withoutSiteCode())
             ->tap(fn (Builder $query) => $this->sortBy ? $query->orderBy($this->sortBy, $this->sortDirection) : $query)
             ->paginate(50);
     }

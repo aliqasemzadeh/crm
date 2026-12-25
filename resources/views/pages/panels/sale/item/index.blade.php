@@ -2,6 +2,7 @@
 
 use App\Models\Sepidar\GNR\Grouping;
 use App\Models\Sepidar\INV\Item;
+use App\Models\Sepidar\Local\INV\ItemSiteExclusion;
 use App\Services\Sale\SaleTemporaryInvoice;
 use Flux\Flux;
 use Illuminate\Database\Eloquent\Builder;
@@ -16,6 +17,8 @@ use Livewire\WithPagination;
 new #[Layout('layouts.panels.sale')] class extends Component
 {
     use WithPagination;
+
+    public string $viewMode = 'stats';
 
     public string $search = '';
 
@@ -86,9 +89,33 @@ new #[Layout('layouts.panels.sale')] class extends Component
 
     public function filterByStat(string $key): void
     {
-        $this->siteCodeFilter = $key === 'without_irancode' ? 'without' : '';
+        $this->siteCodeFilter = match ($key) {
+            'without_irancode' => 'without',
+            'exceptions' => 'exceptions',
+            default => '',
+        };
+        $this->viewMode = 'list';
         $this->resetPage();
         unset($this->items);
+    }
+
+    public function backToStats(): void
+    {
+        $this->viewMode = 'stats';
+        $this->siteCodeFilter = '';
+        $this->search = '';
+        $this->selectedItemIds = [];
+        $this->resetPage();
+        unset($this->items, $this->stats);
+    }
+
+    public function restoreSiteExclusion(int $itemId): void
+    {
+        $this->authorize('sales_item_site_edit');
+
+        ItemSiteExclusion::restoreItem($itemId);
+        unset($this->items, $this->stats);
+        Flux::toast(__('app.item_site_exclusion_restored'));
     }
 
     public function toggleItem(int $itemId): void
@@ -198,6 +225,36 @@ new #[Layout('layouts.panels.sale')] class extends Component
             });
     }
 
+    /**
+     * @param  Builder<Item>  $query
+     * @return Builder<Item>
+     */
+    private function applySiteListFilter(Builder $query): Builder
+    {
+        if ($this->siteCodeFilter === 'exceptions') {
+            return $query->siteExcluded();
+        }
+
+        $query->notSiteExcluded();
+
+        if ($this->siteCodeFilter === 'without') {
+            $query->withoutSiteCode();
+        }
+
+        return $query;
+    }
+
+    public function listTitle(): string
+    {
+        return match ($this->siteCodeFilter) {
+            'without' => __('app.sales_items_without_site_code_excepted'),
+            'exceptions' => __('app.sales_items_site_exclusions'),
+            default => $this->stockFilter === 'in_stock'
+                ? __('app.warehouse_stats_in_stock_total')
+                : __('app.all_items'),
+        };
+    }
+
     #[Computed]
     public function groupings()
     {
@@ -221,8 +278,9 @@ new #[Layout('layouts.panels.sale')] class extends Component
     public function stats(): Collection
     {
         $baseQuery = $this->itemsBaseQuery(false);
-        $total = (clone $baseQuery)->count();
-        $withoutIranCode = (clone $baseQuery)->withoutSiteCode()->count();
+        $total = (clone $baseQuery)->notSiteExcluded()->count();
+        $withoutIranCode = (clone $baseQuery)->notSiteExcluded()->withoutSiteCode()->count();
+        $exceptions = (clone $baseQuery)->siteExcluded()->count();
 
         return collect([
             [
@@ -233,19 +291,26 @@ new #[Layout('layouts.panels.sale')] class extends Component
                 'value' => $total,
                 'icon' => 'boxes',
                 'frame' => 'border-zinc-200 dark:border-zinc-700 hover:border-zinc-400 dark:hover:border-zinc-500',
-                'selected' => 'ring-2 ring-zinc-500 ring-offset-2 ring-offset-white dark:ring-offset-zinc-800',
                 'icon_bg' => 'bg-zinc-100 dark:bg-zinc-900/30',
                 'icon_text' => 'text-zinc-600 dark:text-zinc-400',
             ],
             [
                 'key' => 'without_irancode',
-                'label' => __('app.without_irancode'),
+                'label' => __('app.sales_items_without_site_code_excepted'),
                 'value' => $withoutIranCode,
                 'icon' => 'shield-alert',
                 'frame' => 'border-zinc-200 dark:border-zinc-700 hover:border-rose-400',
-                'selected' => 'ring-2 ring-rose-500 ring-offset-2 ring-offset-white dark:ring-offset-zinc-800',
                 'icon_bg' => 'bg-rose-100 dark:bg-rose-900/30',
                 'icon_text' => 'text-rose-700 dark:text-rose-400',
+            ],
+            [
+                'key' => 'exceptions',
+                'label' => __('app.sales_items_site_exclusions'),
+                'value' => $exceptions,
+                'icon' => 'ban',
+                'frame' => 'border-zinc-200 dark:border-zinc-700 hover:border-amber-400',
+                'icon_bg' => 'bg-amber-100 dark:bg-amber-900/30',
+                'icon_text' => 'text-amber-700 dark:text-amber-400',
             ],
         ]);
     }
@@ -262,9 +327,7 @@ new #[Layout('layouts.panels.sale')] class extends Component
                 });
             });
 
-        if ($this->siteCodeFilter === 'without') {
-            $query->withoutSiteCode();
-        }
+        $this->applySiteListFilter($query);
 
         return $query
             ->tap(fn (Builder $query) => $this->sortBy ? $query->orderBy($this->sortBy, $this->sortDirection) : $query)
@@ -284,177 +347,220 @@ new #[Layout('layouts.panels.sale')] class extends Component
                 <flux:heading size="xl" level="1">{{ __('app.items') }}</flux:heading>
                 <flux:subheading size="lg" class="mb-6">{{ __('app.sales_items_description') }}</flux:subheading>
             </div>
+            @if ($viewMode === 'list')
+                <flux:button variant="ghost" icon="arrow-right" wire:click="backToStats">
+                    {{ __('app.back_to_item_stats') }}
+                </flux:button>
+            @endif
         </div>
         <flux:separator variant="subtle" />
     </div>
-
-    @can('sales_item_cluster_create')
-        @if (count($selectedItemIds) > 0)
-            <div class="sticky top-2 z-20 mb-4 rounded-xl border border-teal-200 bg-teal-50/95 p-3 shadow-sm dark:border-teal-800 dark:bg-teal-950/90 backdrop-blur">
-                <div class="flex flex-wrap items-center justify-between gap-3">
-                    <flux:text class="font-medium">
-                        {{ __('app.selected_items_count', ['count' => count($selectedItemIds)]) }}
-                    </flux:text>
-                    <div class="flex flex-wrap items-center gap-2">
-                        <flux:button variant="ghost" wire:click="clearSelection">
-                            {{ __('app.clear_selection') }}
-                        </flux:button>
-                        <flux:button variant="primary" color="teal" icon="layers" wire:click="goCreateCluster">
-                            {{ __('app.add_to_cluster') }}
-                        </flux:button>
-                    </div>
-                </div>
-            </div>
-        @endif
-    @endcan
 
     <livewire:panels.sale.item-price.edit-site />
     <livewire:panels.sale.item-price.fetchers />
     <livewire:panels.sale.item.upload-image />
 
-    <div class="mb-6 grid grid-cols-1 gap-4 md:grid-cols-2">
-        @foreach ($this->stats as $stat)
-            <button
-                type="button"
-                wire:click="filterByStat('{{ $stat['key'] }}')"
-                class="relative w-full cursor-pointer rounded-xl border bg-white p-4 text-start shadow-sm transition-colors dark:bg-zinc-800 {{ $stat['frame'] }} {{ ($stat['key'] === 'without_irancode' && $siteCodeFilter === 'without') || ($stat['key'] === 'all' && $siteCodeFilter === '') ? $stat['selected'] : '' }}"
-            >
-                <flux:subheading size="sm" class="uppercase tracking-wider">{{ $stat['label'] }}</flux:subheading>
-                <div class="mt-2 flex items-end justify-between">
-                    <flux:heading size="xl" class="leading-none tabular-nums">{{ number_format($stat['value']) }}</flux:heading>
-                    <div class="rounded-lg p-2 {{ $stat['icon_bg'] }}">
-                        <flux:icon icon="{{ $stat['icon'] }}" variant="micro" class="{{ $stat['icon_text'] }}" />
+    @if ($viewMode === 'stats')
+        <flux:card class="mb-6">
+            <div class="grid grid-cols-1 gap-3 md:grid-cols-2">
+                <flux:select
+                    wire:model.live="groupingFilter"
+                    searchable
+                    placeholder="{{ __('app.grouping') }}"
+                >
+                    <flux:select.option value="">{{ __('app.all_groupings') }}</flux:select.option>
+                    @foreach ($this->groupings as $grouping)
+                        <flux:select.option value="{{ $grouping['GroupingID'] }}">
+                            {{ $grouping['Title'] }}
+                        </flux:select.option>
+                    @endforeach
+                </flux:select>
+                <flux:select
+                    wire:model.live="stockFilter"
+                    searchable
+                    placeholder="{{ __('app.warehouse_stock_filter') }}"
+                >
+                    <flux:select.option value="in_stock">{{ __('app.warehouse_stock_in_stock') }}</flux:select.option>
+                    <flux:select.option value="">{{ __('app.warehouse_stock_all') }}</flux:select.option>
+                </flux:select>
+            </div>
+        </flux:card>
+
+        <div class="mb-6 grid grid-cols-1 gap-4 md:grid-cols-3">
+            @foreach ($this->stats as $stat)
+                <button
+                    type="button"
+                    wire:click="filterByStat('{{ $stat['key'] }}')"
+                    class="relative w-full cursor-pointer rounded-xl border bg-white p-4 text-start shadow-sm transition-colors dark:bg-zinc-800 {{ $stat['frame'] }}"
+                >
+                    <flux:subheading size="sm" class="uppercase tracking-wider">{{ $stat['label'] }}</flux:subheading>
+                    <div class="mt-2 flex items-end justify-between">
+                        <flux:heading size="xl" class="leading-none tabular-nums">{{ number_format($stat['value']) }}</flux:heading>
+                        <div class="rounded-lg p-2 {{ $stat['icon_bg'] }}">
+                            <flux:icon icon="{{ $stat['icon'] }}" variant="micro" class="{{ $stat['icon_text'] }}" />
+                        </div>
+                    </div>
+                </button>
+            @endforeach
+        </div>
+    @else
+        @can('sales_item_cluster_create')
+            @if (count($selectedItemIds) > 0)
+                <div class="sticky top-2 z-20 mb-4 rounded-xl border border-teal-200 bg-teal-50/95 p-3 shadow-sm dark:border-teal-800 dark:bg-teal-950/90 backdrop-blur">
+                    <div class="flex flex-wrap items-center justify-between gap-3">
+                        <flux:text class="font-medium">
+                            {{ __('app.selected_items_count', ['count' => count($selectedItemIds)]) }}
+                        </flux:text>
+                        <div class="flex flex-wrap items-center gap-2">
+                            <flux:button variant="ghost" wire:click="clearSelection">
+                                {{ __('app.clear_selection') }}
+                            </flux:button>
+                            <flux:button variant="primary" color="teal" icon="layers" wire:click="goCreateCluster">
+                                {{ __('app.add_to_cluster') }}
+                            </flux:button>
+                        </div>
                     </div>
                 </div>
-            </button>
-        @endforeach
-    </div>
+            @endif
+        @endcan
 
-    <flux:card class="mb-6">
-        <div class="grid grid-cols-1 gap-3 md:grid-cols-3">
-            <flux:input
-                wire:model.live.debounce.400ms="search"
-                icon="magnifying-glass"
-                placeholder="{{ __('app.search_placeholder') }}"
-            />
-            <flux:select
-                wire:model.live="groupingFilter"
-                searchable
-                placeholder="{{ __('app.grouping') }}"
-            >
-                <flux:select.option value="">{{ __('app.all_groupings') }}</flux:select.option>
-                @foreach ($this->groupings as $grouping)
-                    <flux:select.option value="{{ $grouping['GroupingID'] }}">
-                        {{ $grouping['Title'] }}
-                    </flux:select.option>
-                @endforeach
-            </flux:select>
-            <flux:select
-                wire:model.live="stockFilter"
-                searchable
-                placeholder="{{ __('app.warehouse_stock_filter') }}"
-            >
-                <flux:select.option value="in_stock">{{ __('app.warehouse_stock_in_stock') }}</flux:select.option>
-                <flux:select.option value="">{{ __('app.warehouse_stock_all') }}</flux:select.option>
-            </flux:select>
+        <div class="mb-4">
+            <flux:heading size="lg">{{ $this->listTitle() }}</flux:heading>
         </div>
-    </flux:card>
 
-    <flux:table :paginate="$this->items">
-        <flux:table.columns>
-            @can('sales_item_cluster_create')
-                <flux:table.column class="w-10">
-                    <flux:checkbox
-                        size="sm"
-                        wire:change="togglePageSelection"
-                        :checked="$this->items->count() > 0 && collect($this->items->items())->every(fn ($item) => in_array((int) $item->ItemID, array_map('intval', $selectedItemIds), true))"
-                    />
-                </flux:table.column>
-            @endcan
-            <flux:table.column>{{ __('app.image') }}</flux:table.column>
-            <flux:table.column class="w-1 whitespace-nowrap">{{ __('app.options') }}</flux:table.column>
-            <flux:table.column sortable :sorted="$sortBy === 'Code'" :direction="$sortDirection" wire:click="sort('Code')">{{ __('app.code') }}</flux:table.column>
-            <flux:table.column sortable :sorted="$sortBy === 'Title'" :direction="$sortDirection" wire:click="sort('Title')">{{ __('app.title') }}</flux:table.column>
-            <flux:table.column>{{ __('app.irancode') }}</flux:table.column>
-            <flux:table.column>{{ __('app.grouping') }}</flux:table.column>
-            @can('sales_item_stock_summary')
-                <flux:table.column>{{ __('app.stock') }}</flux:table.column>
-            @endcan
-        </flux:table.columns>
+        <flux:card class="mb-6">
+            <div class="grid grid-cols-1 gap-3 md:grid-cols-3">
+                <flux:input
+                    wire:model.live.debounce.400ms="search"
+                    icon="magnifying-glass"
+                    placeholder="{{ __('app.search_placeholder') }}"
+                />
+                <flux:select
+                    wire:model.live="groupingFilter"
+                    searchable
+                    placeholder="{{ __('app.grouping') }}"
+                >
+                    <flux:select.option value="">{{ __('app.all_groupings') }}</flux:select.option>
+                    @foreach ($this->groupings as $grouping)
+                        <flux:select.option value="{{ $grouping['GroupingID'] }}">
+                            {{ $grouping['Title'] }}
+                        </flux:select.option>
+                    @endforeach
+                </flux:select>
+                <flux:select
+                    wire:model.live="stockFilter"
+                    searchable
+                    placeholder="{{ __('app.warehouse_stock_filter') }}"
+                >
+                    <flux:select.option value="in_stock">{{ __('app.warehouse_stock_in_stock') }}</flux:select.option>
+                    <flux:select.option value="">{{ __('app.warehouse_stock_all') }}</flux:select.option>
+                </flux:select>
+            </div>
+        </flux:card>
 
-        <flux:table.rows>
-            @forelse ($this->items as $item)
-                <flux:table.row :key="$item->ItemID">
-                    @can('sales_item_cluster_create')
+        <flux:table :paginate="$this->items">
+            <flux:table.columns>
+                @can('sales_item_cluster_create')
+                    <flux:table.column class="w-10">
+                        <flux:checkbox
+                            size="sm"
+                            wire:change="togglePageSelection"
+                            :checked="$this->items->count() > 0 && collect($this->items->items())->every(fn ($item) => in_array((int) $item->ItemID, array_map('intval', $selectedItemIds), true))"
+                        />
+                    </flux:table.column>
+                @endcan
+                <flux:table.column>{{ __('app.image') }}</flux:table.column>
+                <flux:table.column class="w-1 whitespace-nowrap">{{ __('app.options') }}</flux:table.column>
+                <flux:table.column sortable :sorted="$sortBy === 'Code'" :direction="$sortDirection" wire:click="sort('Code')">{{ __('app.code') }}</flux:table.column>
+                <flux:table.column sortable :sorted="$sortBy === 'Title'" :direction="$sortDirection" wire:click="sort('Title')">{{ __('app.title') }}</flux:table.column>
+                <flux:table.column>{{ __('app.irancode') }}</flux:table.column>
+                <flux:table.column>{{ __('app.grouping') }}</flux:table.column>
+                @can('sales_item_stock_summary')
+                    <flux:table.column>{{ __('app.stock') }}</flux:table.column>
+                @endcan
+            </flux:table.columns>
+
+            <flux:table.rows>
+                @forelse ($this->items as $item)
+                    <flux:table.row :key="$item->ItemID">
+                        @can('sales_item_cluster_create')
+                            <flux:table.cell>
+                                <flux:checkbox
+                                    size="sm"
+                                    :checked="in_array((int) $item->ItemID, array_map('intval', $selectedItemIds), true)"
+                                    wire:change="toggleItem({{ (int) $item->ItemID }})"
+                                />
+                            </flux:table.cell>
+                        @endcan
                         <flux:table.cell>
-                            <flux:checkbox
-                                size="sm"
-                                :checked="in_array((int) $item->ItemID, array_map('intval', $selectedItemIds), true)"
-                                wire:change="toggleItem({{ (int) $item->ItemID }})"
-                            />
+                            @if($item->image)
+                                <img src="data:image/jpeg;base64,{{ base64_encode($item->image->Thumbnail) }}" class="w-10 h-10 rounded shadow-sm" alt="">
+                            @else
+                                <div class="w-10 h-10 bg-zinc-100 dark:bg-zinc-800 rounded flex items-center justify-center">
+                                    <flux:icon name="photo" class="text-zinc-400" />
+                                </div>
+                            @endif
                         </flux:table.cell>
-                    @endcan
-                    <flux:table.cell>
-                        @if($item->image)
-                            <img src="data:image/jpeg;base64,{{ base64_encode($item->image->Thumbnail) }}" class="w-10 h-10 rounded shadow-sm" alt="">
-                        @else
-                            <div class="w-10 h-10 bg-zinc-100 dark:bg-zinc-800 rounded flex items-center justify-center">
-                                <flux:icon name="photo" class="text-zinc-400" />
+                        <flux:table.cell class="w-1 whitespace-nowrap">
+                            <div class="flex items-center gap-1">
+                                @can('sales_invoice_create')
+                                    <flux:tooltip content="{{ __('app.send_to_temporary_invoice') }}">
+                                        <flux:button size="xs" variant="primary" color="teal" icon="file-text" icon:variant="outline" wire:click="sendToTemporaryInvoice({{ $item->ItemID }})" />
+                                    </flux:tooltip>
+                                @endcan
+                                @can('sales_item_view')
+                                    <flux:tooltip content="{{ __('app.view') }}">
+                                        <flux:button size="xs" variant="primary" color="sky" icon="eye" icon:variant="outline" href="{{ route('panels.sale.item.view', $item->ItemID) }}" wire:navigate />
+                                    </flux:tooltip>
+                                @endcan
+                                @can('sales_item_image')
+                                    <flux:tooltip content="{{ __('app.warehouse_item_upload_image') }}">
+                                        <flux:button size="xs" variant="primary" color="violet" icon="image" icon:variant="outline" wire:click="$dispatch('panels.sale.item.upload-image.assign-data', { id: '{{ $item->ItemID }}' })" />
+                                    </flux:tooltip>
+                                @endcan
+                                @can('sales_item_site_edit')
+                                    <flux:tooltip content="{{ __('app.website_edit') }}">
+                                        <flux:button size="xs" variant="primary" color="rose" icon="globe-alt" icon:variant="outline" wire:click="$dispatch('panels.sale.item-price.edit-site.assign-data', { id: '{{ $item->ItemID }}' })" />
+                                    </flux:tooltip>
+                                @endcan
+                                @can('sales_item_fetchers')
+                                    <flux:tooltip content="{{ __('app.fetchers') }}">
+                                        <flux:button size="xs" variant="primary" color="amber" icon="arrow-down-tray" icon:variant="outline" wire:click="$dispatch('panels.sale.item-price.fetchers.assign-data', { id: '{{ $item->ItemID }}' })" />
+                                    </flux:tooltip>
+                                @endcan
+                                @if ($siteCodeFilter === 'exceptions')
+                                    @can('sales_item_site_edit')
+                                        <flux:tooltip content="{{ __('app.restore_to_site_calculations') }}">
+                                            <flux:button size="xs" variant="primary" color="emerald" icon="rotate-ccw" icon:variant="outline" wire:click="restoreSiteExclusion({{ $item->ItemID }})" wire:confirm="{{ __('app.are_you_sure') }}" />
+                                        </flux:tooltip>
+                                    @endcan
+                                @endif
                             </div>
-                        @endif
-                    </flux:table.cell>
-                    <flux:table.cell class="w-1 whitespace-nowrap">
-                        <div class="flex items-center gap-1">
-                            @can('sales_invoice_create')
-                                <flux:tooltip content="{{ __('app.send_to_temporary_invoice') }}">
-                                    <flux:button size="xs" variant="primary" color="teal" icon="file-text" icon:variant="outline" wire:click="sendToTemporaryInvoice({{ $item->ItemID }})" />
-                                </flux:tooltip>
-                            @endcan
-                            @can('sales_item_view')
-                                <flux:tooltip content="{{ __('app.view') }}">
-                                    <flux:button size="xs" variant="primary" color="sky" icon="eye" icon:variant="outline" href="{{ route('panels.sale.item.view', $item->ItemID) }}" wire:navigate />
-                                </flux:tooltip>
-                            @endcan
-                            @can('sales_item_image')
-                                <flux:tooltip content="{{ __('app.warehouse_item_upload_image') }}">
-                                    <flux:button size="xs" variant="primary" color="violet" icon="image" icon:variant="outline" wire:click="$dispatch('panels.sale.item.upload-image.assign-data', { id: '{{ $item->ItemID }}' })" />
-                                </flux:tooltip>
-                            @endcan
-                            @can('sales_item_site_edit')
-                                <flux:tooltip content="{{ __('app.website_edit') }}">
-                                    <flux:button size="xs" variant="primary" color="rose" icon="globe-alt" icon:variant="outline" wire:click="$dispatch('panels.sale.item-price.edit-site.assign-data', { id: '{{ $item->ItemID }}' })" />
-                                </flux:tooltip>
-                            @endcan
-                            @can('sales_item_fetchers')
-                                <flux:tooltip content="{{ __('app.fetchers') }}">
-                                    <flux:button size="xs" variant="primary" color="amber" icon="arrow-down-tray" icon:variant="outline" wire:click="$dispatch('panels.sale.item-price.fetchers.assign-data', { id: '{{ $item->ItemID }}' })" />
-                                </flux:tooltip>
-                            @endcan
-                        </div>
-                    </flux:table.cell>
-                    <flux:table.cell class="whitespace-nowrap">{{ $item->Code }}</flux:table.cell>
-                    <flux:table.cell>
-                        <a href="{{ route('panels.sale.item.view', $item->ItemID) }}" wire:navigate class="font-medium text-sky-600 hover:underline dark:text-sky-400">
-                            {{ $item->Title }}
-                        </a>
-                    </flux:table.cell>
-                    <flux:table.cell>
-                        @if ($item->hasSiteCode())
-                            <span class="break-all font-medium">{{ trim((string) $item->IranCode) }}</span>
-                        @else
-                            <flux:badge color="rose" size="sm">{{ __('app.warehouse_item_site_code_badge_missing') }}</flux:badge>
-                        @endif
-                    </flux:table.cell>
-                    <flux:table.cell>{{ $item->grouping->Title ?? '-' }}</flux:table.cell>
-                    @can('sales_item_stock_summary')
-                        <flux:table.cell class="tabular-nums">{{ number_format((float) ($item->stock_quantity ?? 0)) }}</flux:table.cell>
-                    @endcan
-                </flux:table.row>
-            @empty
-                <flux:table.row>
-                    <flux:table.cell colspan="9" class="text-center text-zinc-500">{{ __('app.no_results') }}</flux:table.cell>
-                </flux:table.row>
-            @endforelse
-        </flux:table.rows>
-    </flux:table>
+                        </flux:table.cell>
+                        <flux:table.cell class="whitespace-nowrap">{{ $item->Code }}</flux:table.cell>
+                        <flux:table.cell>
+                            <a href="{{ route('panels.sale.item.view', $item->ItemID) }}" wire:navigate class="font-medium text-sky-600 hover:underline dark:text-sky-400">
+                                {{ $item->Title }}
+                            </a>
+                        </flux:table.cell>
+                        <flux:table.cell>
+                            @if ($item->hasSiteCode())
+                                <span class="break-all font-medium">{{ trim((string) $item->IranCode) }}</span>
+                            @else
+                                <flux:badge color="rose" size="sm">{{ __('app.warehouse_item_site_code_badge_missing') }}</flux:badge>
+                            @endif
+                        </flux:table.cell>
+                        <flux:table.cell>{{ $item->grouping->Title ?? '-' }}</flux:table.cell>
+                        @can('sales_item_stock_summary')
+                            <flux:table.cell class="tabular-nums">{{ number_format((float) ($item->stock_quantity ?? 0)) }}</flux:table.cell>
+                        @endcan
+                    </flux:table.row>
+                @empty
+                    <flux:table.row>
+                        <flux:table.cell colspan="9" class="text-center text-zinc-500">{{ __('app.no_results') }}</flux:table.cell>
+                    </flux:table.row>
+                @endforelse
+            </flux:table.rows>
+        </flux:table>
+    @endif
 </div>

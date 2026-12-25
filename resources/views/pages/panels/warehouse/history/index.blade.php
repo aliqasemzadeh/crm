@@ -154,7 +154,7 @@ new #[Layout('layouts::panels.warehouse')] class extends Component
             'out_of_stock' => $query->whereRaw("{$sql} <= 0", [$fiscalYearRef]),
             'low_stock' => $query->whereRaw("{$sql} > 0 AND {$sql} < ?", [$fiscalYearRef, 10]),
             'without_image' => $query->doesntHave('image'),
-            'without_irancode' => $query->withoutSiteCode(),
+            'without_irancode' => $query->notSiteExcluded()->withoutSiteCode(),
             default => $query->whereInStock($fiscalYearRef),
         };
     }

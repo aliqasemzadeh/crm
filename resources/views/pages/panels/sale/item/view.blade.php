@@ -51,6 +51,13 @@ new #[Layout('layouts.panels.sale')] class extends Component
         $this->item->load('image');
     }
 
+    #[On('panels.sale.item-price.items.refresh')]
+    public function refreshAfterSiteCodeUpdate(): void
+    {
+        $this->item->refresh()->load(['image', 'grouping', 'product', 'creator']);
+        unset($this->sitePrice);
+    }
+
     public function reload(): void
     {
         $this->authorize('sales_item_view');
@@ -202,6 +209,9 @@ new #[Layout('layouts.panels.sale')] class extends Component
                     @if ($item->IranCode)
                         <span class="text-zinc-300 dark:text-zinc-600">|</span>
                         <span>{{ __('app.irancode') }}: <span class="font-medium text-zinc-800 dark:text-zinc-200">{{ $item->IranCode }}</span></span>
+                    @endif
+                    @if ($item->isSiteExcluded())
+                        <flux:badge color="amber" size="sm">{{ __('app.sales_items_site_exclusions') }}</flux:badge>
                     @endif
                 </div>
                 <div class="flex flex-wrap gap-2">
@@ -417,7 +427,11 @@ new #[Layout('layouts.panels.sale')] class extends Component
                 @endif
             </div>
 
-            @if (! $item->IranCode)
+            @if ($item->isSiteExcluded())
+                <flux:callout variant="warning" icon="ban">
+                    {{ __('app.item_should_not_go_to_site') }}
+                </flux:callout>
+            @elseif (! $item->IranCode)
                 <flux:callout variant="warning" icon="triangle-alert">
                     {{ __('app.irancode_not_set') }}
                 </flux:callout>

@@ -4,6 +4,7 @@ namespace App\Models\Sepidar\INV;
 
 use App\Models\Sepidar\FMK\User;
 use App\Models\Sepidar\GNR\Grouping;
+use App\Models\Sepidar\Local\INV\ItemSiteExclusion;
 use App\Models\Sepidar\Local\ItemUsdtPriceStat;
 use App\Models\Sepidar\SLS\InvoiceItem;
 use App\Models\SetareganCo\Product;
@@ -63,6 +64,55 @@ class Item extends Model
     public function hasSiteCode(): bool
     {
         return filled(trim((string) ($this->IranCode ?? '')));
+    }
+
+    /**
+     * @param  Builder<Item>  $query
+     * @return Builder<Item>
+     */
+    public function scopeNotSiteExcluded(Builder $query): Builder
+    {
+        $ids = ItemSiteExclusion::cachedItemRefs();
+
+        if ($ids === []) {
+            return $query;
+        }
+
+        foreach (array_chunk($ids, 1000) as $chunk) {
+            $query->whereNotIn('ItemID', $chunk);
+        }
+
+        return $query;
+    }
+
+    /**
+     * @param  Builder<Item>  $query
+     * @return Builder<Item>
+     */
+    public function scopeSiteExcluded(Builder $query): Builder
+    {
+        $ids = ItemSiteExclusion::cachedItemRefs();
+
+        if ($ids === []) {
+            return $query->whereRaw('1 = 0');
+        }
+
+        return $query->where(function (Builder $inner) use ($ids): void {
+            foreach (array_chunk($ids, 1000) as $index => $chunk) {
+                if ($index === 0) {
+                    $inner->whereIn('ItemID', $chunk);
+
+                    continue;
+                }
+
+                $inner->orWhereIn('ItemID', $chunk);
+            }
+        });
+    }
+
+    public function isSiteExcluded(): bool
+    {
+        return ItemSiteExclusion::isExcluded((int) $this->ItemID);
     }
 
     public function grouping(): BelongsTo
