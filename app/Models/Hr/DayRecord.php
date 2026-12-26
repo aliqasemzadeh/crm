@@ -44,6 +44,8 @@ class DayRecord extends Model
         'type',
         'status',
         'user_note',
+        'attachment_path',
+        'attachment_name',
         'admin_note',
         'reviewed_by',
         'reviewed_at',
@@ -75,6 +77,11 @@ class DayRecord extends Model
     public function isLeave(): bool
     {
         return $this->type === self::TYPE_LEAVE;
+    }
+
+    public function hasAttachment(): bool
+    {
+        return filled($this->attachment_path);
     }
 
     public function isMission(): bool

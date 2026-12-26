@@ -16,6 +16,9 @@ class DayRecordForm extends Form
 
     public string $user_note = '';
 
+    /** @var \Livewire\Features\SupportFileUploads\TemporaryUploadedFile|null */
+    public $attachment = null;
+
     public function rules(): array
     {
         return [
@@ -39,6 +42,12 @@ class DayRecordForm extends Form
             ],
             'type' => ['required', 'in:'.implode(',', DayRecord::TYPES)],
             'user_note' => ['nullable', 'string', 'max:1000'],
+            'attachment' => [
+                $this->type === DayRecord::TYPE_LEAVE ? 'required' : 'nullable',
+                'file',
+                'mimes:jpg,jpeg,png,webp,pdf',
+                'max:5120',
+            ],
         ];
     }
 
@@ -48,6 +57,7 @@ class DayRecordForm extends Form
             'date' => __('app.date'),
             'type' => __('app.type'),
             'user_note' => __('app.description'),
+            'attachment' => __('app.hr_day_record_attachment'),
         ];
     }
 
@@ -56,6 +66,23 @@ class DayRecordForm extends Form
         $this->date = Jalalian::now()->format('Y/m/d');
         $this->type = DayRecord::TYPE_LEAVE;
         $this->user_note = '';
+        $this->attachment = null;
+    }
+
+    /**
+     * Store the uploaded attachment and return [path, originalName] or [null, null].
+     *
+     * @return array{0: ?string, 1: ?string}
+     */
+    public function storeAttachment(int $userId): array
+    {
+        if (! $this->attachment) {
+            return [null, null];
+        }
+
+        $path = $this->attachment->store('hr/day-records/'.$userId, 'local');
+
+        return [$path, $this->attachment->getClientOriginalName()];
     }
 
     public function toDateString(): string

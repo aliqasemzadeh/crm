@@ -7,11 +7,14 @@ use Flux\Flux;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Layout;
 use Livewire\Component;
+use Illuminate\Support\Facades\Storage;
+use Livewire\WithFileUploads;
 use Livewire\WithPagination;
 use Morilog\Jalali\Jalalian;
 
 new #[Layout('layouts.panels.hr')] class extends Component
 {
+    use WithFileUploads;
     use WithPagination;
 
     public DayRecordForm $form;
@@ -59,12 +62,16 @@ new #[Layout('layouts.panels.hr')] class extends Component
         $this->form->validate();
         $this->form->assertUniqueForUser((int) auth()->id());
 
+        [$attachmentPath, $attachmentName] = $this->form->storeAttachment((int) auth()->id());
+
         $dayRecord = DayRecord::create([
             'user_id' => auth()->id(),
             'date' => $this->form->toDateString(),
             'type' => $this->form->type,
             'status' => DayRecord::STATUS_PENDING,
             'user_note' => $this->form->user_note ?: null,
+            'attachment_path' => $attachmentPath,
+            'attachment_name' => $attachmentName,
         ]);
 
         $notifier->notifySubmitted($dayRecord);
@@ -75,12 +82,28 @@ new #[Layout('layouts.panels.hr')] class extends Component
         Flux::toast(__('app.hr_day_record_created'));
     }
 
+    public function downloadAttachment(int $id)
+    {
+        $dayRecord = DayRecord::query()
+            ->where('user_id', auth()->id())
+            ->whereNotNull('attachment_path')
+            ->findOrFail($id);
+
+        abort_unless(Storage::disk('local')->exists($dayRecord->attachment_path), 404);
+
+        return Storage::disk('local')->download($dayRecord->attachment_path, $dayRecord->attachment_name ?: basename($dayRecord->attachment_path));
+    }
+
     public function delete(int $id): void
     {
         $dayRecord = DayRecord::query()
             ->where('user_id', auth()->id())
             ->where('status', DayRecord::STATUS_PENDING)
             ->findOrFail($id);
+
+        if ($dayRecord->attachment_path) {
+            Storage::disk('local')->delete($dayRecord->attachment_path);
+        }
 
         $dayRecord->delete();
 
@@ -177,6 +200,11 @@ new #[Layout('layouts.panels.hr')] class extends Component
                         {{ $dayRecord->user_note ? \Illuminate\Support\Str::limit($dayRecord->user_note, 60) : '—' }}
                     </flux:table.cell>
                     <flux:table.cell class="text-end whitespace-nowrap">
+                        @if($dayRecord->hasAttachment())
+                            <flux:tooltip content="{{ __('app.hr_day_record_attachment') }}">
+                                <flux:button size="xs" variant="subtle" icon="paper-clip" wire:click="downloadAttachment({{ $dayRecord->id }})" />
+                            </flux:tooltip>
+                        @endif
                         @if($dayRecord->isPending())
                             <flux:tooltip content="{{ __('app.delete') }}">
                                 <flux:button
@@ -206,7 +234,7 @@ new #[Layout('layouts.panels.hr')] class extends Component
         <form wire:submit="save" class="space-y-4">
             <flux:heading size="lg">{{ __('app.hr_day_record_create') }}</flux:heading>
 
-            <flux:select wire:model="form.type" :label="__('app.type')" searchable>
+            <flux:select wire:model.live="form.type" :label="__('app.type')" searchable>
                 <flux:select.option value="leave">{{ __('app.hr_day_record_type_leave') }}</flux:select.option>
                 <flux:select.option value="mission">{{ __('app.hr_day_record_type_mission') }}</flux:select.option>
             </flux:select>
@@ -218,7 +246,19 @@ new #[Layout('layouts.panels.hr')] class extends Component
             <flux:textarea wire:model="form.user_note" :label="__('app.description')" rows="3" />
             <flux:error name="form.user_note" />
 
-            <flux:button type="submit" variant="primary" color="orange" class="w-full">
+            <div>
+                <flux:input
+                    type="file"
+                    wire:model="form.attachment"
+                    accept=".jpg,.jpeg,.png,.webp,.pdf"
+                    :label="__('app.hr_day_record_attachment')"
+                    :description="$form->type === 'leave' ? __('app.hr_day_record_attachment_required_hint') : __('app.hr_day_record_attachment_optional_hint')"
+                />
+                <div wire:loading wire:target="form.attachment" class="mt-1 text-xs text-zinc-500">{{ __('app.uploading') }}</div>
+                <flux:error name="form.attachment" />
+            </div>
+
+            <flux:button type="submit" variant="primary" color="orange" class="w-full" wire:loading.attr="disabled" wire:target="form.attachment,save">
                 {{ __('app.save') }}
             </flux:button>
         </form>

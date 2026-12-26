@@ -140,7 +140,8 @@ new #[Layout('layouts.panels.hr')] class extends Component
             'category' => $this->form->category,
             'is_manual' => true,
             'recorded_at' => $recordedAt,
-            'is_device_approved' => true,
+            'is_device_approved' => false,
+            'status' => Record::STATUS_PENDING,
         ]);
 
         SendAttendanceWelcomeBaleJob::dispatch($record->id);
@@ -207,6 +208,7 @@ new #[Layout('layouts.panels.hr')] class extends Component
             'is_manual' => false,
             'recorded_at' => $recordedAt,
             'is_device_approved' => (bool) ($device->is_approved ?? false),
+            'status' => ($device->is_approved ?? false) ? Record::STATUS_APPROVED : Record::STATUS_PENDING,
         ]);
 
         SendAttendanceWelcomeBaleJob::dispatch($record->id);
