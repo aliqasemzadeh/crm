@@ -33,6 +33,9 @@ return [
     'artisan_command_executed' => 'دستور با موفقیت اجرا شد.',
     'artisan_command_failed' => 'اجرای دستور با خطا مواجه شد.',
     'system_action_logs' => 'تاریخچه عملیات سیستم',
+    'delete_all_system_action_logs' => 'حذف همه لاگ‌ها',
+    'confirm_delete_all_system_action_logs' => 'آیا از حذف همه لاگ‌ها اطمینان دارید؟ این عمل غیرقابل بازگشت است.',
+    'system_action_logs_deleted' => 'همه لاگ‌ها با موفقیت حذف شد.',
     'system_action_log_status' => [
         'pending' => 'در انتظار',
         'running' => 'در حال اجرا',

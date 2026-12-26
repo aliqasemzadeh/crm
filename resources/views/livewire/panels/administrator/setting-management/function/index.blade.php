@@ -301,16 +301,29 @@
         <flux:card class="space-y-4">
             <div class="flex items-center justify-between gap-3">
                 <flux:heading size="lg">{{ __('app.system_action_logs') }}</flux:heading>
-                <flux:tooltip content="{{ __('app.refresh') }}">
-                    <flux:button
-                        size="xs"
-                        variant="primary"
-                        color="sky"
-                        icon="refresh-cw"
-                        icon:variant="outline"
-                        wire:click="$refresh"
-                    />
-                </flux:tooltip>
+                <div class="flex items-center gap-2">
+                    <flux:tooltip content="{{ __('app.delete_all_system_action_logs') }}">
+                        <flux:button
+                            size="xs"
+                            variant="primary"
+                            color="red"
+                            icon="trash"
+                            icon:variant="outline"
+                            wire:click="deleteAllActionLogs"
+                            wire:confirm="{{ __('app.confirm_delete_all_system_action_logs') }}"
+                        />
+                    </flux:tooltip>
+                    <flux:tooltip content="{{ __('app.refresh') }}">
+                        <flux:button
+                            size="xs"
+                            variant="primary"
+                            color="sky"
+                            icon="refresh-cw"
+                            icon:variant="outline"
+                            wire:click="$refresh"
+                        />
+                    </flux:tooltip>
+                </div>
             </div>
 
             <flux:table :paginate="$this->actionLogs">

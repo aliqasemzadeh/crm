@@ -337,6 +337,16 @@ class Index extends Component
             ->paginate(10);
     }
 
+    public function deleteAllActionLogs(): void
+    {
+        SystemActionLog::query()->delete();
+
+        $this->resetPage();
+        unset($this->actionLogs);
+
+        Flux::toast(__('app.system_action_logs_deleted'));
+    }
+
     /**
      * @param  list<string>  $commands
      */
