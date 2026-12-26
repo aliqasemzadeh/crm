@@ -8,9 +8,9 @@ use Illuminate\Support\Facades\Log;
 
 class AttendanceAlertCommand extends Command
 {
-    protected $signature = 'app:hr:attendance-alert-command {phase : reminder|absent}';
+    protected $signature = 'app:hr:attendance-alert-command {phase : reminder|absent|clock_out}';
 
-    protected $description = 'Send Bale clock-in reminder (08:45) or absent notice (09:15) to users with a Bale code';
+    protected $description = 'Send Bale clock-in reminder (08:45), absent notice (09:15) or clock-out reminder (Thu 14:30 / other days 18:30) to users with a Bale code';
 
     public function handle(AttendanceAlertService $service): int
     {

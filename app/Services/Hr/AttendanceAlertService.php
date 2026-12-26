@@ -16,9 +16,12 @@ class AttendanceAlertService
 
     public const PHASE_ABSENT = 'absent';
 
+    public const PHASE_CLOCK_OUT = 'clock_out';
+
     public const PHASES = [
         self::PHASE_REMINDER,
         self::PHASE_ABSENT,
+        self::PHASE_CLOCK_OUT,
     ];
 
     public function __construct(
@@ -40,16 +43,24 @@ class AttendanceAlertService
      */
     public function sendPhase(string $phase): int
     {
-        $excluded = $this->userIdsWithTodayRecord();
+        $isClockOut = $phase === self::PHASE_CLOCK_OUT;
+        $excluded = $isClockOut ? [] : $this->userIdsWithTodayRecord();
+        $included = $isClockOut ? $this->userIdsMissingClockOut() : [];
         $url = route('panels.hr.attendance.index');
-        $key = $phase === self::PHASE_ABSENT
-            ? 'app.hr_attendance_absent_bale_message'
-            : 'app.hr_attendance_clock_in_reminder_bale_message';
+        $key = match ($phase) {
+            self::PHASE_ABSENT => 'app.hr_attendance_absent_bale_message',
+            self::PHASE_CLOCK_OUT => 'app.hr_attendance_clock_out_reminder_bale_message',
+            default => 'app.hr_attendance_clock_in_reminder_bale_message',
+        };
+
+        if ($isClockOut && $included === []) {
+            return 0;
+        }
 
         $sent = 0;
 
-        $this->recipients()->each(function (User $user) use ($excluded, $key, $url, $phase, &$sent): void {
-            if (in_array($user->id, $excluded, true)) {
+        $this->recipients()->each(function (User $user) use ($excluded, $included, $isClockOut, $key, $url, $phase, &$sent): void {
+            if ($isClockOut ? ! in_array($user->id, $included, true) : in_array($user->id, $excluded, true)) {
                 return;
             }
 
@@ -149,6 +160,39 @@ class AttendanceAlertService
             ->all();
 
         return array_values(array_unique([...$fromPunches, ...$fromDayRecords]));
+    }
+
+    /**
+     * Users who clocked in today (work, not rejected) but whose last punch today is not a clock-out,
+     * excluding users covered by a leave/mission day record today.
+     *
+     * @return array<int, int>
+     */
+    public function userIdsMissingClockOut(): array
+    {
+        $covered = DayRecord::query()
+            ->whereDate('date', today())
+            ->whereIn('status', [DayRecord::STATUS_PENDING, DayRecord::STATUS_APPROVED])
+            ->distinct()
+            ->pluck('user_id')
+            ->map(fn ($id) => (int) $id)
+            ->all();
+
+        return Record::query()
+            ->whereDate('recorded_at', today())
+            ->where('category', Record::CATEGORY_WORK)
+            ->where('status', '!=', Record::STATUS_REJECTED)
+            ->whereIn('type', ['clock_in', 'clock_out'])
+            ->orderBy('recorded_at')
+            ->orderBy('id')
+            ->get(['id', 'user_id', 'type', 'recorded_at'])
+            ->groupBy('user_id')
+            ->filter(fn ($records) => $records->last()->type === 'clock_in')
+            ->keys()
+            ->map(fn ($id) => (int) $id)
+            ->reject(fn (int $id) => in_array($id, $covered, true))
+            ->values()
+            ->all();
     }
 
     private function markOnce(string $cacheKey): bool

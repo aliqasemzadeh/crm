@@ -5,6 +5,7 @@ use App\Models\Hr\DayRecord;
 use App\Models\Hr\Record;
 use App\Models\User;
 use App\Services\Hr\DayRecordBaleNotifier;
+use App\Services\Hr\WorkDeficitCalculator;
 use Flux\Flux;
 use Illuminate\Support\Facades\Storage;
 use Livewire\Attributes\Computed;
@@ -80,6 +81,8 @@ new #[Layout('layouts.panels.hr')] class extends Component
             $this->dayRecords,
             $this->dailyReport,
             $this->totalHours,
+            $this->workDeficit,
+            $this->monthDeficit,
             $this->pendingRecords,
             $this->pendingDayRecords,
         );
@@ -230,6 +233,7 @@ new #[Layout('layouts.panels.hr')] class extends Component
 
             $hours = floor($totalMinutes / 60);
             $minutes = $totalMinutes % 60;
+            $deficitMinutes = app(WorkDeficitCalculator::class)->dayDeficitMinutes($carbon, $dayPunchRecords, $dayRecord);
 
             return [$date => (object) [
                 'date' => $date,
@@ -240,6 +244,8 @@ new #[Layout('layouts.panels.hr')] class extends Component
                 'day_record' => $dayRecord,
                 'total_hours' => sprintf('%d:%02d', $hours, $minutes),
                 'total_minutes' => $totalMinutes,
+                'deficit_minutes' => $deficitMinutes,
+                'deficit' => WorkDeficitCalculator::format($deficitMinutes),
             ]];
         });
     }
@@ -252,6 +258,39 @@ new #[Layout('layouts.panels.hr')] class extends Component
         $minutes = $totalMinutes % 60;
 
         return sprintf('%d:%02d', $hours, $minutes);
+    }
+
+    /**
+     * کسر کار در بازه انتخاب‌شده (شامل روزهای بدون تردد).
+     */
+    #[Computed]
+    public function workDeficit(): string
+    {
+        if (! $this->userId || ! $this->selectedUser) {
+            return '0:00';
+        }
+
+        $from = $this->dateStart ? Jalalian::fromFormat('Y/m/d', $this->dateStart)->toCarbon() : null;
+        $to = $this->dateEnd ? Jalalian::fromFormat('Y/m/d', $this->dateEnd)->toCarbon() : null;
+
+        return WorkDeficitCalculator::format(
+            app(WorkDeficitCalculator::class)->rangeDeficitMinutes($this->userId, $from, $to)
+        );
+    }
+
+    /**
+     * کسر کار تجمعی از ابتدای ماه شمسی جاری تا امروز.
+     */
+    #[Computed]
+    public function monthDeficit(): string
+    {
+        if (! $this->userId || ! $this->selectedUser) {
+            return '0:00';
+        }
+
+        return WorkDeficitCalculator::format(
+            app(WorkDeficitCalculator::class)->rangeDeficitMinutes($this->userId)
+        );
     }
 
     public function approveDayRecord(int $id, DayRecordBaleNotifier $notifier): void
@@ -548,6 +587,14 @@ new #[Layout('layouts.panels.hr')] class extends Component
                     <span class="font-bold">{{ __('app.total_hours') }}:</span>
                     <flux:badge color="blue" size="lg">{{ $this->totalHours }}</flux:badge>
                 </div>
+                <div class="flex justify-between items-center mt-2">
+                    <span class="font-bold">{{ __('app.hr_work_deficit') }}:</span>
+                    <flux:badge color="red" size="lg">{{ $this->workDeficit }}</flux:badge>
+                </div>
+                <div class="flex justify-between items-center mt-2">
+                    <span class="font-bold">{{ __('app.hr_work_deficit_month') }}:</span>
+                    <flux:badge color="red" size="lg">{{ $this->monthDeficit }}</flux:badge>
+                </div>
             </flux:card>
 
             <flux:card>
@@ -604,6 +651,11 @@ new #[Layout('layouts.panels.hr')] class extends Component
                                 </flux:table.cell>
                                 <flux:table.cell class="text-end whitespace-nowrap">
                                     <flux:badge color="sky" size="sm">{{ $day->total_hours }}</flux:badge>
+                                    @if($day->deficit_minutes > 0)
+                                        <flux:tooltip content="{{ __('app.hr_work_deficit') }}">
+                                            <flux:badge color="red" size="sm">-{{ $day->deficit }}</flux:badge>
+                                        </flux:tooltip>
+                                    @endif
                                 </flux:table.cell>
                             </flux:table.row>
 
