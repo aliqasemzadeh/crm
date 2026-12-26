@@ -11,16 +11,25 @@ use Illuminate\Support\Collection;
 use Morilog\Jalali\Jalalian;
 
 /**
- * محاسبه کسر کار: هر بخشی از ساعت رسمی (۰۸:۰۰ تا ۱۷:۰۰، پنجشنبه تا ۱۳:۰۰)
+ * محاسبه کسر کار: هر بخشی از ساعت رسمی (پیش‌فرض ۰۹:۰۰ تا ۱۸:۰۰، پنجشنبه تا ۱۴:۰۰؛ از config/hr.php)
  * که با حضور، مرخصی یا مأموریت پوشش داده نشده باشد کسر کار است.
  */
 class WorkDeficitCalculator
 {
-    public const OFFICIAL_START = '08:00';
+    public static function officialStart(): string
+    {
+        return (string) config('hr.work_start', '09:00');
+    }
 
-    public const OFFICIAL_END = '17:00';
+    public static function officialEnd(): string
+    {
+        return (string) config('hr.work_end', '18:00');
+    }
 
-    public const THURSDAY_END = '13:00';
+    public static function thursdayEnd(): string
+    {
+        return (string) config('hr.thursday_end', '14:00');
+    }
 
     /**
      * @return array{0: Carbon, 1: Carbon}|null
@@ -33,8 +42,8 @@ class WorkDeficitCalculator
             return null;
         }
 
-        $start = $day->copy()->setTimeFromTimeString(self::OFFICIAL_START);
-        $end = $day->copy()->setTimeFromTimeString($day->isThursday() ? self::THURSDAY_END : self::OFFICIAL_END);
+        $start = $day->copy()->setTimeFromTimeString(self::officialStart());
+        $end = $day->copy()->setTimeFromTimeString($day->isThursday() ? self::thursdayEnd() : self::officialEnd());
 
         return [$start, $end];
     }
