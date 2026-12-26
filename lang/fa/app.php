@@ -350,6 +350,7 @@ return [
     'save' => 'ذخیره',
     'are_you_sure' => 'آیا از انجام این عملیات اطمینان دارید؟',
     'crm_follow_up_description' => 'مدیریت و ثبت گزارش تماس‌ها و پیگیری‌های مشتریان.',
+    'crm_follow_up_created_bale_message' => ":name عزیز\nدر لیست شما :count مشتری برای پیگیری ایجاد شده است.\nمشاهده: :url",
 
     'cash_back_rule' => 'قاعده کش‌بک',
     'cash_back_rules' => 'قواعد کش‌بک',
@@ -468,7 +469,7 @@ return [
         'admin_title' => 'مدیریت بررسی‌ها',
         'run_command' => 'اجرای ایجاد بررسی روزانه',
         'command_executed' => 'دستور ایجاد بررسی روزانه با موفقیت اجرا شد.',
-        'sms_message' => "[:website_title]\nانبار دار عزیز\nفرایند بررسی روزانه کالا برای شما ایجاد شد.\nجهت تکمیل اطلاعات وارد لینک زیر شوید:\n:link",
+        'bale_message' => "[:website_title]\nانباردار عزیز\nفرایند بررسی روزانه کالا برای شما ایجاد شد.\nجهت تکمیل اطلاعات وارد لینک زیر شوید:\n:link",
     ],
 
     // Tables / Common labels
@@ -1919,7 +1920,7 @@ return [
             'cannot_edit_locked' => 'این وظیفه قفل شده است و فقط مدیر قفل‌کننده یا ادمین می‌تواند آن را ویرایش کند.',
             'assigned' => 'کاربر با موفقیت اختصاص یافت.',
             'unassigned' => 'کاربر با موفقیت حذف شد.',
-            'recurring_created_sms' => ':name عزیز، فعالیت با عنوان :title اضافه شد.',
+            'recurring_created_bale' => ":name عزیز، فعالیت با عنوان :title اضافه شد.\nمیزکار: :url",
         ],
         'assign_users' => 'تخصیص کاربران',
         'assign_users_description' => 'کاربران را جستجو کرده و به این وظیفه اختصاص دهید.',

@@ -2,7 +2,7 @@
 
 namespace App\Console\Commands\Warehouse;
 
-use App\Jobs\Notification\SendSmsMessageJob;
+use App\Jobs\Notification\BaleSendMessageJob;
 use App\Models\Calender\Day;
 use App\Models\Sepidar\INV\Item;
 use App\Models\Sepidar\INV\ItemStockSummary;
@@ -98,18 +98,18 @@ class DayCheckCreationCommand extends Command
 
             $this->info("Created DayCheck for user: {$user->name} with ".count($itemIds).' items.');
 
-            if (! empty($user->mobile)) {
+            if (filled($user->bale_code)) {
                 $link = route('panels.warehouse.check.index');
-                $text = __('app.day_check.sms_message', [
+                $text = __('app.day_check.bale_message', [
                     'website_title' => __('app.website_title'),
                     'link' => $link,
                 ]);
 
-                SendSmsMessageJob::dispatch($user->mobile, $text);
+                BaleSendMessageJob::dispatch($text, 'crm', (string) $user->bale_code);
 
-                $this->info("SMS dispatched for user: {$user->name}");
+                $this->info("Bale message dispatched for user: {$user->name}");
             } else {
-                $this->warn("No mobile number for user: {$user->name}");
+                $this->warn("No Bale code for user: {$user->name}");
             }
         }
 

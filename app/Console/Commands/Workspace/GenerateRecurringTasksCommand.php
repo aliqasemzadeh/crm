@@ -2,13 +2,14 @@
 
 namespace App\Console\Commands\Workspace;
 
-use App\Jobs\Notification\SendSmsMessageJob;
+use App\Jobs\Notification\BaleSendMessageJob;
 use App\Models\Calender\Day;
 use App\Models\Workspace\Task;
 use App\Models\Workspace\TaskChecklist;
 use Carbon\Carbon;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Log;
+use Morilog\Jalali\Jalalian;
 
 class GenerateRecurringTasksCommand extends Command
 {
@@ -21,6 +22,7 @@ class GenerateRecurringTasksCommand extends Command
         Log::info('Command app:workspace:generate-recurring-tasks started.');
         if (Day::isNonWorkingDay()) {
             $this->info('Today is a non-working day (Friday or holiday). Skipping command execution.');
+
             return self::SUCCESS;
         }
 
@@ -44,11 +46,11 @@ class GenerateRecurringTasksCommand extends Command
             $dueAt = $dayStart->copy()->setTime(23, 55);
 
             // Update title with Jalali date and remove old dates
-            $jalaliDate = \Morilog\Jalali\Jalalian::fromDateTime($nextDay)->format('Y/m/d');
+            $jalaliDate = Jalalian::fromDateTime($nextDay)->format('Y/m/d');
             $newTitle = $template->title;
             // Remove pattern: "تاریخ:YYYY/MM/DD" or "تاریخ: YYYY/MM/DD"
             $newTitle = preg_replace('/تاریخ:\s*\d{4}\/\d{2}\/\d{2}/u', '', $newTitle);
-            $newTitle = trim($newTitle) . ' ' . "تاریخ:$jalaliDate";
+            $newTitle = trim($newTitle).' '."تاریخ:$jalaliDate";
 
             $task = Task::create([
                 'title' => $newTitle,
@@ -107,16 +109,21 @@ class GenerateRecurringTasksCommand extends Command
                 TaskChecklist::query()->insert($rows);
             }
 
+            $workspaceUrl = route('panels.workspace.dashboard.index');
+
             foreach ($task->assignees as $assignee) {
-                if (blank($assignee->mobile)) {
+                if (blank($assignee->bale_code)) {
                     continue;
                 }
-                SendSmsMessageJob::dispatch(
-                    $assignee->mobile,
-                    __('app.task.notifications.recurring_created_sms', [
+
+                BaleSendMessageJob::dispatch(
+                    __('app.task.notifications.recurring_created_bale', [
                         'name' => $assignee->name,
                         'title' => $task->title,
-                    ])
+                        'url' => $workspaceUrl,
+                    ]),
+                    'crm',
+                    (string) $assignee->bale_code,
                 );
             }
 
@@ -128,6 +135,7 @@ class GenerateRecurringTasksCommand extends Command
         }
 
         Log::info('Command app:workspace:generate-recurring-tasks finished.');
+
         return self::SUCCESS;
     }
 

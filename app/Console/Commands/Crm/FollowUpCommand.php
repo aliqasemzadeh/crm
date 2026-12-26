@@ -3,7 +3,7 @@
 namespace App\Console\Commands\Crm;
 
 use App\Enums\FollowUpStatusEnum;
-use App\Jobs\Notification\SendSmsMessageJob;
+use App\Jobs\Notification\BaleSendMessageJob;
 use App\Models\Crm\FollowUp;
 use App\Models\User;
 use Illuminate\Console\Command;
@@ -93,10 +93,17 @@ class FollowUpCommand extends Command
 
             if ($count >= 10) {
                 $user = $salespeople->firstWhere('id', $agentId) ?? User::find($agentId);
-                if ($user && $user->mobile) {
-                    $message = "در لیست شما {$count} مشتری برای پیگیری ایجاد شده است.";
-                    dispatch(new SendSmsMessageJob($user->mobile, $message));
-                    $this->info("SMS notification sent to agent ID: {$agentId}");
+                if ($user && filled($user->bale_code)) {
+                    BaleSendMessageJob::dispatch(
+                        __('app.crm_follow_up_created_bale_message', [
+                            'name' => $user->name,
+                            'count' => $count,
+                            'url' => route('panels.crm.follow-up.index'),
+                        ]),
+                        'crm',
+                        (string) $user->bale_code,
+                    );
+                    $this->info("Bale notification sent to agent ID: {$agentId}");
                 }
             }
         }
