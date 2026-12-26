@@ -2671,4 +2671,10 @@ return [
     'item_sales_action_edit_description' => 'اطلاعات این اقدام فروش را ویرایش کنید.',
     'item_sales_actions_empty' => 'هنوز اقدام فروشی برای این کالا ثبت نشده است.',
     'item_sales_action_search_placeholder' => 'جستجو در عنوان یا لینک...',
+    'hr_day_record_attachment' => 'فایل پیوست (مدرک)',
+    'hr_day_record_attachment_required_hint' => 'بارگذاری مدرک برای مرخصی و مأموریت الزامی است (jpg، png، webp یا pdf، حداکثر ۵ مگابایت).',
+    'hr_day_record_attachment_optional_hint' => 'بارگذاری مدرک اختیاری است (jpg، png، webp یا pdf، حداکثر ۵ مگابایت).',
+    'hr_day_record_attachment_required_for_approval' => 'بدون فایل پیوست امکان تأیید این درخواست وجود ندارد.',
+    'hr_record_approved' => 'تردد تأیید شد.',
+    'hr_record_rejected' => 'تردد رد شد.',
 ];

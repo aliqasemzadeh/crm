@@ -3,6 +3,7 @@
 use App\Models\Calender\Day;
 use App\Models\Hr\DayRecord;
 use App\Models\Hr\Record;
+use Illuminate\Support\Facades\Storage;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Layout;
 use Livewire\Component;
@@ -37,7 +38,7 @@ new #[Layout('layouts.panels.hr')] class extends Component
     {
         $query = DayRecord::query()
             ->where('user_id', auth()->id())
-            ->whereIn('status', [DayRecord::STATUS_PENDING, DayRecord::STATUS_APPROVED]);
+            ->whereIn('status', [DayRecord::STATUS_PENDING, DayRecord::STATUS_APPROVED, DayRecord::STATUS_REJECTED]);
 
         if ($this->dateStart) {
             $startGregorian = Jalalian::fromFormat('Y/m/d', $this->dateStart)->toCarbon()->startOfDay();
@@ -80,14 +81,16 @@ new #[Layout('layouts.panels.hr')] class extends Component
 
             $totalMinutes = 0;
             $sorted = $dayPunchRecords->sortBy('recorded_at')->values();
-            for ($i = 0; $i < $sorted->count() - 1; $i += 2) {
+            // ترددهای ردشده در محاسبه ساعت کار لحاظ نمی‌شوند.
+            $counted = $sorted->filter(fn ($r) => ($r->status ?? Record::STATUS_APPROVED) !== Record::STATUS_REJECTED)->values();
+            for ($i = 0; $i < $counted->count() - 1; $i += 2) {
                 if (
-                    $sorted[$i]->type === 'clock_in'
-                    && $sorted[$i + 1]->type === 'clock_out'
-                    && ($sorted[$i]->category ?? 'work') === 'work'
-                    && ($sorted[$i + 1]->category ?? 'work') === 'work'
+                    $counted[$i]->type === 'clock_in'
+                    && $counted[$i + 1]->type === 'clock_out'
+                    && ($counted[$i]->category ?? 'work') === 'work'
+                    && ($counted[$i + 1]->category ?? 'work') === 'work'
                 ) {
-                    $totalMinutes += $sorted[$i]->recorded_at->diffInMinutes($sorted[$i + 1]->recorded_at);
+                    $totalMinutes += $counted[$i]->recorded_at->diffInMinutes($counted[$i + 1]->recorded_at);
                 }
             }
 
@@ -115,6 +118,23 @@ new #[Layout('layouts.panels.hr')] class extends Component
         $minutes = $totalMinutes % 60;
 
         return sprintf('%d:%02d', $hours, $minutes);
+    }
+
+    public function downloadAttachment(int $id)
+    {
+        $dayRecord = DayRecord::query()
+            ->where('user_id', auth()->id())
+            ->findOrFail($id);
+
+        abort_unless(
+            $dayRecord->hasAttachment() && Storage::disk('local')->exists($dayRecord->attachment_path),
+            404
+        );
+
+        return Storage::disk('local')->download(
+            $dayRecord->attachment_path,
+            $dayRecord->attachment_name ?: basename($dayRecord->attachment_path)
+        );
     }
 };
 
@@ -161,13 +181,21 @@ new #[Layout('layouts.panels.hr')] class extends Component
                             @endif
                             @if($day->day_record->status === 'pending')
                                 <flux:badge color="orange" size="sm">{{ __('app.pending_approval') }}</flux:badge>
+                            @elseif($day->day_record->status === 'rejected')
+                                <flux:badge color="red" size="sm">{{ __('app.rejected') }}</flux:badge>
                             @else
                                 <flux:badge color="green" size="sm">{{ __('app.approved') }}</flux:badge>
+                            @endif
+                            @if($day->day_record->hasAttachment())
+                                <flux:button size="xs" variant="subtle" icon="paper-clip" wire:click="downloadAttachment({{ $day->day_record->id }})">{{ __('app.hr_day_record_attachment') }}</flux:button>
                             @endif
                         @endif
                     </div>
                     <flux:badge color="sky">{{ $day->total_hours }}</flux:badge>
                 </div>
+                @if($day->day_record && filled($day->day_record->admin_note))
+                    <p class="text-sm text-zinc-600 mb-2">{{ __('app.admin_note') }}: {{ $day->day_record->admin_note }}</p>
+                @endif
                 @if($day->day_record && $day->records->isEmpty())
                     <p class="text-sm text-zinc-500 mb-2">{{ __('app.hr_day_record_no_punch') }}</p>
                 @endif
@@ -205,10 +233,15 @@ new #[Layout('layouts.panels.hr')] class extends Component
                                     </flux:table.cell>
                                     <flux:table.cell>{{ \Morilog\Jalali\Jalalian::fromDateTime($record->recorded_at)->format('H:i:s') }}</flux:table.cell>
                                     <flux:table.cell>
-                                        @if($record->is_device_approved)
+                                        @if($record->status === 'approved')
                                             <flux:badge color="green" size="sm">{{ __('app.approved') }}</flux:badge>
+                                        @elseif($record->status === 'rejected')
+                                            <flux:badge color="red" size="sm">{{ __('app.rejected') }}</flux:badge>
                                         @else
                                             <flux:badge color="orange" size="sm">{{ __('app.pending_approval') }}</flux:badge>
+                                        @endif
+                                        @if(filled($record->admin_note))
+                                            <div class="text-xs text-zinc-500 mt-1">{{ $record->admin_note }}</div>
                                         @endif
                                     </flux:table.cell>
                                 </flux:table.row>

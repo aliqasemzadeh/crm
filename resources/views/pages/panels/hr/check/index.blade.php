@@ -6,6 +6,7 @@ use App\Models\Hr\Record;
 use App\Models\User;
 use App\Services\Hr\DayRecordBaleNotifier;
 use Flux\Flux;
+use Illuminate\Support\Facades\Storage;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Layout;
 use Livewire\Component;
@@ -40,23 +41,48 @@ new #[Layout('layouts.panels.hr')] class extends Component
             $this->dateStart = $now->getFirstDayOfMonth()->format('Y/m/d');
             $this->dateEnd = $now->getEndDayOfMonth()->format('Y/m/d');
         }
-
-        if ($this->userId && $this->isAdministratorUser($this->userId)) {
-            $this->userId = null;
-        }
     }
 
-    protected function nonAdministratorUsersQuery()
+    /**
+     * همه کاربران (از جمله مدیر سیستم) قابل بررسی هستند.
+     */
+    protected function usersQuery()
     {
-        return User::query()->withoutRole('administrator');
+        return User::query();
     }
 
-    protected function isAdministratorUser(int $userId): bool
+    #[Computed]
+    public function pendingRecords()
     {
-        return User::query()
-            ->whereKey($userId)
-            ->role('administrator')
-            ->exists();
+        return Record::query()
+            ->with(['user', 'device'])
+            ->where('status', Record::STATUS_PENDING)
+            ->orderBy('recorded_at')
+            ->limit(200)
+            ->get();
+    }
+
+    #[Computed]
+    public function pendingDayRecords()
+    {
+        return DayRecord::query()
+            ->with('user')
+            ->where('status', DayRecord::STATUS_PENDING)
+            ->orderBy('date')
+            ->limit(200)
+            ->get();
+    }
+
+    protected function refreshReview(): void
+    {
+        unset(
+            $this->records,
+            $this->dayRecords,
+            $this->dailyReport,
+            $this->totalHours,
+            $this->pendingRecords,
+            $this->pendingDayRecords,
+        );
     }
 
     #[Computed]
@@ -66,13 +92,13 @@ new #[Layout('layouts.panels.hr')] class extends Component
             return null;
         }
 
-        return $this->nonAdministratorUsersQuery()->find($this->userId);
+        return $this->usersQuery()->find($this->userId);
     }
 
     #[Computed]
     public function users()
     {
-        $users = $this->nonAdministratorUsersQuery()
+        $users = $this->usersQuery()
             ->when($this->userSearch !== '', function ($q) {
                 $like = "%{$this->userSearch}%";
                 $q->where(fn ($inner) => $inner
@@ -85,7 +111,7 @@ new #[Layout('layouts.panels.hr')] class extends Component
             ->get();
 
         if ($this->userId && ! $users->contains('id', $this->userId)) {
-            $selected = $this->nonAdministratorUsersQuery()->find($this->userId);
+            $selected = $this->usersQuery()->find($this->userId);
             if ($selected) {
                 $users->prepend($selected);
             }
@@ -189,14 +215,16 @@ new #[Layout('layouts.panels.hr')] class extends Component
 
             $totalMinutes = 0;
             $sorted = $dayPunchRecords->sortBy('recorded_at')->values();
-            for ($i = 0; $i < $sorted->count() - 1; $i += 2) {
+            // ترددهای ردشده در محاسبه ساعت کار لحاظ نمی‌شوند.
+            $counted = $sorted->filter(fn ($r) => ($r->status ?? Record::STATUS_APPROVED) !== Record::STATUS_REJECTED)->values();
+            for ($i = 0; $i < $counted->count() - 1; $i += 2) {
                 if (
-                    $sorted[$i]->type === 'clock_in'
-                    && $sorted[$i + 1]->type === 'clock_out'
-                    && ($sorted[$i]->category ?? 'work') === 'work'
-                    && ($sorted[$i + 1]->category ?? 'work') === 'work'
+                    $counted[$i]->type === 'clock_in'
+                    && $counted[$i + 1]->type === 'clock_out'
+                    && ($counted[$i]->category ?? 'work') === 'work'
+                    && ($counted[$i + 1]->category ?? 'work') === 'work'
                 ) {
-                    $totalMinutes += $sorted[$i]->recorded_at->diffInMinutes($sorted[$i + 1]->recorded_at);
+                    $totalMinutes += $counted[$i]->recorded_at->diffInMinutes($counted[$i + 1]->recorded_at);
                 }
             }
 
@@ -232,8 +260,13 @@ new #[Layout('layouts.panels.hr')] class extends Component
 
         $dayRecord = DayRecord::query()
             ->where('status', DayRecord::STATUS_PENDING)
-            ->whereHas('user', fn ($q) => $q->withoutRole('administrator'))
             ->findOrFail($id);
+
+        if (! $dayRecord->hasAttachment()) {
+            Flux::toast(__('app.hr_day_record_attachment_required_for_approval'), variant: 'danger');
+
+            return;
+        }
 
         $dayRecord->update([
             'status' => DayRecord::STATUS_APPROVED,
@@ -243,7 +276,7 @@ new #[Layout('layouts.panels.hr')] class extends Component
 
         $notifier->notifyApproved($dayRecord);
 
-        unset($this->dayRecords, $this->dailyReport, $this->totalHours);
+        $this->refreshReview();
         Flux::toast(__('app.hr_day_record_approved'));
     }
 
@@ -253,7 +286,6 @@ new #[Layout('layouts.panels.hr')] class extends Component
 
         $dayRecord = DayRecord::query()
             ->where('status', DayRecord::STATUS_PENDING)
-            ->whereHas('user', fn ($q) => $q->withoutRole('administrator'))
             ->findOrFail($id);
 
         $dayRecord->update([
@@ -264,8 +296,61 @@ new #[Layout('layouts.panels.hr')] class extends Component
 
         $notifier->notifyRejected($dayRecord);
 
-        unset($this->dayRecords, $this->dailyReport, $this->totalHours);
+        $this->refreshReview();
         Flux::toast(__('app.hr_day_record_rejected'), variant: 'warning');
+    }
+
+    public function approveRecord(int $id): void
+    {
+        $this->authorize('hr_check_days');
+
+        $record = Record::query()
+            ->where('status', Record::STATUS_PENDING)
+            ->findOrFail($id);
+
+        $record->update([
+            'status' => Record::STATUS_APPROVED,
+            'reviewed_by' => auth()->id(),
+            'reviewed_at' => now(),
+        ]);
+
+        $this->refreshReview();
+        Flux::toast(__('app.hr_record_approved'));
+    }
+
+    public function rejectRecord(int $id): void
+    {
+        $this->authorize('hr_check_days');
+
+        $record = Record::query()
+            ->where('status', Record::STATUS_PENDING)
+            ->findOrFail($id);
+
+        $record->update([
+            'status' => Record::STATUS_REJECTED,
+            'reviewed_by' => auth()->id(),
+            'reviewed_at' => now(),
+        ]);
+
+        $this->refreshReview();
+        Flux::toast(__('app.hr_record_rejected'), variant: 'warning');
+    }
+
+    public function downloadAttachment(int $id)
+    {
+        $this->authorize('hr_check_days');
+
+        $dayRecord = DayRecord::query()->findOrFail($id);
+
+        abort_unless(
+            $dayRecord->hasAttachment() && Storage::disk('local')->exists($dayRecord->attachment_path),
+            404
+        );
+
+        return Storage::disk('local')->download(
+            $dayRecord->attachment_path,
+            $dayRecord->attachment_name ?: basename($dayRecord->attachment_path)
+        );
     }
 
     public function setRange(string $preset): void
@@ -298,10 +383,6 @@ new #[Layout('layouts.panels.hr')] class extends Component
 
     public function updatedUserId(): void
     {
-        if ($this->userId && $this->isAdministratorUser($this->userId)) {
-            $this->userId = null;
-        }
-
         unset($this->selectedUser, $this->records, $this->dayRecords, $this->dailyReport, $this->totalHours);
     }
 };
@@ -386,6 +467,80 @@ new #[Layout('layouts.panels.hr')] class extends Component
         </div>
     </flux:card>
 
+    @can('hr_check_days')
+        <flux:card class="mb-6">
+            <div class="flex items-center justify-between mb-3">
+                <flux:heading size="lg">{{ __('app.hr_review_queue') }}</flux:heading>
+                <flux:badge color="orange">{{ $this->pendingRecords->count() + $this->pendingDayRecords->count() }}</flux:badge>
+            </div>
+
+            @if($this->pendingRecords->isEmpty() && $this->pendingDayRecords->isEmpty())
+                <p class="text-sm text-zinc-500 py-4 text-center">{{ __('app.hr_review_queue_empty') }}</p>
+            @else
+                <flux:table>
+                    <flux:table.columns>
+                        <flux:table.column>{{ __('app.user') }}</flux:table.column>
+                        <flux:table.column>{{ __('app.type') }}</flux:table.column>
+                        <flux:table.column class="whitespace-nowrap">{{ __('app.date') }}</flux:table.column>
+                        <flux:table.column>{{ __('app.attachment') }}</flux:table.column>
+                        <flux:table.column class="text-end">{{ __('app.actions') }}</flux:table.column>
+                    </flux:table.columns>
+                    <flux:table.rows>
+                        @foreach($this->pendingDayRecords as $pdr)
+                            <flux:table.row wire:key="pdr-{{ $pdr->id }}">
+                                <flux:table.cell>{{ $pdr->user?->name ?? '—' }}</flux:table.cell>
+                                <flux:table.cell>
+                                    @if($pdr->type === 'leave')
+                                        <flux:badge color="amber" size="sm">{{ __('app.hr_day_record_type_leave') }}</flux:badge>
+                                    @else
+                                        <flux:badge color="sky" size="sm">{{ __('app.hr_day_record_type_mission') }}</flux:badge>
+                                    @endif
+                                </flux:table.cell>
+                                <flux:table.cell class="whitespace-nowrap">{{ \Morilog\Jalali\Jalalian::fromCarbon($pdr->date)->format('Y/m/d') }}</flux:table.cell>
+                                <flux:table.cell>
+                                    @if($pdr->hasAttachment())
+                                        <flux:button size="xs" variant="subtle" icon="paper-clip" wire:click="downloadAttachment({{ $pdr->id }})">{{ __('app.download') }}</flux:button>
+                                    @else
+                                        <flux:badge color="red" size="sm">{{ __('app.hr_no_attachment') }}</flux:badge>
+                                    @endif
+                                </flux:table.cell>
+                                <flux:table.cell class="text-end whitespace-nowrap">
+                                    <flux:button size="xs" variant="primary" color="green" icon="check" wire:click="approveDayRecord({{ $pdr->id }})" :disabled="! $pdr->hasAttachment()" />
+                                    <flux:button size="xs" variant="primary" color="red" icon="x-mark" wire:click="rejectDayRecord({{ $pdr->id }})" wire:confirm="{{ __('common.are_you_sure') }}" />
+                                    <flux:button size="xs" variant="subtle" icon="eye" wire:click="$set('userId', {{ $pdr->user_id }})" />
+                                </flux:table.cell>
+                            </flux:table.row>
+                        @endforeach
+                        @foreach($this->pendingRecords as $pr)
+                            <flux:table.row wire:key="pr-{{ $pr->id }}">
+                                <flux:table.cell>{{ $pr->user?->name ?? '—' }}</flux:table.cell>
+                                <flux:table.cell>
+                                    <div class="flex flex-wrap items-center gap-1">
+                                        @if($pr->type === 'clock_in')
+                                            <flux:badge color="green" size="sm">{{ __('app.clock_in') }}</flux:badge>
+                                        @else
+                                            <flux:badge color="red" size="sm">{{ __('app.clock_out') }}</flux:badge>
+                                        @endif
+                                        @if($pr->is_manual)
+                                            <flux:badge color="zinc" size="sm">{{ __('app.manual_record') }}</flux:badge>
+                                        @endif
+                                    </div>
+                                </flux:table.cell>
+                                <flux:table.cell class="whitespace-nowrap">{{ \Morilog\Jalali\Jalalian::fromDateTime($pr->recorded_at)->format('Y/m/d H:i') }}</flux:table.cell>
+                                <flux:table.cell>—</flux:table.cell>
+                                <flux:table.cell class="text-end whitespace-nowrap">
+                                    <flux:button size="xs" variant="primary" color="green" icon="check" wire:click="approveRecord({{ $pr->id }})" />
+                                    <flux:button size="xs" variant="primary" color="red" icon="x-mark" wire:click="rejectRecord({{ $pr->id }})" wire:confirm="{{ __('common.are_you_sure') }}" />
+                                    <flux:button size="xs" variant="subtle" icon="eye" wire:click="$set('userId', {{ $pr->user_id }})" />
+                                </flux:table.cell>
+                            </flux:table.row>
+                        @endforeach
+                    </flux:table.rows>
+                </flux:table>
+            @endif
+        </flux:card>
+    @endcan
+
     @if($this->userId && $this->selectedUser)
         @if($this->dailyReport->isNotEmpty())
             <flux:card class="mb-4">
@@ -428,7 +583,7 @@ new #[Layout('layouts.panels.hr')] class extends Component
                                                 <flux:badge color="orange" size="sm">{{ __('app.pending_approval') }}</flux:badge>
                                                 @can('hr_check_days')
                                                     <flux:tooltip content="{{ __('app.approve') }}">
-                                                        <flux:button size="xs" variant="primary" color="green" icon="check" icon:variant="outline" wire:click="approveDayRecord({{ $day->day_record->id }})" />
+                                                        <flux:button size="xs" variant="primary" color="green" icon="check" icon:variant="outline" wire:click="approveDayRecord({{ $day->day_record->id }})" :disabled="! $day->day_record->hasAttachment()" />
                                                     </flux:tooltip>
                                                     <flux:tooltip content="{{ __('app.reject') }}">
                                                         <flux:button size="xs" variant="primary" color="red" icon="x" icon:variant="outline" wire:click="rejectDayRecord({{ $day->day_record->id }})" wire:confirm="{{ __('common.are_you_sure') }}" />
@@ -438,6 +593,11 @@ new #[Layout('layouts.panels.hr')] class extends Component
                                                 <flux:badge color="green" size="sm">{{ __('app.approved') }}</flux:badge>
                                             @elseif($day->day_record->status === 'rejected')
                                                 <flux:badge color="red" size="sm">{{ __('app.rejected') }}</flux:badge>
+                                            @endif
+                                            @if($day->day_record->hasAttachment())
+                                                <flux:button size="xs" variant="subtle" icon="paper-clip" wire:click="downloadAttachment({{ $day->day_record->id }})">{{ __('app.attachment') }}</flux:button>
+                                            @else
+                                                <flux:badge color="red" size="sm">{{ __('app.hr_no_attachment') }}</flux:badge>
                                             @endif
                                         @endif
                                     </div>
@@ -506,13 +666,22 @@ new #[Layout('layouts.panels.hr')] class extends Component
                                         {{ $record->device?->name ? \Illuminate\Support\Str::limit($record->device->name, 30) : ($record->is_manual ? __('app.manual_record') : __('app.unknown')) }}
                                     </flux:table.cell>
                                     <flux:table.cell>
-                                        @if($record->is_device_approved)
+                                        @if($record->status === 'approved')
                                             <flux:badge color="green" size="sm">{{ __('app.approved') }}</flux:badge>
+                                        @elseif($record->status === 'rejected')
+                                            <flux:badge color="red" size="sm">{{ __('app.rejected') }}</flux:badge>
                                         @else
                                             <flux:badge color="orange" size="sm">{{ __('app.pending_approval') }}</flux:badge>
                                         @endif
                                     </flux:table.cell>
-                                    <flux:table.cell></flux:table.cell>
+                                    <flux:table.cell class="text-end whitespace-nowrap">
+                                        @if($record->status === 'pending')
+                                            @can('hr_check_days')
+                                                <flux:button size="xs" variant="primary" color="green" icon="check" wire:click="approveRecord({{ $record->id }})" />
+                                                <flux:button size="xs" variant="primary" color="red" icon="x-mark" wire:click="rejectRecord({{ $record->id }})" wire:confirm="{{ __('common.are_you_sure') }}" />
+                                            @endcan
+                                        @endif
+                                    </flux:table.cell>
                                 </flux:table.row>
                             @endforeach
                         @endforeach

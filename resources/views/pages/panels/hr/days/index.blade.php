@@ -252,7 +252,8 @@ new #[Layout('layouts.panels.hr')] class extends Component
                     wire:model="form.attachment"
                     accept=".jpg,.jpeg,.png,.webp,.pdf"
                     :label="__('app.hr_day_record_attachment')"
-                    :description="$form->type === 'leave' ? __('app.hr_day_record_attachment_required_hint') : __('app.hr_day_record_attachment_optional_hint')"
+                    :description="__('app.hr_day_record_attachment_required_hint')"
+                    required
                 />
                 <div wire:loading wire:target="form.attachment" class="mt-1 text-xs text-zinc-500">{{ __('app.uploading') }}</div>
                 <flux:error name="form.attachment" />

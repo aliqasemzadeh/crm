@@ -43,7 +43,7 @@ class DayRecordForm extends Form
             'type' => ['required', 'in:'.implode(',', DayRecord::TYPES)],
             'user_note' => ['nullable', 'string', 'max:1000'],
             'attachment' => [
-                $this->type === DayRecord::TYPE_LEAVE ? 'required' : 'nullable',
+                'required',
                 'file',
                 'mimes:jpg,jpeg,png,webp,pdf',
                 'max:5120',
