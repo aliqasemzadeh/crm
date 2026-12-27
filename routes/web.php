@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Panels\Hr\HrAttachmentController;
 use App\Http\Controllers\Panels\Hr\MonthlyAttendancePdfController;
 use App\Http\Controllers\Panels\ServiceCenter\RepairPdfController;
 use App\Livewire\Panels\Accounting\FullReport\Party;
@@ -150,6 +151,8 @@ Route::middleware(['auth', 'local.network'])->group(function () {
     Route::livewire('/panels/hr/days/index', 'pages::panels.hr.days.index')->name('panels.hr.days.index');
     Route::livewire('/panels/hr/check/index', 'pages::panels.hr.check.index')->name('panels.hr.check.index');
     Route::get('/panels/hr/check/pdf/{user}', [MonthlyAttendancePdfController::class, 'forUser'])->name('panels.hr.check.pdf');
+    Route::get('/panels/hr/attachments/records/{record}', [HrAttachmentController::class, 'record'])->name('panels.hr.attachments.record');
+    Route::get('/panels/hr/attachments/day-records/{dayRecord}', [HrAttachmentController::class, 'dayRecord'])->name('panels.hr.attachments.day-record');
     Route::livewire('/panels/administrator/user-management/hr/index', 'pages::panels.administrator.user-management.hr.index')->name('panels.administrator.user-management.hr.index');
     Route::get('/panels/administrator/user-management/hr/pdf/{user}', [MonthlyAttendancePdfController::class, 'forAdmin'])->name('panels.administrator.user-management.hr.pdf');
     Route::livewire('/panels/administrator/user-management/days/index', 'pages::panels.administrator.user-management.days.index')->name('panels.administrator.user-management.days.index');

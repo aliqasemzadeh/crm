@@ -99,10 +99,15 @@ class AttendancePunchService
 
         SendAttendanceWelcomeBaleJob::dispatch($record->id);
 
+        $message = __('app.manual_attendance_success');
+        if (! $record->hasAttachment()) {
+            $message .= ' '.__('app.hr_manual_attendance_attachment_later');
+        }
+
         return [
             'ok' => true,
             'error' => null,
-            'message' => __('app.manual_attendance_success'),
+            'message' => $message,
             'record' => $record,
             'new_token' => null,
         ];

@@ -344,18 +344,13 @@ new #[Layout('layouts.panels.hr')] class extends Component
                 </div>
             @endif
 
-            <div>
-                <flux:input
-                    type="file"
-                    wire:model="attachmentForm.attachment"
-                    accept=".jpg,.jpeg,.png,.webp,.pdf"
-                    :label="__('app.hr_record_attachment')"
-                    :description="__('app.hr_record_attachment_required_hint')"
-                    required
-                />
-                <div wire:loading wire:target="attachmentForm.attachment" class="mt-1 text-xs text-zinc-500">{{ __('app.uploading') }}</div>
-                <flux:error name="attachmentForm.attachment" />
-            </div>
+            <x-hr.attachment-input
+                model="attachmentForm.attachment"
+                :label="__('app.hr_record_attachment')"
+                :description="__('app.hr_record_attachment_required_hint')"
+                :required="true"
+                error="attachmentForm.attachment"
+            />
 
             <flux:button type="submit" variant="primary" color="orange" class="w-full" wire:loading.attr="disabled" wire:target="attachmentForm.attachment,saveRecordAttachment">
                 {{ __('app.save') }}
