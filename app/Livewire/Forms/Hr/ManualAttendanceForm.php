@@ -23,7 +23,7 @@ class ManualAttendanceForm extends Form
     {
         return [
             'attachment' => [
-                'required',
+                'nullable',
                 'file',
                 'mimes:jpg,jpeg,png,webp,pdf',
                 'max:5120',
@@ -67,10 +67,14 @@ class ManualAttendanceForm extends Form
     }
 
     /**
-     * @return array{0: string, 1: string}
+     * @return array{0: ?string, 1: ?string}
      */
     public function storeAttachment(int $userId): array
     {
+        if (! $this->attachment) {
+            return [null, null];
+        }
+
         $path = $this->attachment->store('hr/records/'.$userId, 'local');
 
         return [$path, $this->attachment->getClientOriginalName()];

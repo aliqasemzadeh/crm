@@ -26,6 +26,10 @@ new #[Layout('layouts.panels.hr')] class extends Component
     public ?int $attachmentDayRecordId = null;
     public ?int $attachmentRecordId = null;
     public DayRecordReviewAttachmentForm $attachmentForm;
+    public ?string $previewUrl = null;
+    public ?string $previewName = null;
+    public bool $previewIsImage = false;
+    public bool $previewIsPdf = false;
 
     protected function queryString(): array
     {
@@ -477,35 +481,46 @@ new #[Layout('layouts.panels.hr')] class extends Component
         return $record->hasAttachment() && Storage::disk('local')->exists($record->attachment_path);
     }
 
-    public function downloadRecordAttachment(int $id)
+    public function viewRecordAttachment(int $id): void
     {
-        $this->authorize('hr_check_days');
+        $this->authorize('hr_check_index');
 
         $record = Record::query()->findOrFail($id);
 
         abort_unless($this->recordHasStoredAttachment($record), 404);
 
-        return Storage::disk('local')->download(
+        $this->openPreview(
+            route('panels.hr.attachments.record', $record),
+            $record->attachment_name ?: basename($record->attachment_path),
             $record->attachment_path,
-            $record->attachment_name ?: basename($record->attachment_path)
         );
     }
 
-    public function downloadAttachment(int $id)
+    public function viewAttachment(int $id): void
     {
-        $this->authorize('hr_check_days');
+        $this->authorize('hr_check_index');
 
         $dayRecord = DayRecord::query()->findOrFail($id);
 
-        abort_unless(
-            $this->dayRecordHasStoredAttachment($dayRecord),
-            404
-        );
+        abort_unless($this->dayRecordHasStoredAttachment($dayRecord), 404);
 
-        return Storage::disk('local')->download(
+        $this->openPreview(
+            route('panels.hr.attachments.day-record', $dayRecord),
+            $dayRecord->attachment_name ?: basename($dayRecord->attachment_path),
             $dayRecord->attachment_path,
-            $dayRecord->attachment_name ?: basename($dayRecord->attachment_path)
         );
+    }
+
+    protected function openPreview(string $url, string $name, string $path): void
+    {
+        $extension = strtolower(pathinfo($path, PATHINFO_EXTENSION));
+
+        $this->previewUrl = $url;
+        $this->previewName = $name;
+        $this->previewIsImage = in_array($extension, ['jpg', 'jpeg', 'png', 'webp'], true);
+        $this->previewIsPdf = $extension === 'pdf';
+
+        Flux::modal('panels.hr.check.attachment-preview.modal')->show();
     }
 
     public function setRange(string $preset): void
@@ -654,7 +669,7 @@ new #[Layout('layouts.panels.hr')] class extends Component
                                 <flux:table.cell class="whitespace-nowrap">{{ \Morilog\Jalali\Jalalian::fromCarbon($pdr->date)->format('Y/m/d') }}</flux:table.cell>
                                 <flux:table.cell>
                                     @if($pdr->hasAttachment())
-                                        <flux:button size="xs" variant="subtle" icon="paper-clip" wire:click="downloadAttachment({{ $pdr->id }})">{{ __('app.download') }}</flux:button>
+                                        <flux:button size="xs" variant="subtle" icon="eye" icon:variant="outline" wire:click="viewAttachment({{ $pdr->id }})">{{ __('app.view') }}</flux:button>
                                     @else
                                         <div class="flex flex-wrap items-center gap-1">
                                             <flux:badge color="red" size="sm">{{ __('app.hr_no_attachment') }}</flux:badge>
@@ -699,7 +714,7 @@ new #[Layout('layouts.panels.hr')] class extends Component
                                     @if($pr->requiresAttachment())
                                         <div class="flex flex-wrap items-center gap-1">
                                             @if($pr->hasAttachment())
-                                                <flux:button size="xs" variant="subtle" icon="paper-clip" wire:click="downloadRecordAttachment({{ $pr->id }})">{{ __('app.download') }}</flux:button>
+                                                <flux:button size="xs" variant="subtle" icon="eye" icon:variant="outline" wire:click="viewRecordAttachment({{ $pr->id }})">{{ __('app.view') }}</flux:button>
                                             @else
                                                 <flux:badge color="red" size="sm">{{ __('app.hr_no_attachment') }}</flux:badge>
                                                 <flux:tooltip content="{{ __('app.hr_record_upload_attachment') }}">
@@ -828,7 +843,7 @@ new #[Layout('layouts.panels.hr')] class extends Component
                                                 <flux:badge color="red" size="sm">{{ __('app.rejected') }}</flux:badge>
                                             @endif
                                             @if($day->day_record->hasAttachment())
-                                                <flux:button size="xs" variant="subtle" icon="paper-clip" wire:click="downloadAttachment({{ $day->day_record->id }})">{{ __('app.attachment') }}</flux:button>
+                                                <flux:button size="xs" variant="subtle" icon="eye" icon:variant="outline" wire:click="viewAttachment({{ $day->day_record->id }})">{{ __('app.view') }}</flux:button>
                                             @else
                                                 <flux:badge color="red" size="sm">{{ __('app.hr_no_attachment') }}</flux:badge>
                                                 @can('hr_check_days')
@@ -922,7 +937,9 @@ new #[Layout('layouts.panels.hr')] class extends Component
                                     <flux:table.cell class="text-end whitespace-nowrap">
                                         @if($record->requiresAttachment())
                                             @if($record->hasAttachment())
-                                                <flux:button size="xs" variant="subtle" icon="paper-clip" wire:click="downloadRecordAttachment({{ $record->id }})" />
+                                                <flux:tooltip content="{{ __('app.view') }}">
+                                                    <flux:button size="xs" variant="subtle" icon="eye" icon:variant="outline" wire:click="viewRecordAttachment({{ $record->id }})" />
+                                                </flux:tooltip>
                                             @elseif($record->status === 'pending')
                                                 @can('hr_check_days')
                                                     <flux:tooltip content="{{ __('app.hr_record_upload_attachment') }}">
@@ -994,22 +1011,36 @@ new #[Layout('layouts.panels.hr')] class extends Component
                 </div>
             @endif
 
-            <div>
-                <flux:input
-                    type="file"
-                    wire:model="attachmentForm.attachment"
-                    accept=".jpg,.jpeg,.png,.webp,.pdf"
-                    :label="$this->attachmentRecordId ? __('app.hr_record_attachment') : __('app.hr_day_record_attachment')"
-                    :description="$this->attachmentRecordId ? __('app.hr_record_attachment_required_hint') : __('app.hr_day_record_attachment_required_hint')"
-                    required
-                />
-                <div wire:loading wire:target="attachmentForm.attachment" class="mt-1 text-xs text-zinc-500">{{ __('app.uploading') }}</div>
-                <flux:error name="attachmentForm.attachment" />
-            </div>
+            <x-hr.attachment-input
+                model="attachmentForm.attachment"
+                :label="$this->attachmentRecordId ? __('app.hr_record_attachment') : __('app.hr_day_record_attachment')"
+                :description="$this->attachmentRecordId ? __('app.hr_record_attachment_required_hint') : __('app.hr_day_record_attachment_required_hint')"
+                :required="true"
+                error="attachmentForm.attachment"
+            />
 
             <flux:button type="submit" variant="primary" color="orange" class="w-full" wire:loading.attr="disabled" wire:target="attachmentForm.attachment,saveAttachment">
                 {{ __('app.save') }}
             </flux:button>
         </form>
+    </flux:modal>
+
+    <flux:modal name="panels.hr.check.attachment-preview.modal" flyout position="right" class="md:w-[42rem]">
+        <div class="space-y-4">
+            <div>
+                <flux:heading size="lg">{{ __('app.hr_attachment_preview') }}</flux:heading>
+                @if($previewName)
+                    <flux:text class="mt-1 text-sm text-zinc-500">{{ $previewName }}</flux:text>
+                @endif
+            </div>
+
+            @if($previewUrl && $previewIsImage)
+                <img src="{{ $previewUrl }}" alt="{{ $previewName }}" class="max-h-[70vh] w-full rounded-lg object-contain bg-zinc-50 dark:bg-zinc-900">
+            @elseif($previewUrl && $previewIsPdf)
+                <iframe src="{{ $previewUrl }}" title="{{ $previewName }}" class="h-[70vh] w-full rounded-lg border border-zinc-200 dark:border-zinc-700"></iframe>
+            @elseif($previewUrl)
+                <flux:text>{{ __('app.hr_attachment_preview_unsupported') }}</flux:text>
+            @endif
+        </div>
     </flux:modal>
 </div>

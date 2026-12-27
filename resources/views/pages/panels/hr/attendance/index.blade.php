@@ -326,18 +326,11 @@ new #[Layout('layouts.panels.hr')] class extends Component
             </flux:select>
             <flux:error name="form.category" />
 
-            <div>
-                <flux:input
-                    type="file"
-                    wire:model="form.attachment"
-                    accept=".jpg,.jpeg,.png,.webp,.pdf"
-                    :label="__('app.hr_record_attachment')"
-                    :description="__('app.hr_record_attachment_required_hint')"
-                    required
-                />
-                <div wire:loading wire:target="form.attachment" class="mt-1 text-xs text-zinc-500">{{ __('app.uploading') }}</div>
-                <flux:error name="form.attachment" />
-            </div>
+            <x-hr.attachment-input
+                model="form.attachment"
+                :label="__('app.hr_record_attachment')"
+                :description="__('app.hr_record_attachment_optional_hint')"
+            />
 
             <flux:button type="submit" variant="primary" color="orange" class="w-full" wire:loading.attr="disabled" wire:target="form.attachment,saveManual">{{ __('app.save') }}</flux:button>
         </form>
