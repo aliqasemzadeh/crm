@@ -3,6 +3,7 @@
 use App\Models\Calender\Day;
 use App\Models\Hr\DayRecord;
 use App\Models\Hr\Record;
+use App\Services\Hr\AttendanceHoursCalculator;
 use Illuminate\Support\Facades\Storage;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Layout;
@@ -79,23 +80,9 @@ new #[Layout('layouts.panels.hr')] class extends Component
             $isHoliday = Day::isNonWorkingDay($carbon);
             $isOdd = $dayPunchRecords->isNotEmpty() && $dayPunchRecords->count() % 2 !== 0;
 
-            $totalMinutes = 0;
             $sorted = $dayPunchRecords->sortBy('recorded_at')->values();
-            // ترددهای ردشده در محاسبه ساعت کار لحاظ نمی‌شوند.
-            $counted = $sorted->filter(fn ($r) => ($r->status ?? Record::STATUS_APPROVED) !== Record::STATUS_REJECTED)->values();
-            for ($i = 0; $i < $counted->count() - 1; $i += 2) {
-                if (
-                    $counted[$i]->type === 'clock_in'
-                    && $counted[$i + 1]->type === 'clock_out'
-                    && ($counted[$i]->category ?? 'work') === 'work'
-                    && ($counted[$i + 1]->category ?? 'work') === 'work'
-                ) {
-                    $totalMinutes += $counted[$i]->recorded_at->diffInMinutes($counted[$i + 1]->recorded_at);
-                }
-            }
-
-            $hours = floor($totalMinutes / 60);
-            $minutes = $totalMinutes % 60;
+            $hoursCalculator = app(AttendanceHoursCalculator::class);
+            $totalMinutes = $hoursCalculator->workMinutes($dayPunchRecords);
 
             return [$date => (object) [
                 'date' => $date,
@@ -104,7 +91,7 @@ new #[Layout('layouts.panels.hr')] class extends Component
                 'is_odd' => $isOdd,
                 'records' => $sorted,
                 'day_record' => $dayRecord,
-                'total_hours' => sprintf('%d:%02d', $hours, $minutes),
+                'total_hours' => $hoursCalculator->format($totalMinutes),
                 'total_minutes' => $totalMinutes,
             ]];
         });
@@ -113,11 +100,7 @@ new #[Layout('layouts.panels.hr')] class extends Component
     #[Computed]
     public function totalHours()
     {
-        $totalMinutes = $this->dailyReport->sum('total_minutes');
-        $hours = floor($totalMinutes / 60);
-        $minutes = $totalMinutes % 60;
-
-        return sprintf('%d:%02d', $hours, $minutes);
+        return app(AttendanceHoursCalculator::class)->format((int) $this->dailyReport->sum('total_minutes'));
     }
 
     public function downloadAttachment(int $id)

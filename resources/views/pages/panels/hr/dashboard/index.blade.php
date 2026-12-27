@@ -6,6 +6,7 @@ use App\Models\Calender\Day;
 use App\Models\Hr\DayRecord;
 use App\Models\Hr\Record;
 use App\Models\UserDevice;
+use App\Services\Hr\AttendanceHoursCalculator;
 use App\Support\HrAccess;
 use Carbon\Carbon;
 use Flux\Flux;
@@ -74,7 +75,7 @@ new #[Layout('layouts.panels.hr')] class extends Component
         $monthEnd = $now->getEndDayOfMonth()->toCarbon()->endOfDay();
 
         $monthMinutes = Cache::remember(
-            "hr_dashboard_month_minutes_{$userId}_{$now->format('Y-m')}",
+            "hr_dashboard_month_minutes_v2_{$userId}_{$now->format('Y-m')}",
             now()->addMinutes(5),
             function () use ($userId, $monthStart, $monthEnd) {
                 $monthRecords = Record::query()
@@ -301,22 +302,11 @@ new #[Layout('layouts.panels.hr')] class extends Component
 
     private function workMinutesFromRecords(Collection $records): int
     {
+        $calculator = app(AttendanceHoursCalculator::class);
         $totalMinutes = 0;
-        $grouped = $records->groupBy(fn (Record $record) => $record->recorded_at->toDateString());
 
-        foreach ($grouped as $dayRecords) {
-            $sorted = $dayRecords->sortBy('recorded_at')->values();
-
-            for ($i = 0; $i < $sorted->count() - 1; $i += 2) {
-                if (
-                    $sorted[$i]->type === 'clock_in'
-                    && $sorted[$i + 1]->type === 'clock_out'
-                    && ($sorted[$i]->category ?? Record::CATEGORY_WORK) === Record::CATEGORY_WORK
-                    && ($sorted[$i + 1]->category ?? Record::CATEGORY_WORK) === Record::CATEGORY_WORK
-                ) {
-                    $totalMinutes += $sorted[$i]->recorded_at->diffInMinutes($sorted[$i + 1]->recorded_at);
-                }
-            }
+        foreach ($records->groupBy(fn (Record $record) => $record->recorded_at->toDateString()) as $dayRecords) {
+            $totalMinutes += $calculator->workMinutes($dayRecords);
         }
 
         return $totalMinutes;

@@ -4,6 +4,7 @@ use App\Models\Hr\DayRecord;
 use App\Models\User;
 use App\Services\Hr\DayRecordBaleNotifier;
 use Flux\Flux;
+use Illuminate\Support\Facades\Storage;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Layout;
 use Livewire\Component;
@@ -148,6 +149,12 @@ new #[Layout('layouts.panels.administrator')] class extends Component
         $dayRecord = DayRecord::query()
             ->where('status', DayRecord::STATUS_PENDING)
             ->findOrFail($id);
+
+        if (! $dayRecord->hasAttachment() || ! Storage::disk('local')->exists($dayRecord->attachment_path)) {
+            Flux::toast(__('app.hr_day_record_attachment_required_for_approval'), variant: 'danger');
+
+            return;
+        }
 
         $dayRecord->update([
             'status' => DayRecord::STATUS_APPROVED,
@@ -350,7 +357,7 @@ new #[Layout('layouts.panels.administrator')] class extends Component
                     <flux:table.cell class="whitespace-nowrap text-end">
                         @if($dayRecord->isPending())
                             <div class="flex gap-2 justify-end">
-                                <flux:tooltip content="{{ __('app.approve') }}">
+                                <flux:tooltip content="{{ $dayRecord->hasAttachment() ? __('app.approve') : __('app.hr_day_record_attachment_required_for_approval') }}">
                                     <flux:button size="xs" variant="primary" color="green" icon="check" icon:variant="outline" wire:click="approve({{ $dayRecord->id }})" />
                                 </flux:tooltip>
                                 <flux:tooltip content="{{ __('app.reject') }}">

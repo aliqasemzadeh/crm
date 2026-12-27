@@ -4,8 +4,10 @@ use App\Models\Calender\Day;
 use App\Models\Hr\DayRecord;
 use App\Models\Hr\Record;
 use App\Models\User;
+use App\Services\Hr\AttendanceHoursCalculator;
 use App\Services\Hr\DayRecordBaleNotifier;
 use Flux\Flux;
+use Illuminate\Support\Facades\Storage;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Layout;
 use Livewire\Component;
@@ -170,21 +172,9 @@ new #[Layout('layouts.panels.administrator')] class extends Component
             $isHoliday = Day::isNonWorkingDay($carbon);
             $isOdd = $dayPunchRecords->isNotEmpty() && $dayPunchRecords->count() % 2 !== 0;
 
-            $totalMinutes = 0;
             $sorted = $dayPunchRecords->sortBy('recorded_at')->values();
-            for ($i = 0; $i < $sorted->count() - 1; $i += 2) {
-                if (
-                    $sorted[$i]->type === 'clock_in'
-                    && $sorted[$i + 1]->type === 'clock_out'
-                    && ($sorted[$i]->category ?? 'work') === 'work'
-                    && ($sorted[$i + 1]->category ?? 'work') === 'work'
-                ) {
-                    $totalMinutes += $sorted[$i]->recorded_at->diffInMinutes($sorted[$i + 1]->recorded_at);
-                }
-            }
-
-            $hours = floor($totalMinutes / 60);
-            $minutes = $totalMinutes % 60;
+            $hoursCalculator = app(AttendanceHoursCalculator::class);
+            $totalMinutes = $hoursCalculator->workMinutes($dayPunchRecords);
 
             return [$date => (object) [
                 'date' => $date,
@@ -193,7 +183,7 @@ new #[Layout('layouts.panels.administrator')] class extends Component
                 'is_odd' => $isOdd,
                 'records' => $sorted,
                 'day_record' => $dayRecord,
-                'total_hours' => sprintf('%d:%02d', $hours, $minutes),
+                'total_hours' => $hoursCalculator->format($totalMinutes),
                 'total_minutes' => $totalMinutes,
             ]];
         });
@@ -202,11 +192,7 @@ new #[Layout('layouts.panels.administrator')] class extends Component
     #[Computed]
     public function totalHours()
     {
-        $totalMinutes = $this->dailyReport->sum('total_minutes');
-        $hours = floor($totalMinutes / 60);
-        $minutes = $totalMinutes % 60;
-
-        return sprintf('%d:%02d', $hours, $minutes);
+        return app(AttendanceHoursCalculator::class)->format((int) $this->dailyReport->sum('total_minutes'));
     }
 
     public function approveDayRecord(int $id, DayRecordBaleNotifier $notifier): void
@@ -216,6 +202,12 @@ new #[Layout('layouts.panels.administrator')] class extends Component
         $dayRecord = DayRecord::query()
             ->where('status', DayRecord::STATUS_PENDING)
             ->findOrFail($id);
+
+        if (! $dayRecord->hasAttachment() || ! Storage::disk('local')->exists($dayRecord->attachment_path)) {
+            Flux::toast(__('app.hr_day_record_attachment_required_for_approval'), variant: 'danger');
+
+            return;
+        }
 
         $dayRecord->update([
             'status' => DayRecord::STATUS_APPROVED,
@@ -409,7 +401,7 @@ new #[Layout('layouts.panels.administrator')] class extends Component
                                             @if($day->day_record->status === 'pending')
                                                 <flux:badge color="orange" size="sm">{{ __('app.pending_approval') }}</flux:badge>
                                                 @can('administrator_user_management_days')
-                                                    <flux:tooltip content="{{ __('app.approve') }}">
+                                                    <flux:tooltip content="{{ $day->day_record->hasAttachment() ? __('app.approve') : __('app.hr_day_record_attachment_required_for_approval') }}">
                                                         <flux:button size="xs" variant="primary" color="green" icon="check" icon:variant="outline" wire:click="approveDayRecord({{ $day->day_record->id }})" />
                                                     </flux:tooltip>
                                                     <flux:tooltip content="{{ __('app.reject') }}">

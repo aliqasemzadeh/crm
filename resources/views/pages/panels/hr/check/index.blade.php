@@ -1,9 +1,11 @@
 <?php
 
+use App\Livewire\Forms\Hr\DayRecordReviewAttachmentForm;
 use App\Models\Calender\Day;
 use App\Models\Hr\DayRecord;
 use App\Models\Hr\Record;
 use App\Models\User;
+use App\Services\Hr\AttendanceHoursCalculator;
 use App\Services\Hr\DayRecordBaleNotifier;
 use App\Services\Hr\WorkDeficitCalculator;
 use Flux\Flux;
@@ -11,14 +13,19 @@ use Illuminate\Support\Facades\Storage;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Layout;
 use Livewire\Component;
+use Livewire\WithFileUploads;
 use Morilog\Jalali\Jalalian;
 
 new #[Layout('layouts.panels.hr')] class extends Component
 {
+    use WithFileUploads;
+
     public ?int $userId = null;
     public ?string $dateStart = null;
     public ?string $dateEnd = null;
     public string $userSearch = '';
+    public ?int $attachmentDayRecordId = null;
+    public DayRecordReviewAttachmentForm $attachmentForm;
 
     protected function queryString(): array
     {
@@ -216,23 +223,9 @@ new #[Layout('layouts.panels.hr')] class extends Component
             $isHoliday = Day::isNonWorkingDay($carbon);
             $isOdd = $dayPunchRecords->isNotEmpty() && $dayPunchRecords->count() % 2 !== 0;
 
-            $totalMinutes = 0;
             $sorted = $dayPunchRecords->sortBy('recorded_at')->values();
-            // ترددهای ردشده در محاسبه ساعت کار لحاظ نمی‌شوند.
-            $counted = $sorted->filter(fn ($r) => ($r->status ?? Record::STATUS_APPROVED) !== Record::STATUS_REJECTED)->values();
-            for ($i = 0; $i < $counted->count() - 1; $i += 2) {
-                if (
-                    $counted[$i]->type === 'clock_in'
-                    && $counted[$i + 1]->type === 'clock_out'
-                    && ($counted[$i]->category ?? 'work') === 'work'
-                    && ($counted[$i + 1]->category ?? 'work') === 'work'
-                ) {
-                    $totalMinutes += $counted[$i]->recorded_at->diffInMinutes($counted[$i + 1]->recorded_at);
-                }
-            }
-
-            $hours = floor($totalMinutes / 60);
-            $minutes = $totalMinutes % 60;
+            $hoursCalculator = app(AttendanceHoursCalculator::class);
+            $totalMinutes = $hoursCalculator->workMinutes($dayPunchRecords);
             $deficitMinutes = app(WorkDeficitCalculator::class)->dayDeficitMinutes($carbon, $dayPunchRecords, $dayRecord);
 
             return [$date => (object) [
@@ -242,7 +235,7 @@ new #[Layout('layouts.panels.hr')] class extends Component
                 'is_odd' => $isOdd,
                 'records' => $sorted,
                 'day_record' => $dayRecord,
-                'total_hours' => sprintf('%d:%02d', $hours, $minutes),
+                'total_hours' => $hoursCalculator->format($totalMinutes),
                 'total_minutes' => $totalMinutes,
                 'deficit_minutes' => $deficitMinutes,
                 'deficit' => WorkDeficitCalculator::format($deficitMinutes),
@@ -253,11 +246,7 @@ new #[Layout('layouts.panels.hr')] class extends Component
     #[Computed]
     public function totalHours()
     {
-        $totalMinutes = $this->dailyReport->sum('total_minutes');
-        $hours = floor($totalMinutes / 60);
-        $minutes = $totalMinutes % 60;
-
-        return sprintf('%d:%02d', $hours, $minutes);
+        return app(AttendanceHoursCalculator::class)->format((int) $this->dailyReport->sum('total_minutes'));
     }
 
     /**
@@ -301,8 +290,9 @@ new #[Layout('layouts.panels.hr')] class extends Component
             ->where('status', DayRecord::STATUS_PENDING)
             ->findOrFail($id);
 
-        if (! $dayRecord->hasAttachment()) {
-            Flux::toast(__('app.hr_day_record_attachment_required_for_approval'), variant: 'danger');
+        if (! $this->dayRecordHasStoredAttachment($dayRecord)) {
+            $this->openAttachmentModal($dayRecord->id);
+            Flux::toast(__('app.hr_day_record_attach_before_approval'), variant: 'danger');
 
             return;
         }
@@ -387,6 +377,64 @@ new #[Layout('layouts.panels.hr')] class extends Component
         Flux::toast(__('app.hr_record_deleted'));
     }
 
+    public function openAttachmentModal(int $id): void
+    {
+        $this->authorize('hr_check_days');
+
+        $dayRecord = DayRecord::query()
+            ->where('status', DayRecord::STATUS_PENDING)
+            ->findOrFail($id);
+
+        $this->attachmentDayRecordId = $dayRecord->id;
+        $this->attachmentForm->resetForm();
+        unset($this->attachmentDayRecord);
+        Flux::modal('panels.hr.check.attachment.modal')->show();
+    }
+
+    public function saveAttachment(): void
+    {
+        $this->authorize('hr_check_days');
+
+        $dayRecord = DayRecord::query()
+            ->where('status', DayRecord::STATUS_PENDING)
+            ->findOrFail($this->attachmentDayRecordId);
+
+        $this->attachmentForm->validate();
+
+        [$path, $name] = $this->attachmentForm->store((int) $dayRecord->user_id);
+
+        if ($dayRecord->attachment_path && Storage::disk('local')->exists($dayRecord->attachment_path)) {
+            Storage::disk('local')->delete($dayRecord->attachment_path);
+        }
+
+        $dayRecord->update([
+            'attachment_path' => $path,
+            'attachment_name' => $name,
+        ]);
+
+        $this->attachmentForm->resetForm();
+        $this->attachmentDayRecordId = null;
+        unset($this->attachmentDayRecord);
+        $this->refreshReview();
+        Flux::modal('panels.hr.check.attachment.modal')->close();
+        Flux::toast(__('app.hr_day_record_attachment_uploaded'));
+    }
+
+    #[Computed]
+    public function attachmentDayRecord(): ?DayRecord
+    {
+        if (! $this->attachmentDayRecordId) {
+            return null;
+        }
+
+        return DayRecord::query()->with('user')->find($this->attachmentDayRecordId);
+    }
+
+    protected function dayRecordHasStoredAttachment(DayRecord $dayRecord): bool
+    {
+        return $dayRecord->hasAttachment() && Storage::disk('local')->exists($dayRecord->attachment_path);
+    }
+
     public function downloadAttachment(int $id)
     {
         $this->authorize('hr_check_days');
@@ -394,7 +442,7 @@ new #[Layout('layouts.panels.hr')] class extends Component
         $dayRecord = DayRecord::query()->findOrFail($id);
 
         abort_unless(
-            $dayRecord->hasAttachment() && Storage::disk('local')->exists($dayRecord->attachment_path),
+            $this->dayRecordHasStoredAttachment($dayRecord),
             404
         );
 
@@ -552,13 +600,26 @@ new #[Layout('layouts.panels.hr')] class extends Component
                                     @if($pdr->hasAttachment())
                                         <flux:button size="xs" variant="subtle" icon="paper-clip" wire:click="downloadAttachment({{ $pdr->id }})">{{ __('app.download') }}</flux:button>
                                     @else
-                                        <flux:badge color="red" size="sm">{{ __('app.hr_no_attachment') }}</flux:badge>
+                                        <div class="flex flex-wrap items-center gap-1">
+                                            <flux:badge color="red" size="sm">{{ __('app.hr_no_attachment') }}</flux:badge>
+                                            <flux:tooltip content="{{ __('app.hr_day_record_upload_attachment') }}">
+                                                <flux:button size="xs" variant="primary" color="amber" icon="upload" icon:variant="outline" wire:click="openAttachmentModal({{ $pdr->id }})" />
+                                            </flux:tooltip>
+                                        </div>
                                     @endif
                                 </flux:table.cell>
                                 <flux:table.cell class="text-end whitespace-nowrap">
-                                    <flux:button size="xs" variant="primary" color="green" icon="check" wire:click="approveDayRecord({{ $pdr->id }})" :disabled="! $pdr->hasAttachment()" />
+                                    @if($pdr->hasAttachment())
+                                        <flux:button size="xs" variant="primary" color="green" icon="check" wire:click="approveDayRecord({{ $pdr->id }})" wire:confirm="{{ __('app.hr_day_record_approve_confirm') }}" />
+                                    @else
+                                        <flux:tooltip content="{{ __('app.hr_day_record_attach_before_approval') }}">
+                                            <flux:button size="xs" variant="primary" color="green" icon="check" wire:click="approveDayRecord({{ $pdr->id }})" />
+                                        </flux:tooltip>
+                                    @endif
                                     <flux:button size="xs" variant="primary" color="red" icon="x-mark" wire:click="rejectDayRecord({{ $pdr->id }})" wire:confirm="{{ __('common.are_you_sure') }}" />
-                                    <flux:button size="xs" variant="subtle" icon="eye" wire:click="$set('userId', {{ $pdr->user_id }})" />
+                                    <flux:tooltip content="{{ __('app.hr_view_user_attendance') }}">
+                                        <flux:button size="xs" variant="subtle" icon="user-search" wire:click="$set('userId', {{ $pdr->user_id }})" />
+                                    </flux:tooltip>
                                 </flux:table.cell>
                             </flux:table.row>
                         @endforeach
@@ -582,7 +643,9 @@ new #[Layout('layouts.panels.hr')] class extends Component
                                 <flux:table.cell class="text-end whitespace-nowrap">
                                     <flux:button size="xs" variant="primary" color="green" icon="check" wire:click="approveRecord({{ $pr->id }})" />
                                     <flux:button size="xs" variant="primary" color="red" icon="x-mark" wire:click="rejectRecord({{ $pr->id }})" wire:confirm="{{ __('common.are_you_sure') }}" />
-                                    <flux:button size="xs" variant="subtle" icon="eye" wire:click="$set('userId', {{ $pr->user_id }})" />
+                                    <flux:tooltip content="{{ __('app.hr_view_user_attendance') }}">
+                                        <flux:button size="xs" variant="subtle" icon="user-search" wire:click="$set('userId', {{ $pr->user_id }})" />
+                                    </flux:tooltip>
                                     @can('hr_check_record_delete')
                                         <flux:tooltip content="{{ __('app.delete') }}">
                                             <flux:button size="xs" variant="primary" color="red" icon="trash" icon:variant="outline" wire:click="deleteRecord({{ $pr->id }})" wire:confirm="{{ __('common.are_you_sure') }}" />
@@ -646,9 +709,15 @@ new #[Layout('layouts.panels.hr')] class extends Component
                                             @if($day->day_record->status === 'pending')
                                                 <flux:badge color="orange" size="sm">{{ __('app.pending_approval') }}</flux:badge>
                                                 @can('hr_check_days')
-                                                    <flux:tooltip content="{{ __('app.approve') }}">
-                                                        <flux:button size="xs" variant="primary" color="green" icon="check" icon:variant="outline" wire:click="approveDayRecord({{ $day->day_record->id }})" :disabled="! $day->day_record->hasAttachment()" />
-                                                    </flux:tooltip>
+                                                    @if($day->day_record->hasAttachment())
+                                                        <flux:tooltip content="{{ __('app.approve') }}">
+                                                            <flux:button size="xs" variant="primary" color="green" icon="check" icon:variant="outline" wire:click="approveDayRecord({{ $day->day_record->id }})" wire:confirm="{{ __('app.hr_day_record_approve_confirm') }}" />
+                                                        </flux:tooltip>
+                                                    @else
+                                                        <flux:tooltip content="{{ __('app.hr_day_record_attach_before_approval') }}">
+                                                            <flux:button size="xs" variant="primary" color="green" icon="check" icon:variant="outline" wire:click="approveDayRecord({{ $day->day_record->id }})" />
+                                                        </flux:tooltip>
+                                                    @endif
                                                     <flux:tooltip content="{{ __('app.reject') }}">
                                                         <flux:button size="xs" variant="primary" color="red" icon="x" icon:variant="outline" wire:click="rejectDayRecord({{ $day->day_record->id }})" wire:confirm="{{ __('common.are_you_sure') }}" />
                                                     </flux:tooltip>
@@ -662,6 +731,13 @@ new #[Layout('layouts.panels.hr')] class extends Component
                                                 <flux:button size="xs" variant="subtle" icon="paper-clip" wire:click="downloadAttachment({{ $day->day_record->id }})">{{ __('app.attachment') }}</flux:button>
                                             @else
                                                 <flux:badge color="red" size="sm">{{ __('app.hr_no_attachment') }}</flux:badge>
+                                                @can('hr_check_days')
+                                                    @if($day->day_record->status === 'pending')
+                                                        <flux:tooltip content="{{ __('app.hr_day_record_upload_attachment') }}">
+                                                            <flux:button size="xs" variant="primary" color="amber" icon="upload" icon:variant="outline" wire:click="openAttachmentModal({{ $day->day_record->id }})" />
+                                                        </flux:tooltip>
+                                                    @endif
+                                                @endcan
                                             @endif
                                         @endif
                                     </div>
@@ -772,4 +848,40 @@ new #[Layout('layouts.panels.hr')] class extends Component
             <p class="text-sm text-zinc-500 py-8 text-center">{{ __('app.no_user_selected') }}</p>
         </flux:card>
     @endif
+
+    <flux:modal name="panels.hr.check.attachment.modal" flyout position="right" class="md:w-96">
+        <form wire:submit="saveAttachment" class="space-y-4">
+            <flux:heading size="lg">{{ __('app.hr_day_record_upload_attachment') }}</flux:heading>
+            <flux:text>{{ __('app.hr_day_record_attach_before_approval') }}</flux:text>
+
+            @if($this->attachmentDayRecord)
+                <div class="flex flex-wrap items-center gap-2">
+                    <flux:badge color="zinc" size="sm">{{ $this->attachmentDayRecord->user?->name }}</flux:badge>
+                    <flux:badge color="sky" size="sm">{{ \Morilog\Jalali\Jalalian::fromCarbon($this->attachmentDayRecord->date)->format('Y/m/d') }}</flux:badge>
+                    @if($this->attachmentDayRecord->type === 'leave')
+                        <flux:badge color="amber" size="sm">{{ __('app.hr_day_record_type_leave') }}</flux:badge>
+                    @else
+                        <flux:badge color="sky" size="sm">{{ __('app.hr_day_record_type_mission') }}</flux:badge>
+                    @endif
+                </div>
+            @endif
+
+            <div>
+                <flux:input
+                    type="file"
+                    wire:model="attachmentForm.attachment"
+                    accept=".jpg,.jpeg,.png,.webp,.pdf"
+                    :label="__('app.hr_day_record_attachment')"
+                    :description="__('app.hr_day_record_attachment_required_hint')"
+                    required
+                />
+                <div wire:loading wire:target="attachmentForm.attachment" class="mt-1 text-xs text-zinc-500">{{ __('app.uploading') }}</div>
+                <flux:error name="attachmentForm.attachment" />
+            </div>
+
+            <flux:button type="submit" variant="primary" color="orange" class="w-full" wire:loading.attr="disabled" wire:target="attachmentForm.attachment,saveAttachment">
+                {{ __('app.save') }}
+            </flux:button>
+        </form>
+    </flux:modal>
 </div>
