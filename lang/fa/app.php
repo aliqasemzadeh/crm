@@ -2684,4 +2684,10 @@ return [
     'hr_day_record_attachment_required_for_approval' => 'بدون فایل پیوست امکان تأیید این درخواست وجود ندارد.',
     'hr_record_approved' => 'تردد تأیید شد.',
     'hr_record_rejected' => 'تردد رد شد.',
+    'hr_review_queue' => 'صف بررسی',
+    'hr_review_queue_empty' => 'موردی برای بررسی وجود ندارد',
+    'attachment' => 'پیوست',
+    'download' => 'دانلود',
+    'hr_no_attachment' => 'بدون پیوست',
+    'hr_record_deleted' => 'تردد حذف شد.',
 ];

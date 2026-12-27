@@ -44,6 +44,7 @@ return [
         'hr_check_access' => 'دسترسی بررسی حضور و غیاب',
         'hr_check_index' => 'بررسی حضور و غیاب',
         'hr_check_days' => 'تایید مرخصی و ماموریت در بررسی حضور و غیاب',
+        'hr_check_record_delete' => 'حذف تردد در بررسی حضور و غیاب',
 
         'administrator_announcement_management' => 'مدیریت اطلاعیه‌ها',
         'administrator_announcement_index' => 'فهرست اطلاعیه‌ها',

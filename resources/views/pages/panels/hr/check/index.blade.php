@@ -375,6 +375,18 @@ new #[Layout('layouts.panels.hr')] class extends Component
         Flux::toast(__('app.hr_record_rejected'), variant: 'warning');
     }
 
+    public function deleteRecord(int $id): void
+    {
+        $this->authorize('hr_check_index');
+        $this->authorize('hr_check_record_delete');
+
+        $record = Record::query()->findOrFail($id);
+        $record->delete();
+
+        $this->refreshReview();
+        Flux::toast(__('app.hr_record_deleted'));
+    }
+
     public function downloadAttachment(int $id)
     {
         $this->authorize('hr_check_days');
@@ -571,6 +583,11 @@ new #[Layout('layouts.panels.hr')] class extends Component
                                     <flux:button size="xs" variant="primary" color="green" icon="check" wire:click="approveRecord({{ $pr->id }})" />
                                     <flux:button size="xs" variant="primary" color="red" icon="x-mark" wire:click="rejectRecord({{ $pr->id }})" wire:confirm="{{ __('common.are_you_sure') }}" />
                                     <flux:button size="xs" variant="subtle" icon="eye" wire:click="$set('userId', {{ $pr->user_id }})" />
+                                    @can('hr_check_record_delete')
+                                        <flux:tooltip content="{{ __('app.delete') }}">
+                                            <flux:button size="xs" variant="primary" color="red" icon="trash" icon:variant="outline" wire:click="deleteRecord({{ $pr->id }})" wire:confirm="{{ __('common.are_you_sure') }}" />
+                                        </flux:tooltip>
+                                    @endcan
                                 </flux:table.cell>
                             </flux:table.row>
                         @endforeach
@@ -733,6 +750,11 @@ new #[Layout('layouts.panels.hr')] class extends Component
                                                 <flux:button size="xs" variant="primary" color="red" icon="x-mark" wire:click="rejectRecord({{ $record->id }})" wire:confirm="{{ __('common.are_you_sure') }}" />
                                             @endcan
                                         @endif
+                                        @can('hr_check_record_delete')
+                                            <flux:tooltip content="{{ __('app.delete') }}">
+                                                <flux:button size="xs" variant="primary" color="red" icon="trash" icon:variant="outline" wire:click="deleteRecord({{ $record->id }})" wire:confirm="{{ __('common.are_you_sure') }}" />
+                                            </flux:tooltip>
+                                        @endcan
                                     </flux:table.cell>
                                 </flux:table.row>
                             @endforeach

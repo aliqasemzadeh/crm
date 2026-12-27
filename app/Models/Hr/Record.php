@@ -6,9 +6,12 @@ use App\Models\User;
 use App\Models\UserDevice;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\SoftDeletes;
 
 class Record extends Model
 {
+    use SoftDeletes;
+
     public const CATEGORY_WORK = 'work';
 
     public const CATEGORY_LEAVE = 'leave';
