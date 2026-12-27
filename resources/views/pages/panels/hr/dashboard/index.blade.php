@@ -1,14 +1,12 @@
 <?php
 
-use App\Jobs\Hr\SendAttendanceWelcomeBaleJob;
 use App\Livewire\Forms\Hr\ManualAttendanceForm;
 use App\Models\Calender\Day;
 use App\Models\Hr\DayRecord;
 use App\Models\Hr\Record;
-use App\Models\UserDevice;
-use App\Services\Hr\AttendanceHoursCalculator;
+use App\Services\Hr\AttendanceCalculator;
+use App\Services\Hr\AttendancePunchService;
 use App\Support\HrAccess;
-use Carbon\Carbon;
 use Flux\Flux;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
@@ -77,18 +75,11 @@ new #[Layout('layouts.panels.hr')] class extends Component
         $monthStart = $now->getFirstDayOfMonth()->toCarbon()->startOfDay();
         $monthEnd = $now->getEndDayOfMonth()->toCarbon()->endOfDay();
 
+        $calculator = app(AttendanceCalculator::class);
         $monthMinutes = Cache::remember(
-            "hr_dashboard_month_minutes_v2_{$userId}_{$now->format('Y-m')}",
+            "hr_dashboard_month_presence_v3_{$userId}_{$now->format('Y-m')}",
             now()->addMinutes(5),
-            function () use ($userId, $monthStart, $monthEnd) {
-                $monthRecords = Record::query()
-                    ->where('user_id', $userId)
-                    ->whereBetween('recorded_at', [$monthStart, $monthEnd])
-                    ->orderBy('recorded_at')
-                    ->get();
-
-                return $this->workMinutesFromRecords($monthRecords);
-            }
+            fn () => $calculator->rangeForUser($userId, $monthStart, $monthEnd, live: true)->presenceMinutes
         );
 
         $pendingDayRequests = DayRecord::query()
@@ -96,18 +87,18 @@ new #[Layout('layouts.panels.hr')] class extends Component
             ->where('status', DayRecord::STATUS_PENDING)
             ->count();
 
-        $todayMinutes = $this->workMinutesFromRecords($todayRecords);
+        $todaySummary = $calculator->summarizeDay(today(), $todayRecords, null, live: true);
         $isHoliday = $this->isTodayHoliday;
-        $isOdd = $todayRecords->isNotEmpty() && $todayRecords->count() % 2 !== 0;
-        $lastRecord = $todayRecords->last();
+        $isOdd = $todaySummary->isIncomplete;
+        $lastRecord = $todayRecords->sortBy('recorded_at')->last();
 
         [$statusKey, $statusColor] = $this->resolveTodayStatus($todayRecords, $isHoliday, $isOdd, $lastRecord);
 
         return [
             'today_status_key' => $statusKey,
             'today_status_color' => $statusColor,
-            'today_hours' => $this->formatMinutes($todayMinutes),
-            'month_hours' => $this->formatMinutes($monthMinutes),
+            'today_hours' => AttendanceCalculator::format($todaySummary->presenceMinutes),
+            'month_hours' => AttendanceCalculator::format($monthMinutes),
             'pending_day_requests' => $pendingDayRequests,
             'is_holiday' => $isHoliday,
             'is_odd' => $isOdd,
@@ -129,109 +120,38 @@ new #[Layout('layouts.panels.hr')] class extends Component
     {
         $this->form->validate();
 
-        $recordedAt = $this->form->toRecordedAt();
+        $result = app(AttendancePunchService::class)->manual((int) auth()->id(), $this->form);
 
-        if ($error = $this->attendancePunchError((int) auth()->id(), $recordedAt, $this->form->type)) {
-            Flux::toast(__($error), variant: 'danger');
+        if (! $result['ok']) {
+            Flux::toast(__($result['error']), variant: 'danger');
 
             return;
         }
 
-        [$attachmentPath, $attachmentName] = $this->form->storeAttachment((int) auth()->id());
-
-        $record = Record::create([
-            'user_id' => auth()->id(),
-            'user_device_id' => null,
-            'type' => $this->form->type,
-            'category' => $this->form->category,
-            'is_manual' => true,
-            'recorded_at' => $recordedAt,
-            'is_device_approved' => false,
-            'status' => Record::STATUS_PENDING,
-            'attachment_path' => $attachmentPath,
-            'attachment_name' => $attachmentName,
-        ]);
-
-        SendAttendanceWelcomeBaleJob::dispatch($record->id);
-
         $this->form->resetForm();
         Flux::modal('panels.hr.dashboard.manual.modal')->close();
-        Flux::toast(__('app.manual_attendance_success'));
+        Flux::toast($result['message']);
         $this->forgetAttendanceComputed();
     }
 
     private function record(string $deviceToken, string $type, string $category): void
     {
-        if (! $this->isAccessAllowed) {
-            $this->message = __('app.access_denied_ip');
+        $result = app(AttendancePunchService::class)->punch((int) auth()->id(), $deviceToken, $type, $category);
+
+        if ($result['new_token']) {
+            $this->dispatch('device-token-updated', token: $result['new_token']);
+        }
+
+        if (! $result['ok']) {
+            $this->message = __($result['error']);
             $this->statusType = 'error';
-            Flux::toast($this->message);
+            Flux::toast($this->message, variant: 'danger');
 
             return;
         }
 
-        if (! in_array($category, Record::CATEGORIES, true)) {
-            $category = Record::CATEGORY_WORK;
-        }
-
-        $device = UserDevice::where('token', $deviceToken)->first();
-
-        if ($device === null) {
-            $device = UserDevice::create([
-                'token' => $deviceToken,
-                'user_id' => auth()->id(),
-                'name' => request()->userAgent(),
-                'ip' => request()->ip(),
-                'is_approved' => false,
-            ]);
-        } elseif ($device->user_id !== auth()->id()) {
-            $deviceToken = 'dev_'.bin2hex(random_bytes(12));
-            $device = UserDevice::create([
-                'token' => $deviceToken,
-                'user_id' => auth()->id(),
-                'name' => request()->userAgent(),
-                'ip' => request()->ip(),
-                'is_approved' => false,
-            ]);
-            $this->dispatch('device-token-updated', token: $deviceToken);
-        }
-
-        if ($device->ip !== request()->ip()) {
-            $device->update(['ip' => request()->ip()]);
-        }
-
-        $recordedAt = now();
-
-        if ($error = $this->attendancePunchError((int) auth()->id(), $recordedAt, $type)) {
-            Flux::toast(__($error), variant: 'danger');
-
-            return;
-        }
-
-        $record = Record::create([
-            'user_id' => auth()->id(),
-            'user_device_id' => $device->id,
-            'type' => $type,
-            'category' => $category,
-            'is_manual' => false,
-            'recorded_at' => $recordedAt,
-            'is_device_approved' => (bool) ($device->is_approved ?? false),
-            'status' => Record::initialStatus(false, $category, (bool) ($device->is_approved ?? false)),
-        ]);
-
-        SendAttendanceWelcomeBaleJob::dispatch($record->id);
-
-        $this->message = $type === 'clock_in' ? __('app.clock_in_success') : __('app.clock_out_success');
+        $this->message = $result['message'];
         $this->statusType = 'success';
-
-        if ($category === Record::CATEGORY_LEAVE) {
-            $this->message .= ' '.__('app.hr_hourly_leave_needs_attachment');
-        }
-
-        if (! $device->is_approved) {
-            $this->message .= ' '.__('app.device_not_approved_warning');
-        }
-
         Flux::toast($this->message);
         $this->forgetAttendanceComputed();
     }
@@ -244,91 +164,9 @@ new #[Layout('layouts.panels.hr')] class extends Component
 
         $userId = (int) auth()->id();
         $monthKey = Jalalian::now()->format('Y-m');
+        Cache::forget("hr_dashboard_month_presence_v3_{$userId}_{$monthKey}");
         Cache::forget("hr_dashboard_month_minutes_{$userId}_{$monthKey}");
-    }
-
-    /**
-     * @return string|null Translation key when invalid, otherwise null.
-     */
-    private function attendancePunchError(int $userId, Carbon $recordedAt, string $type): ?string
-    {
-        $minuteStart = $recordedAt->copy()->startOfMinute();
-        $minuteEnd = $minuteStart->copy()->addMinute();
-
-        $hasRecordInSameMinute = Record::query()
-            ->where('user_id', $userId)
-            ->where('recorded_at', '>=', $minuteStart)
-            ->where('recorded_at', '<', $minuteEnd)
-            ->exists();
-
-        if ($hasRecordInSameMinute) {
-            return 'app.attendance_one_record_per_minute';
-        }
-
-        $existing = Record::query()
-            ->where('user_id', $userId)
-            ->whereDate('recorded_at', $recordedAt->toDateString())
-            ->orderBy('recorded_at')
-            ->orderBy('id')
-            ->get(['id', 'type', 'recorded_at']);
-
-        $proposed = (object) [
-            'id' => PHP_INT_MAX,
-            'type' => $type,
-            'recorded_at' => $recordedAt,
-        ];
-
-        $sorted = $existing
-            ->push($proposed)
-            ->sortBy([
-                fn ($r) => Carbon::parse($r->recorded_at)->timestamp,
-                fn ($r) => $r->id,
-            ])
-            ->values();
-
-        $index = $sorted->search(fn ($r) => $r->id === PHP_INT_MAX);
-
-        if ($index === false) {
-            return null;
-        }
-
-        if ($index > 0) {
-            $previous = $sorted[$index - 1];
-
-            if ($type === 'clock_in' && $previous->type === 'clock_in') {
-                return 'app.attendance_pair_sequence_invalid';
-            }
-        }
-
-        if ($index < $sorted->count() - 1) {
-            $next = $sorted[$index + 1];
-
-            if ($type === 'clock_in' && $next->type === 'clock_in') {
-                return 'app.attendance_pair_sequence_invalid';
-            }
-        }
-
-        return null;
-    }
-
-    private function workMinutesFromRecords(Collection $records): int
-    {
-        $calculator = app(AttendanceHoursCalculator::class);
-        $totalMinutes = 0;
-
-        foreach ($records->groupBy(fn (Record $record) => $record->recorded_at->toDateString()) as $dayRecords) {
-            $totalMinutes += $calculator->workMinutes($dayRecords);
-        }
-
-        return $totalMinutes;
-    }
-
-    private function formatMinutes(int $totalMinutes): string
-    {
-        $hours = intdiv($totalMinutes, 60);
-        $minutes = $totalMinutes % 60;
-
-        return sprintf('%d:%02d', $hours, $minutes);
+        Cache::forget("hr_dashboard_month_minutes_v2_{$userId}_{$monthKey}");
     }
 
     private function resolveTodayStatus(Collection $todayRecords, bool $isHoliday, bool $isOdd, ?Record $lastRecord): array
@@ -462,7 +300,7 @@ new #[Layout('layouts.panels.hr')] class extends Component
                 <flux:icon name="timer" variant="outline" class="size-5 text-sky-500" />
             </div>
             <flux:heading size="xl" class="mt-3 text-sky-600 dark:text-sky-400">{{ $overview['today_hours'] }}</flux:heading>
-            <flux:text class="mt-2 text-xs text-zinc-500 dark:text-zinc-400">{{ __('app.work_hours') }}</flux:text>
+            <flux:text class="mt-2 text-xs text-zinc-500 dark:text-zinc-400">{{ __('app.hr_presence_total') }}</flux:text>
         </flux:card>
 
         <flux:card class="p-5">
@@ -585,8 +423,10 @@ new #[Layout('layouts.panels.hr')] class extends Component
                                 </flux:table.cell>
                                 <flux:table.cell>{{ Jalalian::fromDateTime($record->recorded_at)->format('H:i:s') }}</flux:table.cell>
                                 <flux:table.cell>
-                                    @if ($record->is_device_approved)
+                                    @if ($record->status === 'approved')
                                         <flux:badge color="green" size="sm">{{ __('app.approved') }}</flux:badge>
+                                    @elseif ($record->status === 'rejected')
+                                        <flux:badge color="red" size="sm">{{ __('app.rejected') }}</flux:badge>
                                     @else
                                         <flux:badge color="orange" size="sm">{{ __('app.pending_approval') }}</flux:badge>
                                     @endif

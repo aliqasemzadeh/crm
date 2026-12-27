@@ -1,10 +1,10 @@
 <?php
 
-use App\Models\Calender\Day;
 use App\Models\Hr\DayRecord;
 use App\Models\Hr\Record;
 use App\Models\User;
-use App\Services\Hr\AttendanceHoursCalculator;
+use App\Services\Hr\AttendanceCalculator;
+use App\Services\Hr\AttendanceRangeReport;
 use App\Services\Hr\DayRecordBaleNotifier;
 use Flux\Flux;
 use Illuminate\Support\Facades\Storage;
@@ -146,53 +146,49 @@ new #[Layout('layouts.panels.administrator')] class extends Component
     }
 
     #[Computed]
-    public function dailyReport()
+    public function rangeReport(): AttendanceRangeReport
     {
-        $records = $this->records;
-        $dayRecords = $this->dayRecords;
-
-        if ($records->isEmpty() && $dayRecords->isEmpty()) {
-            return collect();
+        if (! $this->userId) {
+            return app(AttendanceCalculator::class)->rangeForUser(0, now(), now()->subDay());
         }
 
-        $dates = $records
-            ->map(fn ($r) => $r->recorded_at->toDateString())
-            ->merge($dayRecords->keys())
-            ->unique()
-            ->sort()
-            ->values();
+        $from = $this->dateStart
+            ? Jalalian::fromFormat('Y/m/d', $this->dateStart)->toCarbon()
+            : Jalalian::now()->getFirstDayOfMonth()->toCarbon();
+        $to = $this->dateEnd
+            ? Jalalian::fromFormat('Y/m/d', $this->dateEnd)->toCarbon()
+            : Jalalian::now()->getEndDayOfMonth()->toCarbon();
 
-        $grouped = $records->groupBy(fn ($r) => $r->recorded_at->toDateString());
+        return app(AttendanceCalculator::class)->rangeForUser($this->userId, $from, $to, live: true);
+    }
 
-        return $dates->mapWithKeys(function ($date) use ($grouped, $dayRecords) {
-            $dayPunchRecords = $grouped->get($date, collect());
-            $dayRecord = $dayRecords->get($date);
-            $carbon = \Carbon\Carbon::parse($date);
-            $jalali = Jalalian::fromCarbon($carbon)->format('Y/m/d');
-            $isHoliday = Day::isNonWorkingDay($carbon);
-            $isOdd = $dayPunchRecords->isNotEmpty() && $dayPunchRecords->count() % 2 !== 0;
-
-            $sorted = $dayPunchRecords->sortBy('recorded_at')->values();
-            $hoursCalculator = app(AttendanceHoursCalculator::class);
-            $totalMinutes = $hoursCalculator->workMinutes($dayPunchRecords);
-
-            return [$date => (object) [
-                'date' => $date,
-                'jalali' => $jalali,
-                'is_holiday' => $isHoliday,
-                'is_odd' => $isOdd,
-                'records' => $sorted,
-                'day_record' => $dayRecord,
-                'total_hours' => $hoursCalculator->format($totalMinutes),
-                'total_minutes' => $totalMinutes,
-            ]];
-        });
+    #[Computed]
+    public function dailyReport()
+    {
+        return $this->rangeReport->daysAsObjects();
     }
 
     #[Computed]
     public function totalHours()
     {
-        return app(AttendanceHoursCalculator::class)->format((int) $this->dailyReport->sum('total_minutes'));
+        return AttendanceCalculator::format($this->rangeReport->presenceMinutes);
+    }
+
+    public function pdfUrl(): ?string
+    {
+        if (! $this->userId) {
+            return null;
+        }
+
+        $jalali = $this->dateStart
+            ? Jalalian::fromFormat('Y/m/d', $this->dateStart)
+            : Jalalian::now();
+
+        return route('panels.administrator.user-management.hr.pdf', [
+            'user' => $this->userId,
+            'year' => $jalali->getYear(),
+            'month' => $jalali->getMonth(),
+        ]);
     }
 
     public function approveDayRecord(int $id, DayRecordBaleNotifier $notifier): void
@@ -217,7 +213,7 @@ new #[Layout('layouts.panels.administrator')] class extends Component
 
         $notifier->notifyApproved($dayRecord);
 
-        unset($this->dayRecords, $this->dailyReport, $this->totalHours);
+        unset($this->dayRecords, $this->rangeReport, $this->dailyReport, $this->totalHours);
         Flux::toast(__('app.hr_day_record_approved'));
     }
 
@@ -237,7 +233,7 @@ new #[Layout('layouts.panels.administrator')] class extends Component
 
         $notifier->notifyRejected($dayRecord);
 
-        unset($this->dayRecords, $this->dailyReport, $this->totalHours);
+        unset($this->dayRecords, $this->rangeReport, $this->dailyReport, $this->totalHours);
         Flux::toast(__('app.hr_day_record_rejected'), variant: 'warning');
     }
 
@@ -253,7 +249,7 @@ new #[Layout('layouts.panels.administrator')] class extends Component
 
         $this->dateStart = $start->format('Y/m/d');
         $this->dateEnd = $end->format('Y/m/d');
-        unset($this->records, $this->dayRecords, $this->dailyReport, $this->totalHours, $this->activePreset);
+        unset($this->records, $this->dayRecords, $this->rangeReport, $this->dailyReport, $this->totalHours, $this->activePreset);
     }
 
     public function clearFilters(): void
@@ -265,13 +261,13 @@ new #[Layout('layouts.panels.administrator')] class extends Component
         $this->dateStart = $now->getFirstDayOfMonth()->format('Y/m/d');
         $this->dateEnd = $now->getEndDayOfMonth()->format('Y/m/d');
 
-        unset($this->users, $this->selectedUser, $this->records, $this->dayRecords, $this->dailyReport, $this->totalHours, $this->activePreset);
+        unset($this->users, $this->selectedUser, $this->records, $this->dayRecords, $this->rangeReport, $this->dailyReport, $this->totalHours, $this->activePreset);
         Flux::toast(__('app.filters_cleared'));
     }
 
     public function updatedUserId(): void
     {
-        unset($this->selectedUser, $this->records, $this->dayRecords, $this->dailyReport, $this->totalHours);
+        unset($this->selectedUser, $this->records, $this->dayRecords, $this->rangeReport, $this->dailyReport, $this->totalHours);
     }
 };
 
@@ -362,12 +358,39 @@ new #[Layout('layouts.panels.administrator')] class extends Component
 
     @if($this->userId)
         @if($this->dailyReport->isNotEmpty())
-            <flux:card class="mb-4">
-                <div class="flex justify-between items-center">
-                    <span class="font-bold">{{ __('app.total_hours') }}:</span>
-                    <flux:badge color="blue" size="lg">{{ $this->totalHours }}</flux:badge>
-                </div>
-            </flux:card>
+            <div class="mb-4 flex justify-end">
+                @if($this->pdfUrl())
+                    <flux:button variant="primary" color="sky" icon="file-down" href="{{ $this->pdfUrl() }}">
+                        {{ __('app.hr_monthly_pdf') }}
+                    </flux:button>
+                @endif
+            </div>
+            <div class="mb-4 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
+                <flux:card class="p-4">
+                    <div class="text-sm text-zinc-500">{{ __('app.hr_presence_total') }}</div>
+                    <flux:badge color="blue" size="lg" class="mt-2">{{ $this->totalHours }}</flux:badge>
+                </flux:card>
+                <flux:card class="p-4">
+                    <div class="text-sm text-zinc-500">{{ __('app.hr_work_deficit') }}</div>
+                    <flux:badge color="red" size="lg" class="mt-2">{{ \App\Services\Hr\AttendanceCalculator::format($this->rangeReport->deficitMinutes) }}</flux:badge>
+                </flux:card>
+                <flux:card class="p-4">
+                    <div class="text-sm text-zinc-500">{{ __('app.hr_hourly_leave') }}</div>
+                    <flux:badge color="amber" size="lg" class="mt-2">{{ \App\Services\Hr\AttendanceCalculator::format($this->rangeReport->hourlyLeaveMinutes) }}</flux:badge>
+                </flux:card>
+                <flux:card class="p-4">
+                    <div class="text-sm text-zinc-500">{{ __('app.hr_hourly_mission') }}</div>
+                    <flux:badge color="sky" size="lg" class="mt-2">{{ \App\Services\Hr\AttendanceCalculator::format($this->rangeReport->hourlyMissionMinutes) }}</flux:badge>
+                </flux:card>
+                <flux:card class="p-4">
+                    <div class="text-sm text-zinc-500">{{ __('app.hr_daily_leave') }}</div>
+                    <flux:badge color="amber" size="lg" class="mt-2">{{ \App\Services\Hr\AttendanceCalculator::format($this->rangeReport->dailyLeaveMinutes) }}</flux:badge>
+                </flux:card>
+                <flux:card class="p-4">
+                    <div class="text-sm text-zinc-500">{{ __('app.hr_daily_mission') }}</div>
+                    <flux:badge color="cyan" size="lg" class="mt-2">{{ \App\Services\Hr\AttendanceCalculator::format($this->rangeReport->dailyMissionMinutes) }}</flux:badge>
+                </flux:card>
+            </div>
 
             <flux:card>
                 <flux:table>
@@ -418,6 +441,9 @@ new #[Layout('layouts.panels.administrator')] class extends Component
                                 </flux:table.cell>
                                 <flux:table.cell class="text-end whitespace-nowrap">
                                     <flux:badge color="sky" size="sm">{{ $day->total_hours }}</flux:badge>
+                                    @if($day->deficit_minutes > 0)
+                                        <flux:badge color="red" size="sm">-{{ $day->deficit }}</flux:badge>
+                                    @endif
                                 </flux:table.cell>
                             </flux:table.row>
 
@@ -480,8 +506,10 @@ new #[Layout('layouts.panels.administrator')] class extends Component
                                         {{ $record->device?->name ? \Illuminate\Support\Str::limit($record->device->name, 30) : ($record->is_manual ? __('app.manual_record') : __('app.unknown')) }}
                                     </flux:table.cell>
                                     <flux:table.cell>
-                                        @if($record->is_device_approved)
+                                        @if($record->status === 'approved')
                                             <flux:badge color="green" size="sm">{{ __('app.approved') }}</flux:badge>
+                                        @elseif($record->status === 'rejected')
+                                            <flux:badge color="red" size="sm">{{ __('app.rejected') }}</flux:badge>
                                         @else
                                             <flux:badge color="orange" size="sm">{{ __('app.pending_approval') }}</flux:badge>
                                         @endif

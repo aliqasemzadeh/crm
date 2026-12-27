@@ -74,6 +74,21 @@ class DayRecord extends Model
         return $this->status === self::STATUS_PENDING;
     }
 
+    public function isApproved(): bool
+    {
+        return $this->status === self::STATUS_APPROVED;
+    }
+
+    public function isRejected(): bool
+    {
+        return $this->status === self::STATUS_REJECTED;
+    }
+
+    public function coversOfficialDay(): bool
+    {
+        return $this->isApproved();
+    }
+
     public function isLeave(): bool
     {
         return $this->type === self::TYPE_LEAVE;

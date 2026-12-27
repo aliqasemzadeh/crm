@@ -2,6 +2,7 @@
 
 namespace App\Models\Calender;
 
+use Carbon\Carbon;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Cache;
@@ -56,6 +57,49 @@ class Day extends Model
         $day = $date ?? now();
 
         return $day->isFriday() || static::isHoliday($day);
+    }
+
+    public static function officialStart(): string
+    {
+        return (string) config('hr.work_start', '09:00');
+    }
+
+    public static function officialEnd(): string
+    {
+        return (string) config('hr.work_end', '18:00');
+    }
+
+    public static function thursdayEnd(): string
+    {
+        return (string) config('hr.thursday_end', '14:00');
+    }
+
+    /**
+     * @return array{0: Carbon, 1: Carbon}|null
+     */
+    public static function officialWindow(?CarbonInterface $date = null): ?array
+    {
+        $day = Carbon::parse(($date ?? now())->toDateString());
+
+        if (static::isNonWorkingDay($day)) {
+            return null;
+        }
+
+        $start = $day->copy()->setTimeFromTimeString(static::officialStart());
+        $end = $day->copy()->setTimeFromTimeString($day->isThursday() ? static::thursdayEnd() : static::officialEnd());
+
+        return [$start, $end];
+    }
+
+    public static function expectedMinutes(?CarbonInterface $date = null): int
+    {
+        $window = static::officialWindow($date);
+
+        if ($window === null) {
+            return 0;
+        }
+
+        return (int) $window[0]->diffInMinutes($window[1]);
     }
 
     protected static function booted(): void

@@ -4,6 +4,7 @@ namespace App\Models\Hr;
 
 use App\Models\User;
 use App\Models\UserDevice;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\SoftDeletes;
@@ -12,6 +13,15 @@ use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
 class Record extends Model
 {
     use SoftDeletes;
+
+    public const TYPE_CLOCK_IN = 'clock_in';
+
+    public const TYPE_CLOCK_OUT = 'clock_out';
+
+    public const TYPES = [
+        self::TYPE_CLOCK_IN,
+        self::TYPE_CLOCK_OUT,
+    ];
 
     public const CATEGORY_WORK = 'work';
 
@@ -97,6 +107,26 @@ class Record extends Model
     public function isRejected(): bool
     {
         return $this->status === self::STATUS_REJECTED;
+    }
+
+    public function isClockIn(): bool
+    {
+        return $this->type === self::TYPE_CLOCK_IN;
+    }
+
+    public function isClockOut(): bool
+    {
+        return $this->type === self::TYPE_CLOCK_OUT;
+    }
+
+    public function scopeApproved(Builder $query): Builder
+    {
+        return $query->where('status', self::STATUS_APPROVED);
+    }
+
+    public function scopeNotRejected(Builder $query): Builder
+    {
+        return $query->where('status', '!=', self::STATUS_REJECTED);
     }
 
     public function requiresAttachment(): bool

@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Panels\Hr\MonthlyAttendancePdfController;
 use App\Http\Controllers\Panels\ServiceCenter\RepairPdfController;
 use App\Livewire\Panels\Accounting\FullReport\Party;
 use App\Livewire\Panels\Administrator\Announcement\Index;
@@ -145,9 +146,12 @@ Route::middleware(['auth', 'local.network'])->group(function () {
     Route::livewire('/panels/hr/dashboard/index', 'pages::panels.hr.dashboard.index')->name('panels.hr.dashboard.index');
     Route::livewire('/panels/hr/attendance/index', 'pages::panels.hr.attendance.index')->name('panels.hr.attendance.index');
     Route::livewire('/panels/hr/history/index', 'pages::panels.hr.history.index')->name('panels.hr.history.index');
+    Route::get('/panels/hr/history/pdf', [MonthlyAttendancePdfController::class, 'mine'])->name('panels.hr.history.pdf');
     Route::livewire('/panels/hr/days/index', 'pages::panels.hr.days.index')->name('panels.hr.days.index');
     Route::livewire('/panels/hr/check/index', 'pages::panels.hr.check.index')->name('panels.hr.check.index');
+    Route::get('/panels/hr/check/pdf/{user}', [MonthlyAttendancePdfController::class, 'forUser'])->name('panels.hr.check.pdf');
     Route::livewire('/panels/administrator/user-management/hr/index', 'pages::panels.administrator.user-management.hr.index')->name('panels.administrator.user-management.hr.index');
+    Route::get('/panels/administrator/user-management/hr/pdf/{user}', [MonthlyAttendancePdfController::class, 'forAdmin'])->name('panels.administrator.user-management.hr.pdf');
     Route::livewire('/panels/administrator/user-management/days/index', 'pages::panels.administrator.user-management.days.index')->name('panels.administrator.user-management.days.index');
     Route::livewire('/panels/administrator/user-management/device/index', 'pages::panels.administrator.user-management.device.index')->name('panels.administrator.user-management.device.index');
     Route::livewire('/panels/administrator/user-management/record/index', 'pages::panels.administrator.user-management.record.index')->name('panels.administrator.user-management.record.index');

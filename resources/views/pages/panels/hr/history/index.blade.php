@@ -1,10 +1,10 @@
 <?php
 
 use App\Livewire\Forms\Hr\DayRecordReviewAttachmentForm;
-use App\Models\Calender\Day;
 use App\Models\Hr\DayRecord;
 use App\Models\Hr\Record;
-use App\Services\Hr\AttendanceHoursCalculator;
+use App\Services\Hr\AttendanceCalculator;
+use App\Services\Hr\AttendanceRangeReport;
 use Flux\Flux;
 use Illuminate\Support\Facades\Storage;
 use Livewire\Attributes\Computed;
@@ -22,92 +22,50 @@ new #[Layout('layouts.panels.hr')] class extends Component
     public ?int $attachmentRecordId = null;
     public DayRecordReviewAttachmentForm $attachmentForm;
 
-    #[Computed]
-    public function records()
+    public function mount(): void
     {
-        $query = Record::where('user_id', auth()->id())
-            ->with('device')
-            ->orderBy('recorded_at');
-
-        if ($this->dateStart) {
-            $startGregorian = Jalalian::fromFormat('Y/m/d', $this->dateStart)->toCarbon()->startOfDay();
-            $query->where('recorded_at', '>=', $startGregorian);
+        if (! $this->dateStart && ! $this->dateEnd) {
+            $now = Jalalian::now();
+            $this->dateStart = $now->getFirstDayOfMonth()->format('Y/m/d');
+            $this->dateEnd = $now->getEndDayOfMonth()->format('Y/m/d');
         }
-        if ($this->dateEnd) {
-            $endGregorian = Jalalian::fromFormat('Y/m/d', $this->dateEnd)->toCarbon()->endOfDay();
-            $query->where('recorded_at', '<=', $endGregorian);
-        }
-
-        return $query->get();
     }
 
     #[Computed]
-    public function dayRecords()
+    public function rangeReport(): AttendanceRangeReport
     {
-        $query = DayRecord::query()
-            ->where('user_id', auth()->id())
-            ->whereIn('status', [DayRecord::STATUS_PENDING, DayRecord::STATUS_APPROVED, DayRecord::STATUS_REJECTED]);
+        $from = $this->dateStart
+            ? Jalalian::fromFormat('Y/m/d', $this->dateStart)->toCarbon()
+            : Jalalian::now()->getFirstDayOfMonth()->toCarbon();
+        $to = $this->dateEnd
+            ? Jalalian::fromFormat('Y/m/d', $this->dateEnd)->toCarbon()
+            : Jalalian::now()->getEndDayOfMonth()->toCarbon();
 
-        if ($this->dateStart) {
-            $startGregorian = Jalalian::fromFormat('Y/m/d', $this->dateStart)->toCarbon()->startOfDay();
-            $query->whereDate('date', '>=', $startGregorian);
-        }
-        if ($this->dateEnd) {
-            $endGregorian = Jalalian::fromFormat('Y/m/d', $this->dateEnd)->toCarbon()->endOfDay();
-            $query->whereDate('date', '<=', $endGregorian);
-        }
-
-        return $query->get()->keyBy(fn (DayRecord $r) => $r->date->toDateString());
+        return app(AttendanceCalculator::class)->rangeForUser((int) auth()->id(), $from, $to, live: true);
     }
 
     #[Computed]
     public function dailyReport()
     {
-        $records = $this->records;
-        $dayRecords = $this->dayRecords;
-
-        if ($records->isEmpty() && $dayRecords->isEmpty()) {
-            return collect();
-        }
-
-        $dates = $records
-            ->map(fn ($r) => $r->recorded_at->toDateString())
-            ->merge($dayRecords->keys())
-            ->unique()
-            ->sort()
-            ->values();
-
-        $grouped = $records->groupBy(fn ($r) => $r->recorded_at->toDateString());
-
-        return $dates->mapWithKeys(function ($date) use ($grouped, $dayRecords) {
-            $dayPunchRecords = $grouped->get($date, collect());
-            $dayRecord = $dayRecords->get($date);
-            $carbon = \Carbon\Carbon::parse($date);
-            $jalali = Jalalian::fromCarbon($carbon)->format('Y/m/d');
-            $isHoliday = Day::isNonWorkingDay($carbon);
-            $isOdd = $dayPunchRecords->isNotEmpty() && $dayPunchRecords->count() % 2 !== 0;
-
-            $sorted = $dayPunchRecords->sortBy('recorded_at')->values();
-            $hoursCalculator = app(AttendanceHoursCalculator::class);
-            $totalMinutes = $hoursCalculator->workMinutes($dayPunchRecords);
-
-            return [$date => (object) [
-                'date' => $date,
-                'jalali' => $jalali,
-                'is_holiday' => $isHoliday,
-                'is_odd' => $isOdd,
-                'records' => $sorted,
-                'day_record' => $dayRecord,
-                'total_hours' => $hoursCalculator->format($totalMinutes),
-                'total_minutes' => $totalMinutes,
-            ]];
-        });
+        return $this->rangeReport->daysAsObjects();
     }
 
     #[Computed]
     public function totalHours()
     {
-        return app(AttendanceHoursCalculator::class)->format((int) $this->dailyReport->sum('total_minutes'));
+        return AttendanceCalculator::format($this->rangeReport->presenceMinutes);
+    }
+
+    public function pdfUrl(): string
+    {
+        $jalali = $this->dateStart
+            ? Jalalian::fromFormat('Y/m/d', $this->dateStart)
+            : Jalalian::now();
+
+        return route('panels.hr.history.pdf', [
+            'year' => $jalali->getYear(),
+            'month' => $jalali->getMonth(),
+        ]);
     }
 
     public function downloadAttachment(int $id)
@@ -164,7 +122,7 @@ new #[Layout('layouts.panels.hr')] class extends Component
 
         $this->attachmentForm->resetForm();
         $this->attachmentRecordId = null;
-        unset($this->attachmentRecord, $this->records, $this->dailyReport, $this->totalHours);
+        unset($this->attachmentRecord, $this->rangeReport, $this->dailyReport, $this->totalHours);
         Flux::modal('panels.hr.history.attachment.modal')->close();
         Flux::toast(__('app.hr_record_attachment_uploaded'));
     }
@@ -212,16 +170,43 @@ new #[Layout('layouts.panels.hr')] class extends Component
     </div>
 
     <flux:card class="mb-6">
-        <x-jalali-date-range wire:model.start="dateStart" wire:model.end="dateEnd" />
+        <div class="flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
+            <div class="flex-1">
+                <x-jalali-date-range wire:model.start="dateStart" wire:model.end="dateEnd" />
+            </div>
+            <flux:button variant="primary" color="sky" icon="file-down" href="{{ $this->pdfUrl() }}">
+                {{ __('app.hr_monthly_pdf') }}
+            </flux:button>
+        </div>
     </flux:card>
 
     @if($this->dailyReport->isNotEmpty())
-        <flux:card class="mb-4">
-            <div class="flex justify-between items-center">
-                <span class="font-bold">{{ __('app.total_hours') }}:</span>
-                <flux:badge color="blue" size="lg">{{ $this->totalHours }}</flux:badge>
-            </div>
-        </flux:card>
+        <div class="mb-4 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
+            <flux:card class="p-4">
+                <div class="text-sm text-zinc-500">{{ __('app.hr_presence_total') }}</div>
+                <flux:badge color="blue" size="lg" class="mt-2">{{ $this->totalHours }}</flux:badge>
+            </flux:card>
+            <flux:card class="p-4">
+                <div class="text-sm text-zinc-500">{{ __('app.hr_work_deficit') }}</div>
+                <flux:badge color="red" size="lg" class="mt-2">{{ \App\Services\Hr\AttendanceCalculator::format($this->rangeReport->deficitMinutes) }}</flux:badge>
+            </flux:card>
+            <flux:card class="p-4">
+                <div class="text-sm text-zinc-500">{{ __('app.hr_hourly_leave') }}</div>
+                <flux:badge color="amber" size="lg" class="mt-2">{{ \App\Services\Hr\AttendanceCalculator::format($this->rangeReport->hourlyLeaveMinutes) }}</flux:badge>
+            </flux:card>
+            <flux:card class="p-4">
+                <div class="text-sm text-zinc-500">{{ __('app.hr_hourly_mission') }}</div>
+                <flux:badge color="sky" size="lg" class="mt-2">{{ \App\Services\Hr\AttendanceCalculator::format($this->rangeReport->hourlyMissionMinutes) }}</flux:badge>
+            </flux:card>
+            <flux:card class="p-4">
+                <div class="text-sm text-zinc-500">{{ __('app.hr_daily_leave') }}</div>
+                <flux:badge color="amber" size="lg" class="mt-2">{{ \App\Services\Hr\AttendanceCalculator::format($this->rangeReport->dailyLeaveMinutes) }}</flux:badge>
+            </flux:card>
+            <flux:card class="p-4">
+                <div class="text-sm text-zinc-500">{{ __('app.hr_daily_mission') }}</div>
+                <flux:badge color="cyan" size="lg" class="mt-2">{{ \App\Services\Hr\AttendanceCalculator::format($this->rangeReport->dailyMissionMinutes) }}</flux:badge>
+            </flux:card>
+        </div>
 
         @foreach($this->dailyReport as $day)
             <flux:card class="mb-3">
@@ -252,7 +237,12 @@ new #[Layout('layouts.panels.hr')] class extends Component
                             @endif
                         @endif
                     </div>
-                    <flux:badge color="sky">{{ $day->total_hours }}</flux:badge>
+                    <div class="flex flex-wrap items-center gap-1">
+                        <flux:badge color="sky">{{ $day->total_hours }}</flux:badge>
+                        @if($day->deficit_minutes > 0)
+                            <flux:badge color="red" size="sm">-{{ $day->deficit }}</flux:badge>
+                        @endif
+                    </div>
                 </div>
                 @if($day->day_record && filled($day->day_record->admin_note))
                     <p class="text-sm text-zinc-600 mb-2">{{ __('app.admin_note') }}: {{ $day->day_record->admin_note }}</p>
