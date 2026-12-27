@@ -42,9 +42,9 @@ class PersianPdf
         ], $config));
     }
 
-    public static function downloadFromView(string $view, array $data, string $filename): Response
+    public static function downloadFromView(string $view, array $data, string $filename, array $config = []): Response
     {
-        $mpdf = self::make();
+        $mpdf = self::make($config);
         $mpdf->WriteHTML(view($view, $data)->render());
 
         return response($mpdf->Output($filename, Destination::STRING_RETURN), 200, [

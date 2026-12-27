@@ -87,7 +87,12 @@ new #[Layout('layouts.panels.hr')] class extends Component
             ->where('status', DayRecord::STATUS_PENDING)
             ->count();
 
-        $todaySummary = $calculator->summarizeDay(today(), $todayRecords, null, live: true);
+        $todayDayRecord = DayRecord::query()
+            ->where('user_id', $userId)
+            ->whereDate('date', today())
+            ->first();
+
+        $todaySummary = $calculator->summarizeDay(today(), $todayRecords, $todayDayRecord, live: true);
         $isHoliday = $this->isTodayHoliday;
         $isOdd = $todaySummary->isIncomplete;
         $lastRecord = $todayRecords->sortBy('recorded_at')->last();
