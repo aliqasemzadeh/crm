@@ -7,6 +7,7 @@ use App\Models\UserDevice;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
 
 class Record extends Model
 {
@@ -57,6 +58,8 @@ class Record extends Model
         'reviewed_by',
         'reviewed_at',
         'admin_note',
+        'attachment_path',
+        'attachment_name',
     ];
 
     protected $casts = [
@@ -94,5 +97,34 @@ class Record extends Model
     public function isRejected(): bool
     {
         return $this->status === self::STATUS_REJECTED;
+    }
+
+    public function requiresAttachment(): bool
+    {
+        return $this->is_manual || $this->category === self::CATEGORY_LEAVE;
+    }
+
+    public function hasAttachment(): bool
+    {
+        return filled($this->attachment_path);
+    }
+
+    public static function initialStatus(bool $isManual, string $category, bool $deviceApproved): string
+    {
+        if ($isManual || $category === self::CATEGORY_LEAVE || ! $deviceApproved) {
+            return self::STATUS_PENDING;
+        }
+
+        return self::STATUS_APPROVED;
+    }
+
+    /**
+     * @return array{0: string, 1: string}
+     */
+    public function storeAttachment(TemporaryUploadedFile $file): array
+    {
+        $path = $file->store('hr/records/'.$this->user_id, 'local');
+
+        return [$path, $file->getClientOriginalName()];
     }
 }

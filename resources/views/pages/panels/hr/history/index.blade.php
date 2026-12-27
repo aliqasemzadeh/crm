@@ -1,19 +1,26 @@
 <?php
 
+use App\Livewire\Forms\Hr\DayRecordReviewAttachmentForm;
 use App\Models\Calender\Day;
 use App\Models\Hr\DayRecord;
 use App\Models\Hr\Record;
 use App\Services\Hr\AttendanceHoursCalculator;
+use Flux\Flux;
 use Illuminate\Support\Facades\Storage;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Layout;
 use Livewire\Component;
+use Livewire\WithFileUploads;
 use Morilog\Jalali\Jalalian;
 
 new #[Layout('layouts.panels.hr')] class extends Component
 {
+    use WithFileUploads;
+
     public ?string $dateStart = null;
     public ?string $dateEnd = null;
+    public ?int $attachmentRecordId = null;
+    public DayRecordReviewAttachmentForm $attachmentForm;
 
     #[Computed]
     public function records()
@@ -119,6 +126,77 @@ new #[Layout('layouts.panels.hr')] class extends Component
             $dayRecord->attachment_name ?: basename($dayRecord->attachment_path)
         );
     }
+
+    public function openRecordAttachmentModal(int $id): void
+    {
+        $record = Record::query()
+            ->where('user_id', auth()->id())
+            ->findOrFail($id);
+
+        abort_unless($record->requiresAttachment() && $record->isPending(), 403);
+
+        $this->attachmentRecordId = $record->id;
+        $this->attachmentForm->resetForm();
+        unset($this->attachmentRecord);
+        Flux::modal('panels.hr.history.attachment.modal')->show();
+    }
+
+    public function saveRecordAttachment(): void
+    {
+        $record = Record::query()
+            ->where('user_id', auth()->id())
+            ->findOrFail($this->attachmentRecordId);
+
+        abort_unless($record->requiresAttachment() && $record->isPending(), 403);
+
+        $this->attachmentForm->validate();
+
+        [$path, $name] = $this->attachmentForm->store((int) $record->user_id, 'hr/records');
+
+        if ($record->attachment_path && Storage::disk('local')->exists($record->attachment_path)) {
+            Storage::disk('local')->delete($record->attachment_path);
+        }
+
+        $record->update([
+            'attachment_path' => $path,
+            'attachment_name' => $name,
+        ]);
+
+        $this->attachmentForm->resetForm();
+        $this->attachmentRecordId = null;
+        unset($this->attachmentRecord, $this->records, $this->dailyReport, $this->totalHours);
+        Flux::modal('panels.hr.history.attachment.modal')->close();
+        Flux::toast(__('app.hr_record_attachment_uploaded'));
+    }
+
+    public function downloadRecordAttachment(int $id)
+    {
+        $record = Record::query()
+            ->where('user_id', auth()->id())
+            ->findOrFail($id);
+
+        abort_unless(
+            $record->hasAttachment() && Storage::disk('local')->exists($record->attachment_path),
+            404
+        );
+
+        return Storage::disk('local')->download(
+            $record->attachment_path,
+            $record->attachment_name ?: basename($record->attachment_path)
+        );
+    }
+
+    #[Computed]
+    public function attachmentRecord(): ?Record
+    {
+        if (! $this->attachmentRecordId) {
+            return null;
+        }
+
+        return Record::query()
+            ->where('user_id', auth()->id())
+            ->find($this->attachmentRecordId);
+    }
 };
 
 ?>
@@ -189,6 +267,7 @@ new #[Layout('layouts.panels.hr')] class extends Component
                             <flux:table.column>{{ __('app.attendance_category') }}</flux:table.column>
                             <flux:table.column>{{ __('app.time') }}</flux:table.column>
                             <flux:table.column>{{ __('app.status') }}</flux:table.column>
+                            <flux:table.column>{{ __('app.attachment') }}</flux:table.column>
                         </flux:table.columns>
                         <flux:table.rows>
                             @foreach($day->records as $record)
@@ -227,6 +306,24 @@ new #[Layout('layouts.panels.hr')] class extends Component
                                             <div class="text-xs text-zinc-500 mt-1">{{ $record->admin_note }}</div>
                                         @endif
                                     </flux:table.cell>
+                                    <flux:table.cell>
+                                        @if($record->requiresAttachment())
+                                            <div class="flex flex-wrap items-center gap-1">
+                                                @if($record->hasAttachment())
+                                                    <flux:button size="xs" variant="subtle" icon="paper-clip" wire:click="downloadRecordAttachment({{ $record->id }})">{{ __('app.download') }}</flux:button>
+                                                @else
+                                                    <flux:badge color="red" size="sm">{{ __('app.hr_no_attachment') }}</flux:badge>
+                                                @endif
+                                                @if($record->isPending())
+                                                    <flux:tooltip content="{{ __('app.hr_record_upload_attachment') }}">
+                                                        <flux:button size="xs" variant="primary" color="amber" icon="upload" icon:variant="outline" wire:click="openRecordAttachmentModal({{ $record->id }})" />
+                                                    </flux:tooltip>
+                                                @endif
+                                            </div>
+                                        @else
+                                            —
+                                        @endif
+                                    </flux:table.cell>
                                 </flux:table.row>
                             @endforeach
                         </flux:table.rows>
@@ -237,4 +334,42 @@ new #[Layout('layouts.panels.hr')] class extends Component
     @else
         <p class="text-sm text-zinc-500">{{ __('app.no_records_today') }}</p>
     @endif
+
+    <flux:modal name="panels.hr.history.attachment.modal" flyout position="right" class="md:w-96">
+        <form wire:submit="saveRecordAttachment" class="space-y-4">
+            <flux:heading size="lg">{{ __('app.hr_record_upload_attachment') }}</flux:heading>
+            <flux:text>{{ __('app.hr_record_attach_before_approval') }}</flux:text>
+
+            @if($this->attachmentRecord)
+                <div class="flex flex-wrap items-center gap-2">
+                    <flux:badge color="sky" size="sm">{{ \Morilog\Jalali\Jalalian::fromDateTime($this->attachmentRecord->recorded_at)->format('Y/m/d H:i') }}</flux:badge>
+                    @if($this->attachmentRecord->type === 'clock_in')
+                        <flux:badge color="green" size="sm">{{ __('app.clock_in') }}</flux:badge>
+                    @else
+                        <flux:badge color="red" size="sm">{{ __('app.clock_out') }}</flux:badge>
+                    @endif
+                    @if($this->attachmentRecord->is_manual)
+                        <flux:badge color="zinc" size="sm">{{ __('app.manual_record') }}</flux:badge>
+                    @endif
+                </div>
+            @endif
+
+            <div>
+                <flux:input
+                    type="file"
+                    wire:model="attachmentForm.attachment"
+                    accept=".jpg,.jpeg,.png,.webp,.pdf"
+                    :label="__('app.hr_record_attachment')"
+                    :description="__('app.hr_record_attachment_required_hint')"
+                    required
+                />
+                <div wire:loading wire:target="attachmentForm.attachment" class="mt-1 text-xs text-zinc-500">{{ __('app.uploading') }}</div>
+                <flux:error name="attachmentForm.attachment" />
+            </div>
+
+            <flux:button type="submit" variant="primary" color="orange" class="w-full" wire:loading.attr="disabled" wire:target="attachmentForm.attachment,saveRecordAttachment">
+                {{ __('app.save') }}
+            </flux:button>
+        </form>
+    </flux:modal>
 </div>

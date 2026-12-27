@@ -37,9 +37,9 @@ class DayRecordReviewAttachmentForm extends Form
     /**
      * @return array{0: string, 1: string}
      */
-    public function store(int $userId): array
+    public function store(int $userId, string $directory = 'hr/day-records'): array
     {
-        $path = $this->attachment->store('hr/day-records/'.$userId, 'local');
+        $path = $this->attachment->store($directory.'/'.$userId, 'local');
 
         return [$path, $this->attachment->getClientOriginalName()];
     }

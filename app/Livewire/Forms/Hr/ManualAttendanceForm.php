@@ -16,9 +16,18 @@ class ManualAttendanceForm extends Form
 
     public string $category = Record::CATEGORY_WORK;
 
+    /** @var \Livewire\Features\SupportFileUploads\TemporaryUploadedFile|null */
+    public $attachment = null;
+
     public function rules(): array
     {
         return [
+            'attachment' => [
+                'required',
+                'file',
+                'mimes:jpg,jpeg,png,webp,pdf',
+                'max:5120',
+            ],
             'date' => [
                 'required',
                 'string',
@@ -44,6 +53,7 @@ class ManualAttendanceForm extends Form
             'time' => __('app.time'),
             'type' => __('app.type'),
             'category' => __('app.attendance_category'),
+            'attachment' => __('app.hr_record_attachment'),
         ];
     }
 
@@ -53,6 +63,17 @@ class ManualAttendanceForm extends Form
         $this->time = now()->format('H:i');
         $this->type = 'clock_in';
         $this->category = Record::CATEGORY_WORK;
+        $this->attachment = null;
+    }
+
+    /**
+     * @return array{0: string, 1: string}
+     */
+    public function storeAttachment(int $userId): array
+    {
+        $path = $this->attachment->store('hr/records/'.$userId, 'local');
+
+        return [$path, $this->attachment->getClientOriginalName()];
     }
 
     public function toRecordedAt(): \Carbon\Carbon

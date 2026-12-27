@@ -15,10 +15,13 @@ use Illuminate\Support\Facades\Cache;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Layout;
 use Livewire\Component;
+use Livewire\WithFileUploads;
 use Morilog\Jalali\Jalalian;
 
 new #[Layout('layouts.panels.hr')] class extends Component
 {
+    use WithFileUploads;
+
     public ManualAttendanceForm $form;
 
     public string $message = '';
@@ -134,6 +137,8 @@ new #[Layout('layouts.panels.hr')] class extends Component
             return;
         }
 
+        [$attachmentPath, $attachmentName] = $this->form->storeAttachment((int) auth()->id());
+
         $record = Record::create([
             'user_id' => auth()->id(),
             'user_device_id' => null,
@@ -143,6 +148,8 @@ new #[Layout('layouts.panels.hr')] class extends Component
             'recorded_at' => $recordedAt,
             'is_device_approved' => false,
             'status' => Record::STATUS_PENDING,
+            'attachment_path' => $attachmentPath,
+            'attachment_name' => $attachmentName,
         ]);
 
         SendAttendanceWelcomeBaleJob::dispatch($record->id);
@@ -209,13 +216,17 @@ new #[Layout('layouts.panels.hr')] class extends Component
             'is_manual' => false,
             'recorded_at' => $recordedAt,
             'is_device_approved' => (bool) ($device->is_approved ?? false),
-            'status' => ($device->is_approved ?? false) ? Record::STATUS_APPROVED : Record::STATUS_PENDING,
+            'status' => Record::initialStatus(false, $category, (bool) ($device->is_approved ?? false)),
         ]);
 
         SendAttendanceWelcomeBaleJob::dispatch($record->id);
 
         $this->message = $type === 'clock_in' ? __('app.clock_in_success') : __('app.clock_out_success');
         $this->statusType = 'success';
+
+        if ($category === Record::CATEGORY_LEAVE) {
+            $this->message .= ' '.__('app.hr_hourly_leave_needs_attachment');
+        }
 
         if (! $device->is_approved) {
             $this->message .= ' '.__('app.device_not_approved_warning');
@@ -648,7 +659,20 @@ new #[Layout('layouts.panels.hr')] class extends Component
             </flux:select>
             <flux:error name="form.category" />
 
-            <flux:button type="submit" variant="primary" color="orange" class="w-full">{{ __('app.save') }}</flux:button>
+            <div>
+                <flux:input
+                    type="file"
+                    wire:model="form.attachment"
+                    accept=".jpg,.jpeg,.png,.webp,.pdf"
+                    :label="__('app.hr_record_attachment')"
+                    :description="__('app.hr_record_attachment_required_hint')"
+                    required
+                />
+                <div wire:loading wire:target="form.attachment" class="mt-1 text-xs text-zinc-500">{{ __('app.uploading') }}</div>
+                <flux:error name="form.attachment" />
+            </div>
+
+            <flux:button type="submit" variant="primary" color="orange" class="w-full" wire:loading.attr="disabled" wire:target="form.attachment,saveManual">{{ __('app.save') }}</flux:button>
         </form>
     </flux:modal>
 </div>
