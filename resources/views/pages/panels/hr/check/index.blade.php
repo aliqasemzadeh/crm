@@ -30,6 +30,8 @@ new #[Layout('layouts.panels.hr')] class extends Component
     public ?string $previewName = null;
     public bool $previewIsImage = false;
     public bool $previewIsPdf = false;
+    public ?int $previewRecordId = null;
+    public ?int $previewDayRecordId = null;
 
     protected function queryString(): array
     {
@@ -97,6 +99,7 @@ new #[Layout('layouts.panels.hr')] class extends Component
             $this->monthDeficit,
             $this->pendingRecords,
             $this->pendingDayRecords,
+            $this->previewCanReview,
         );
     }
 
@@ -289,6 +292,7 @@ new #[Layout('layouts.panels.hr')] class extends Component
         $notifier->notifyApproved($dayRecord);
 
         $this->refreshReview();
+        $this->closePreview();
         Flux::toast(__('app.hr_day_record_approved'));
     }
 
@@ -309,6 +313,7 @@ new #[Layout('layouts.panels.hr')] class extends Component
         $notifier->notifyRejected($dayRecord);
 
         $this->refreshReview();
+        $this->closePreview();
         Flux::toast(__('app.hr_day_record_rejected'), variant: 'warning');
     }
 
@@ -334,6 +339,7 @@ new #[Layout('layouts.panels.hr')] class extends Component
         ]);
 
         $this->refreshReview();
+        $this->closePreview();
         Flux::toast(__('app.hr_record_approved'));
     }
 
@@ -352,6 +358,7 @@ new #[Layout('layouts.panels.hr')] class extends Component
         ]);
 
         $this->refreshReview();
+        $this->closePreview();
         Flux::toast(__('app.hr_record_rejected'), variant: 'warning');
     }
 
@@ -489,6 +496,10 @@ new #[Layout('layouts.panels.hr')] class extends Component
 
         abort_unless($this->recordHasStoredAttachment($record), 404);
 
+        $this->previewRecordId = $record->id;
+        $this->previewDayRecordId = null;
+        unset($this->previewCanReview);
+
         $this->openPreview(
             route('panels.hr.attachments.record', $record),
             $record->attachment_name ?: basename($record->attachment_path),
@@ -504,11 +515,81 @@ new #[Layout('layouts.panels.hr')] class extends Component
 
         abort_unless($this->dayRecordHasStoredAttachment($dayRecord), 404);
 
+        $this->previewDayRecordId = $dayRecord->id;
+        $this->previewRecordId = null;
+        unset($this->previewCanReview);
+
         $this->openPreview(
             route('panels.hr.attachments.day-record', $dayRecord),
             $dayRecord->attachment_name ?: basename($dayRecord->attachment_path),
             $dayRecord->attachment_path,
         );
+    }
+
+    #[Computed]
+    public function previewCanReview(): bool
+    {
+        if (! auth()->user()?->can('hr_check_days')) {
+            return false;
+        }
+
+        if ($this->previewRecordId) {
+            return Record::query()
+                ->whereKey($this->previewRecordId)
+                ->where('status', Record::STATUS_PENDING)
+                ->exists();
+        }
+
+        if ($this->previewDayRecordId) {
+            return DayRecord::query()
+                ->whereKey($this->previewDayRecordId)
+                ->where('status', DayRecord::STATUS_PENDING)
+                ->exists();
+        }
+
+        return false;
+    }
+
+    public function approvePreview(DayRecordBaleNotifier $notifier): void
+    {
+        if ($this->previewRecordId) {
+            $this->approveRecord($this->previewRecordId);
+
+            return;
+        }
+
+        if ($this->previewDayRecordId) {
+            $this->approveDayRecord($this->previewDayRecordId, $notifier);
+        }
+    }
+
+    public function rejectPreview(DayRecordBaleNotifier $notifier): void
+    {
+        if ($this->previewRecordId) {
+            $this->rejectRecord($this->previewRecordId);
+
+            return;
+        }
+
+        if ($this->previewDayRecordId) {
+            $this->rejectDayRecord($this->previewDayRecordId, $notifier);
+        }
+    }
+
+    protected function closePreview(): void
+    {
+        if (! $this->previewUrl && ! $this->previewRecordId && ! $this->previewDayRecordId) {
+            return;
+        }
+
+        $this->previewUrl = null;
+        $this->previewName = null;
+        $this->previewIsImage = false;
+        $this->previewIsPdf = false;
+        $this->previewRecordId = null;
+        $this->previewDayRecordId = null;
+        unset($this->previewCanReview);
+        Flux::modal('panels.hr.check.attachment-preview.modal')->close();
     }
 
     protected function openPreview(string $url, string $name, string $path): void
@@ -1040,6 +1121,31 @@ new #[Layout('layouts.panels.hr')] class extends Component
                 <iframe src="{{ $previewUrl }}" title="{{ $previewName }}" class="h-[70vh] w-full rounded-lg border border-zinc-200 dark:border-zinc-700"></iframe>
             @elseif($previewUrl)
                 <flux:text>{{ __('app.hr_attachment_preview_unsupported') }}</flux:text>
+            @endif
+
+            @if($this->previewCanReview)
+                <div class="flex flex-col gap-2">
+                    <flux:button
+                        variant="primary"
+                        color="green"
+                        icon="check"
+                        class="w-full"
+                        wire:click="approvePreview"
+                        wire:confirm="{{ $previewDayRecordId ? __('app.hr_day_record_approve_confirm') : __('common.are_you_sure') }}"
+                    >
+                        {{ __('app.approve') }}
+                    </flux:button>
+                    <flux:button
+                        variant="primary"
+                        color="red"
+                        icon="x-mark"
+                        class="w-full"
+                        wire:click="rejectPreview"
+                        wire:confirm="{{ __('common.are_you_sure') }}"
+                    >
+                        {{ __('app.reject') }}
+                    </flux:button>
+                </div>
             @endif
         </div>
     </flux:modal>
