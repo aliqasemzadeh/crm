@@ -33,7 +33,7 @@ final class ItemVat
             return ! self::isExempt($item['TaxExemptPurchase']);
         }
 
-        if (is_object($item) && isset($item->TaxExemptPurchase)) {
+        if (is_object($item) && array_key_exists('TaxExemptPurchase', get_object_vars($item))) {
             return ! self::isExempt($item->TaxExemptPurchase);
         }
 

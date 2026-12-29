@@ -209,9 +209,12 @@ new #[Layout('layouts.panels.accounting')] class extends Component
                     <flux:table.cell class="whitespace-nowrap">{{ $item->Code }}</flux:table.cell>
 
                     <flux:table.cell>
-                        <a href="{{ route('panels.accounting.item.show', $item->ItemID) }}" wire:navigate class="font-medium text-sky-600 hover:underline dark:text-sky-400">
-                            {{ $item->Title }}
-                        </a>
+                        <div class="flex flex-wrap items-center gap-2">
+                            <a href="{{ route('panels.accounting.item.show', $item->ItemID) }}" wire:navigate class="font-medium text-sky-600 hover:underline dark:text-sky-400">
+                                {{ $item->Title }}
+                            </a>
+                            <x-item.vat-badge :item="$item" />
+                        </div>
                     </flux:table.cell>
 
                     <flux:table.cell>

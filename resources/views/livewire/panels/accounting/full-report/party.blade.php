@@ -118,7 +118,7 @@
                 <flux:table.column class="w-1 whitespace-nowrap">{{ __('app.options') }}</flux:table.column>
                 <flux:table.column>{{ __('app.number') }}</flux:table.column>
                 <flux:table.column>{{ __('app.name') }}</flux:table.column>
-                <flux:table.column>{{ __('app.price') }}</flux:table.column>
+                <flux:table.column>{{ __('app.price') }} ({{ __('app.rial') }})</flux:table.column>
                 <flux:table.column>{{ __('app.date') }}</flux:table.column>
             </flux:table.columns>
             @foreach ($this->partyInventoryReceipts as $receipt)
