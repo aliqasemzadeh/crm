@@ -227,89 +227,82 @@ new #[Layout('layouts.panels.sale')] class extends Component
 
         <div class="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:flex-wrap sm:items-center sm:justify-end">
             @can('sales_invoice_create')
-                <div class="flex min-w-0 items-center gap-1">
-                    <flux:input
-                        type="number"
-                        min="1"
-                        wire:model="temporaryQuantity"
-                        class="w-16 sm:w-20"
-                    />
+                <div class="flex items-center gap-2">
+                    <div class="w-16 shrink-0 sm:w-20">
+                        <flux:input
+                            type="number"
+                            min="1"
+                            wire:model="temporaryQuantity"
+                            aria-label="{{ __('app.quantity') }}"
+                        />
+                    </div>
                     <flux:button
                         size="sm"
                         variant="primary"
                         color="teal"
                         icon="file-text"
                         wire:click="sendToTemporaryInvoice"
-                        class="min-w-0 flex-1 whitespace-normal sm:flex-none"
+                        class="shrink-0 whitespace-nowrap"
                     >
                         {{ __('app.send_to_temporary_invoice') }}
                     </flux:button>
                 </div>
             @endcan
-            <div class="flex flex-wrap items-center gap-2">
-                <flux:tooltip content="{{ __('app.reload') }}">
-                    <flux:button
-                        size="sm"
-                        wire:click="reload"
-                        icon="arrow-path"
-                        icon:variant="outline"
-                        variant="subtle"
-                        wire:loading.attr="disabled"
-                    />
-                </flux:tooltip>
-                @can('sales_item_view')
-                    <flux:tooltip content="{{ __('app.item_sales_stats') }}">
+            <div class="flex items-center gap-2">
+                <flux:dropdown>
+                    <flux:tooltip content="{{ __('app.item_actions') }}">
                         <flux:button
                             size="sm"
                             variant="primary"
-                            color="sky"
-                            icon="chart-column"
+                            color="zinc"
+                            icon="ellipsis-vertical"
                             icon:variant="outline"
-                            href="{{ route('panels.sale.item.stats', $item->ItemID) }}"
-                            wire:navigate
                         />
                     </flux:tooltip>
-                @endcan
-                @if (auth()->user()?->can('sales_item_image') || auth()->user()?->can('sales_item_site_edit') || $item->siteUrl())
-                    <flux:dropdown>
-                        <flux:tooltip content="{{ __('app.item_actions') }}">
-                            <flux:button
-                                size="sm"
-                                variant="primary"
-                                color="zinc"
-                                icon="ellipsis-vertical"
-                                icon:variant="outline"
-                            />
-                        </flux:tooltip>
-                        <flux:menu>
-                            @can('sales_item_image')
-                                <flux:menu.item
-                                    icon="image"
-                                    wire:click="$dispatch('panels.sale.item.upload-image.assign-data', { id: '{{ $item->ItemID }}' })"
-                                >
-                                    {{ __('app.warehouse_item_upload_image') }}
-                                </flux:menu.item>
-                            @endcan
-                            @can('sales_item_site_edit')
-                                <flux:menu.item
-                                    icon="globe"
-                                    wire:click="$dispatch('panels.sale.item-price.edit-site.assign-data', { id: '{{ $item->ItemID }}' })"
-                                >
-                                    {{ __('app.website_edit') }}
-                                </flux:menu.item>
-                            @endcan
-                            @if ($item->siteUrl())
-                                <flux:menu.item
-                                    icon="external-link"
-                                    href="{{ $item->siteUrl() }}"
-                                    target="_blank"
-                                >
-                                    {{ __('app.website') }}
-                                </flux:menu.item>
-                            @endif
-                        </flux:menu>
-                    </flux:dropdown>
-                @endif
+                    <flux:menu>
+                        <flux:menu.item
+                            icon="arrow-path"
+                            wire:click="reload"
+                            wire:loading.attr="disabled"
+                        >
+                            {{ __('app.reload') }}
+                        </flux:menu.item>
+                        @can('sales_item_view')
+                            <flux:menu.item
+                                icon="chart-column"
+                                href="{{ route('panels.sale.item.stats', $item->ItemID) }}"
+                                wire:navigate
+                            >
+                                {{ __('app.item_sales_stats') }}
+                            </flux:menu.item>
+                        @endcan
+                        @can('sales_item_image')
+                            <flux:menu.item
+                                icon="image"
+                                wire:click="$dispatch('panels.sale.item.upload-image.assign-data', { id: '{{ $item->ItemID }}' })"
+                            >
+                                {{ __('app.warehouse_item_upload_image') }}
+                            </flux:menu.item>
+                        @endcan
+                        @can('sales_item_site_edit')
+                            <flux:menu.item
+                                icon="globe"
+                                wire:click="$dispatch('panels.sale.item-price.edit-site.assign-data', { id: '{{ $item->ItemID }}' })"
+                            >
+                                {{ __('app.website_edit') }}
+                            </flux:menu.item>
+                        @endcan
+                        @if ($item->siteUrl())
+                            <flux:menu.item
+                                icon="external-link"
+                                href="{{ $item->siteUrl() }}"
+                                target="_blank"
+                            >
+                                {{ __('app.website') }}
+                            </flux:menu.item>
+                        @endif
+                    </flux:menu>
+                </flux:dropdown>
                 <flux:tooltip content="{{ __('app.back') }}">
                     <flux:button
                         size="sm"
@@ -442,16 +435,16 @@ new #[Layout('layouts.panels.sale')] class extends Component
                     {{ __('app.item_site_product_missing') }}
                 </flux:callout>
             @else
-                <dl class="grid grid-cols-2 gap-3 text-sm">
-                    <div>
-                        <dt class="text-zinc-500">{{ __('app.site_price') }}</dt>
-                        <dd class="font-medium">
+                <dl class="grid grid-cols-2 gap-3">
+                    <div class="rounded-xl bg-zinc-50 p-3 dark:bg-zinc-800/60">
+                        <dt class="text-xs text-zinc-500">{{ __('app.site_price') }}</dt>
+                        <dd class="mt-1 font-medium tabular-nums">
                             {{ $this->sitePrice !== null ? number_format($this->sitePrice).' '.__('app.rial') : '—' }}
                         </dd>
                     </div>
-                    <div>
-                        <dt class="text-zinc-500">{{ __('app.weight') }}</dt>
-                        <dd class="font-medium">{{ $item->product->Weight !== null ? number_format($item->product->Weight, 2) : '—' }}</dd>
+                    <div class="rounded-xl bg-zinc-50 p-3 dark:bg-zinc-800/60">
+                        <dt class="text-xs text-zinc-500">{{ __('app.weight') }}</dt>
+                        <dd class="mt-1 font-medium tabular-nums">{{ $item->product->Weight !== null ? number_format($item->product->Weight, 2) : '—' }}</dd>
                     </div>
                 </dl>
 

@@ -1,58 +1,67 @@
-<div class="space-y-4">
-
+<div class="space-y-3">
     @can('accounting_price_note_edit')
-    <flux:card class="m-3">
-        <form wire:submit="save">
-            <div class="flex items-end gap-2">
-                <div class="flex-1">
-                    <flux:input.group>
-                        <flux:input
-                            required
-                            wire:model="fee"
-                            label="{{ __('app.price_announcement') }}"
-                            mask:dynamic="$money($input, '.', ',', 0)"
-                            :icon-trailing="$feeSaved ? 'check' : ''"
-                            :class="$feeSaved ? '!border-green-500' : ''"
-                        />
-                        <flux:input.group.suffix>{{ __('app.rial') }}</flux:input.group.suffix>
-                    </flux:input.group>
-                </div>
-                <flux:button type="submit" variant="primary">{{ __('app.save') }}</flux:button>
-            </div>
+        <form wire:submit="save" class="space-y-3 rounded-xl border border-zinc-200 p-3 dark:border-zinc-700">
+            <flux:field>
+                <flux:label>{{ __('app.price_announcement') }}</flux:label>
+                <flux:input.group>
+                    <flux:input
+                        required
+                        wire:model="fee"
+                        mask:dynamic="$money($input, '.', ',', 0)"
+                        :icon-trailing="$feeSaved ? 'check' : ''"
+                        :class="$feeSaved ? '!border-green-500' : ''"
+                    />
+                    <flux:input.group.suffix>{{ __('app.rial') }}</flux:input.group.suffix>
+                </flux:input.group>
+                <flux:error name="fee" />
+            </flux:field>
+            <flux:button type="submit" variant="primary" color="orange" class="w-full">
+                {{ __('app.save') }}
+            </flux:button>
         </form>
-    </flux:card>
     @endcan
+
     @can('accounting_price_note_site_edit')
-    @foreach($prices as $index => $price)
-        <flux:card class="m-3">
-            <form wire:submit="saveSite({{ $index }})">
-                <div class="mb-2 text-sm font-bold flex items-center gap-2">
-                    @if($price['color_code'])
-                        <span class="w-4 h-4 rounded-full border border-gray-200" style="background-color: {{ $price['color_code'] }}"></span>
+        @foreach ($prices as $index => $price)
+            <form
+                wire:submit="saveSite({{ $index }})"
+                wire:key="price-note-item-fee-{{ $price['id'] }}"
+                class="space-y-3 rounded-xl border border-zinc-200 p-3 dark:border-zinc-700"
+            >
+                <div class="flex items-center gap-2 text-sm font-bold">
+                    @if ($price['color_code'])
+                        <span class="size-3.5 shrink-0 rounded-full border border-zinc-200 dark:border-zinc-600" style="background-color: {{ $price['color_code'] }}"></span>
                     @endif
-                    {{ $price['color'] }} - {{ $price['guarantee'] }}
+                    <span class="min-w-0 break-words">{{ $price['color'] ?: '—' }} — {{ $price['guarantee'] ?: '—' }}</span>
                 </div>
-                <div class="flex items-end gap-2">
-                    <div class="flex-1">
+
+                <div class="grid grid-cols-1 gap-3 sm:grid-cols-[minmax(0,1fr)_7rem]">
+                    <flux:field>
+                        <flux:label>{{ __('app.site_price') }}</flux:label>
                         <flux:input.group>
                             <flux:input
                                 wire:model="prices.{{ $index }}.fee"
-                                label="{{ __('app.site_price') }}"
-                                description="{{ __('app.site_price_rial_hint') }}"
                                 mask:dynamic="$money($input, '.', ',', 0)"
                                 :icon-trailing="$price['saved'] ? 'check' : ''"
                                 :class="$price['saved'] ? '!border-green-500' : ''"
                             />
                             <flux:input.group.suffix>{{ __('app.rial') }}</flux:input.group.suffix>
                         </flux:input.group>
-                    </div>
-                    <div class="w-24">
-                        <flux:input wire:model="prices.{{ $index }}.stock" label="{{ __('app.site_stock') }}" type="number" />
-                    </div>
-                    <flux:button type="submit" variant="primary">{{ __('app.save') }}</flux:button>
+                        <flux:description>{{ __('app.site_price_rial_hint') }}</flux:description>
+                        <flux:error name="prices.{{ $index }}.fee" />
+                    </flux:field>
+
+                    <flux:field>
+                        <flux:label>{{ __('app.site_stock') }}</flux:label>
+                        <flux:input wire:model="prices.{{ $index }}.stock" type="number" min="0" />
+                        <flux:error name="prices.{{ $index }}.stock" />
+                    </flux:field>
                 </div>
+
+                <flux:button type="submit" variant="primary" color="orange" class="w-full">
+                    {{ __('app.save') }}
+                </flux:button>
             </form>
-        </flux:card>
-    @endforeach
+        @endforeach
     @endcan
 </div>
