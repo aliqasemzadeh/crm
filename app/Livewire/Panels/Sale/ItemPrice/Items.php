@@ -78,12 +78,28 @@ class Items extends Component
         $quantities = $snapshot->quantities();
         $excluded = array_flip(ItemSiteExclusion::cachedItemRefs());
         $fetchers = array_flip($snapshot->fetcherItemIds());
-        $items = $this->itemsQuery((int) $this->groupingId)
-            ->get()
-            ->each(function (Item $item) use ($quantities): void {
-                $item->setAttribute('stock_quantity', (float) ($quantities[(int) $item->ItemID] ?? 0));
-            })
-            ->filter(fn (Item $item) => $this->matchesFilters($item, $quantities, $excluded, $fetchers));
+        $matchedIds = $this->matchedItemIds((int) $this->groupingId, $quantities, $excluded, $fetchers);
+
+        if ($matchedIds === []) {
+            return collect();
+        }
+
+        $query = Item::query()->where(function (Builder $inner) use ($matchedIds): void {
+            foreach (array_chunk($matchedIds, 1000) as $index => $chunk) {
+                if ($index === 0) {
+                    $inner->whereIn('ItemID', $chunk);
+
+                    continue;
+                }
+
+                $inner->orWhereIn('ItemID', $chunk);
+            }
+        });
+        $this->applySort($query);
+
+        $items = $query->get()->each(function (Item $item) use ($quantities): void {
+            $item->setAttribute('stock_quantity', (float) ($quantities[(int) $item->ItemID] ?? 0));
+        });
 
         return $this->sortItems($items)->values();
     }
@@ -103,21 +119,29 @@ class Items extends Component
     }
 
     /**
-     * @return Builder<Item>
+     * @param  array<int, float>  $quantities
+     * @param  array<int, int>  $excluded
+     * @param  array<int, int>  $fetchers
+     * @return list<int>
      */
-    private function itemsQuery(int $groupingId): Builder
+    private function matchedItemIds(int $groupingId, array $quantities, array $excluded, array $fetchers): array
     {
-        $fiscalYearRef = (string) config('sepidar.FiscalYearRef');
-
-        $query = Item::query()
+        $candidates = Item::query()
             ->where('CodingGroupRef', $groupingId)
             ->when(! blank($this->search), function (Builder $query): void {
                 $query->where('Title', 'like', '%'.$this->search.'%');
-            });
+            })
+            ->get(['ItemID', 'IranCode']);
 
-        $this->applySort($query, $fiscalYearRef);
+        $matchedIds = [];
 
-        return $query;
+        foreach ($candidates as $item) {
+            if ($this->matchesFilters($item, $quantities, $excluded, $fetchers)) {
+                $matchedIds[] = (int) $item->ItemID;
+            }
+        }
+
+        return $matchedIds;
     }
 
     /**
@@ -168,7 +192,7 @@ class Items extends Component
     /**
      * @param  Builder<Item>  $query
      */
-    private function applySort(Builder $query, string $fiscalYearRef): void
+    private function applySort(Builder $query): void
     {
         $direction = $this->sortDirection === 'desc' ? 'desc' : 'asc';
 
