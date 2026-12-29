@@ -6,13 +6,16 @@ use Illuminate\Support\Facades\Http;
 
 class HadishPriceFetcher
 {
+    private const MIN_TOMAN = 1000;
+
+    private const MAX_TOMAN = 1_000_000_000;
+
     public static function fetchPrice(string $url, $logger = null): ?int
     {
         if ($logger) {
             $logger->info("Fetching price from Hadish: {$url}");
         }
 
-        // Try HTML scraping method
         if ($logger) {
             $logger->info('Trying HTML scraping method...');
         }
@@ -41,7 +44,7 @@ class HadishPriceFetcher
                 'User-Agent' => 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
                 'Accept' => 'text/html,application/xhtml+xml,application/xml;q=0.9,image/webp,*/*;q=0.8',
                 'Accept-Language' => 'fa-IR,fa;q=0.9,en-US;q=0.8,en;q=0.7',
-                'Referer' => 'https://setaregan.co/',
+                'Referer' => 'https://www.ehadish.com/',
             ])->timeout(20)->get($url);
 
             if (! $response->successful()) {
@@ -53,87 +56,20 @@ class HadishPriceFetcher
             }
 
             $html = $response->body();
-            $candidates = [];
 
-            // 1) meta product_price (if they use something similar)
-            if (preg_match('/<meta[^>]*name=["\']product_price["\'][^>]*content=["\'](\d+)["\']/i', $html, $matches)) {
-                $price = (int) $matches[1];
-                if (self::isValidPrice($price)) {
-                    $candidates[] = ['price' => $price, 'priority' => 30, 'source' => 'meta-product_price'];
+            if (self::isOutOfStock($html)) {
+                if ($logger) {
+                    $logger->info('Hadish product is out of stock');
                 }
+
+                throw new FetcherOutOfStockException;
             }
 
-            // 2) JSON-LD offers.price, etc.
-            if (preg_match_all('/<script[^>]*type=["\']application\/ld\+json["\'][^>]*>(.+?)<\/script>/s', $html, $scriptMatches)) {
-                foreach ($scriptMatches[1] as $scriptContent) {
-                    $jsonData = json_decode($scriptContent, true);
-                    if ($jsonData && is_array($jsonData)) {
-                        $paths = [
-                            'offers.price',
-                            'offers.0.price',
-                            'price',
-                            'aggregateOffer.lowPrice',
-                            'aggregateOffer.highPrice',
-                        ];
+            $price = self::priceFromFinalPrice($html)
+                ?? self::priceFromBuyBox($html)
+                ?? self::priceFromJsonLd($html);
 
-                        foreach ($paths as $path) {
-                            $value = self::getNestedValue($jsonData, $path);
-                            if ($value && is_numeric($value)) {
-                                $price = (int) $value;
-                                if (self::isValidPrice($price)) {
-                                    $candidates[] = ['price' => $price, 'priority' => 15, 'source' => 'json-ld'];
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-
-            // 3) تومان patterns
-            if (preg_match_all('/(\d{1,3}(?:[٬،,]\d{3})*)\s*تومان/u', $html, $matches)) {
-                foreach ($matches[1] as $match) {
-                    $clean = str_replace([',', '،', '٬'], '', $match);
-                    if (is_numeric($clean)) {
-                        $price = (int) $clean;
-                        if (self::isValidPrice($price)) {
-                            $candidates[] = ['price' => $price, 'priority' => 25, 'source' => 'toman-text'];
-                        }
-                    }
-                }
-            }
-
-            // 4) data-price attributes
-            if (preg_match_all('/data-price=["\'](\d+)["\']/i', $html, $matches)) {
-                foreach ($matches[1] as $match) {
-                    $price = (int) $match;
-                    if (self::isValidPrice($price)) {
-                        $candidates[] = ['price' => $price, 'priority' => 20, 'source' => 'data-price'];
-                    }
-                }
-            }
-
-            // 5) elements with price-related classes
-            if (preg_match_all('/<(?:span|div|p)[^>]*class=["\'][^"\']*price[^"\']*["\'][^>]*>(.+?)<\/(?:span|div|p)>/is', $html, $matches)) {
-                foreach ($matches[1] as $priceSection) {
-                    $priceText = strip_tags($priceSection);
-                    $price = self::parsePersianPrice($priceText);
-                    if ($price && self::isValidPrice($price)) {
-                        $candidates[] = ['price' => $price, 'priority' => 18, 'source' => 'price-class'];
-                    }
-                }
-            }
-
-            // 6) generic "price" fields inside JSON in scripts
-            if (preg_match_all('/"price"\s*:\s*["\']?(\d+)["\']?/i', $html, $matches)) {
-                foreach ($matches[1] as $match) {
-                    $price = (int) $match;
-                    if (self::isValidPrice($price)) {
-                        $candidates[] = ['price' => $price, 'priority' => 10, 'source' => 'json-price'];
-                    }
-                }
-            }
-
-            if (empty($candidates)) {
+            if ($price === null) {
                 if ($logger) {
                     $logger->warning('Could not find price in HTML content');
                 }
@@ -141,32 +77,13 @@ class HadishPriceFetcher
                 return null;
             }
 
-            // Deduplicate by price, keep highest priority
-            $unique = [];
-            foreach ($candidates as $candidate) {
-                $price = $candidate['price'];
-                if (! isset($unique[$price]) || $unique[$price]['priority'] < $candidate['priority']) {
-                    $unique[$price] = $candidate;
-                }
-            }
-
-            $unique = array_values($unique);
-
-            usort($unique, function ($a, $b) {
-                if ($a['priority'] === $b['priority']) {
-                    return $a['price'] <=> $b['price'];
-                }
-
-                return $b['priority'] <=> $a['priority'];
-            });
-
-            $best = $unique[0];
-
             if ($logger) {
-                $logger->info("Selected price {$best['price']} from source {$best['source']}");
+                $logger->info("Selected price {$price} from Hadish product fields");
             }
 
-            return $best['price'];
+            return $price;
+        } catch (FetcherOutOfStockException $e) {
+            throw $e;
         } catch (\Exception $e) {
             if ($logger) {
                 $logger->warning("HTML scraping exception: {$e->getMessage()}");
@@ -176,17 +93,144 @@ class HadishPriceFetcher
         }
     }
 
+    private static function isOutOfStock(string $html): bool
+    {
+        if (preg_match('/"availability"\s*:\s*"[^"]*OutOfStock"/i', $html)) {
+            return true;
+        }
+
+        if (str_contains($html, 'btn-awareme')) {
+            return true;
+        }
+
+        $finalPrice = self::rawFinalPrice($html);
+
+        return $finalPrice === 0 && self::buyBoxSection($html) === null;
+    }
+
+    private static function priceFromFinalPrice(string $html): ?int
+    {
+        $price = self::rawFinalPrice($html);
+
+        return $price !== null && self::isValidPrice($price) ? $price : null;
+    }
+
+    private static function rawFinalPrice(string $html): ?int
+    {
+        if (preg_match('/\bid=["\']?FinalPrice["\']?[^>]*>\s*(\d+)\s*</i', $html, $matches)) {
+            return (int) $matches[1];
+        }
+
+        return null;
+    }
+
+    private static function priceFromBuyBox(string $html): ?int
+    {
+        $section = self::buyBoxSection($html);
+        if ($section === null) {
+            return null;
+        }
+
+        if (preg_match('/\bid=["\']?minPrice["\']?[^>]*\bvalue=["\']?(\d+)/i', $section, $matches)
+            || preg_match('/\bvalue=["\']?(\d+)["\']?[^>]*\bid=["\']?minPrice["\']?/i', $section, $matches)) {
+            $price = (int) $matches[1];
+            if (self::isValidPrice($price)) {
+                return $price;
+            }
+        }
+
+        if (preg_match('/<(?:div|span)[^>]*(?:class=["\']?[^"\'>]*\bbx-price\b[^"\'>]*["\']?|class=bx-price)[^>]*>(.*?)<\/(?:div|span)>/is', $section, $matches)) {
+            $price = self::parsePersianPrice(strip_tags($matches[1]));
+            if ($price !== null && self::isValidPrice($price)) {
+                return $price;
+            }
+        }
+
+        return null;
+    }
+
+    private static function buyBoxSection(string $html): ?string
+    {
+        if (! preg_match('/\bid=["\']?Price_Div["\']?/i', $html, $matches, PREG_OFFSET_CAPTURE)) {
+            return null;
+        }
+
+        $start = $matches[0][1];
+        $section = substr($html, $start, 2500);
+
+        if (! preg_match('/\d/', $section)) {
+            return null;
+        }
+
+        return $section;
+    }
+
+    private static function priceFromJsonLd(string $html): ?int
+    {
+        if (! preg_match_all('/<script[^>]*type=["\']?application\/ld\+json["\']?[^>]*>(.+?)<\/script>/is', $html, $scriptMatches)) {
+            return null;
+        }
+
+        foreach ($scriptMatches[1] as $scriptContent) {
+            $jsonData = json_decode($scriptContent, true);
+            if (! is_array($jsonData)) {
+                continue;
+            }
+
+            $type = $jsonData['@type'] ?? null;
+            $types = is_array($type) ? $type : [$type];
+            if (! in_array('Product', $types, true)) {
+                continue;
+            }
+
+            $offers = $jsonData['offers'] ?? null;
+            if (! is_array($offers)) {
+                continue;
+            }
+
+            $offer = array_is_list($offers) ? ($offers[0] ?? null) : $offers;
+            if (! is_array($offer)) {
+                continue;
+            }
+
+            $amount = $offer['price'] ?? null;
+            if ($amount === null || ! is_numeric($amount)) {
+                continue;
+            }
+
+            $currency = isset($offer['priceCurrency']) ? (string) $offer['priceCurrency'] : 'IRR';
+            $price = self::normalizeAmount((float) $amount, $currency);
+            if ($price !== null) {
+                return $price;
+            }
+        }
+
+        return null;
+    }
+
+    private static function normalizeAmount(float $amount, string $currency): ?int
+    {
+        if ($amount <= 0) {
+            return null;
+        }
+
+        $unit = strtoupper(trim($currency));
+        $toman = in_array($unit, ['IRR', 'RIAL', 'ریال'], true)
+            ? Money::rialToToman($amount)
+            : $amount;
+
+        $price = (int) round($toman);
+
+        return self::isValidPrice($price) ? $price : null;
+    }
+
     private static function parsePersianPrice(string $priceText): ?int
     {
         $persianDigits = ['۰', '۱', '۲', '۳', '۴', '۵', '۶', '۷', '۸', '۹'];
         $englishDigits = ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9'];
 
         $normalized = str_replace($persianDigits, $englishDigits, $priceText);
-
-        // Remove currency words and symbols
         $normalized = preg_replace('/[تومان|ریال|Toman|Rial|\$|€|£]/ui', '', $normalized);
-
-        // Remove commas and spaces
         $normalized = preg_replace('/[,\s٬،]/u', '', $normalized);
 
         if (preg_match('/(\d+)/', $normalized, $matches)) {
@@ -198,21 +242,6 @@ class HadishPriceFetcher
 
     private static function isValidPrice(int $price): bool
     {
-        return $price >= 1000 && $price <= 100000000;
-    }
-
-    private static function getNestedValue(array $array, string $path): mixed
-    {
-        $keys = explode('.', $path);
-        $value = $array;
-
-        foreach ($keys as $key) {
-            if (! isset($value[$key])) {
-                return null;
-            }
-            $value = $value[$key];
-        }
-
-        return $value;
+        return $price >= self::MIN_TOMAN && $price <= self::MAX_TOMAN;
     }
 }
