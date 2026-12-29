@@ -125,7 +125,7 @@ new #[Layout('layouts::panels.warehouse')] class extends Component
                             color="orange"
                             icon="truck"
                             wire:click="deliver"
-                            wire:confirm="{{ __('common.are_you_sure') }}"
+                            wire:confirm="{{ __('app.are_you_sure') }}"
                         >
                             {{ __('app.create_warehouse_delivery') }}
                         </flux:button>

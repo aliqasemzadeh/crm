@@ -162,7 +162,7 @@ new class extends Component
         </div>
 
         @if ($activityPreview !== '')
-            <flux:callout icon="clipboard-document-list" color="zinc">
+            <flux:callout icon="clipboard-list" color="zinc">
                 <flux:callout.heading>{{ __('app.crm_activity_body') }}</flux:callout.heading>
                 <flux:callout.text class="whitespace-pre-wrap">{{ $activityPreview }}</flux:callout.text>
             </flux:callout>

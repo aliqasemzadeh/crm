@@ -428,7 +428,7 @@ new #[Layout('layouts.panels.administrator')] class extends Component
                                                         <flux:button size="xs" variant="primary" color="green" icon="check" icon:variant="outline" wire:click="approveDayRecord({{ $day->day_record->id }})" />
                                                     </flux:tooltip>
                                                     <flux:tooltip content="{{ __('app.reject') }}">
-                                                        <flux:button size="xs" variant="primary" color="red" icon="x" icon:variant="outline" wire:click="rejectDayRecord({{ $day->day_record->id }})" wire:confirm="{{ __('common.are_you_sure') }}" />
+                                                        <flux:button size="xs" variant="primary" color="red" icon="x" icon:variant="outline" wire:click="rejectDayRecord({{ $day->day_record->id }})" wire:confirm="{{ __('app.are_you_sure') }}" />
                                                     </flux:tooltip>
                                                 @endcan
                                             @elseif($day->day_record->status === 'approved')

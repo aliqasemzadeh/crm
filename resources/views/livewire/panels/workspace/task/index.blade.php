@@ -38,7 +38,7 @@
                     >
                         <flux:button href="{{ route('panels.workspace.task.assigns', $task) }}" icon="user-plus" variant="ghost" size="sm" wire:navigate />
                         @if($task->approval_status !== 'approved')
-                            <flux:button href="{{ route('panels.workspace.task.edit', $task) }}" icon="pencil-square" variant="ghost" size="sm" wire:navigate />
+                            <flux:button href="{{ route('panels.workspace.task.edit', $task) }}" icon="pencil" variant="ghost" size="sm" wire:navigate />
                         @endif
                         @if($task->status !== 'done' && $task->approval_status !== 'approved')
                             <flux:modal.trigger name="delete-task-{{ $task->id }}">
@@ -66,7 +66,7 @@
                 </flux:card>
             @empty
                 <div class="p-12 text-center border-2 border-dashed border-zinc-200 dark:border-zinc-700 rounded-xl">
-                    <flux:icon.clipboard-document-list class="mx-auto h-12 w-12 text-zinc-400" />
+                    <flux:icon.clipboard-list class="mx-auto h-12 w-12 text-zinc-400" />
                     <flux:heading class="mt-4">{{ __('app.task.no_tasks') }}</flux:heading>
                     <div class="mt-6">
                         <flux:button href="{{ route('panels.workspace.task.create') }}" icon="plus" variant="primary" wire:navigate>

@@ -202,7 +202,7 @@ new #[Layout('layouts.panels.hr')] class extends Component
                     <flux:table.cell class="text-end whitespace-nowrap">
                         @if($dayRecord->hasAttachment())
                             <flux:tooltip content="{{ __('app.hr_day_record_attachment') }}">
-                                <flux:button size="xs" variant="subtle" icon="paper-clip" wire:click="downloadAttachment({{ $dayRecord->id }})" />
+                                <flux:button size="xs" variant="subtle" icon="paperclip" wire:click="downloadAttachment({{ $dayRecord->id }})" />
                             </flux:tooltip>
                         @endif
                         @if($dayRecord->isPending())
@@ -214,7 +214,7 @@ new #[Layout('layouts.panels.hr')] class extends Component
                                     icon="trash"
                                     icon:variant="outline"
                                     wire:click="delete({{ $dayRecord->id }})"
-                                    wire:confirm="{{ __('common.are_you_sure') }}"
+                                    wire:confirm="{{ __('app.are_you_sure') }}"
                                 />
                             </flux:tooltip>
                         @endif

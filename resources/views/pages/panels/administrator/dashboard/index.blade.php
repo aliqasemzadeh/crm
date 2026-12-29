@@ -84,7 +84,7 @@ new #[Layout('layouts.panels.administrator')] class extends Component
                 <flux:subheading size="lg" class="mb-2">{{ __('app.administrator_description') }}</flux:subheading>
             </div>
             <div class="flex items-center gap-2">
-                <flux:button wire:click="reload" icon="arrow-path" size="sm" variant="subtle" wire:loading.attr="disabled">
+                <flux:button wire:click="reload" icon="refresh-cw" size="sm" variant="subtle" wire:loading.attr="disabled">
                     {{ __('app.reload') }}
                 </flux:button>
                 <flux:select wire:model.live="fiscalYearRef" class="w-48">

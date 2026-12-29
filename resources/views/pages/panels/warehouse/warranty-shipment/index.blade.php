@@ -166,7 +166,7 @@ new #[Layout('layouts::panels.warehouse')] class extends Component
                                 <flux:button
                                     size="xs"
                                     variant="primary"
-                                    color="amber"
+                                    color="orange"
                                     icon="pencil"
                                     icon:variant="outline"
                                     wire:click="$dispatch('panels.warehouse.warranty-shipment.edit.assign-data', { id: {{ $shipment->id }} })"

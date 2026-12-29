@@ -25,7 +25,7 @@
                             type="button"
                             size="sm"
                             variant="filled"
-                            icon="microphone"
+                            icon="mic"
                             x-bind:class="recording ? 'ring-2 ring-red-500 text-red-600' : ''"
                             wire:loading.attr="disabled"
                             wire:target="transcribeAudio"

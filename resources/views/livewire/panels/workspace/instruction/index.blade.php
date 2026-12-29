@@ -46,12 +46,12 @@
                     </div>
 
                     <div class="flex gap-2">
-                        <flux:button wire:click="$dispatch('instruction-files-modal', { id: {{ $instruction->id }} })" icon="paper-clip" variant="ghost" size="sm">
+                        <flux:button wire:click="$dispatch('instruction-files-modal', { id: {{ $instruction->id }} })" icon="paperclip" variant="ghost" size="sm">
                             {{ __('app.files') }}
                         </flux:button>
 
                         @if($instruction->user_id === auth()->id() || auth()->user()->can('administrator_workspace_instruction_manage'))
-                            <flux:button wire:click="$dispatch('instruction-edit-modal', { id: {{ $instruction->id }} })" icon="pencil-square" variant="ghost" size="sm" />
+                            <flux:button wire:click="$dispatch('instruction-edit-modal', { id: {{ $instruction->id }} })" icon="pencil" variant="ghost" size="sm" />
 
                             <flux:modal.trigger name="delete-instruction-{{ $instruction->id }}">
                                 <flux:button icon="trash" variant="ghost" size="sm" color="red" />
@@ -78,7 +78,7 @@
                 </div>
             @empty
                 <div class="p-12 text-center border-2 border-dashed border-zinc-200 dark:border-zinc-700 rounded-xl">
-                    <flux:icon.document-text class="mx-auto h-12 w-12 text-zinc-400" />
+                    <flux:icon.file-text class="mx-auto h-12 w-12 text-zinc-400" />
                     <flux:heading class="mt-4">{{ __('app.no_instructions_found') }}</flux:heading>
                     <div class="mt-6">
                         <flux:button wire:click="$dispatch('instruction-create-modal')" icon="plus" variant="primary">

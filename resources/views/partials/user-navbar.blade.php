@@ -1,5 +1,5 @@
 <flux:navbar class="lg:hidden w-full">
-    <flux:sidebar.toggle class="lg:hidden" icon="bars-2" inset="left" />
+    <flux:sidebar.toggle class="lg:hidden" icon="menu" inset="left" />
 
     <flux:spacer />
 
@@ -26,7 +26,7 @@
 
             <flux:menu.separator />
 
-            <flux:menu.item icon="arrow-right-start-on-rectangle" href="{{ route('logout') }}">{{ __('app.logout.title') }}</flux:menu.item>
+            <flux:menu.item icon="log-out" href="{{ route('logout') }}">{{ __('app.logout.title') }}</flux:menu.item>
         </flux:menu>
     </flux:dropdown>
 </flux:navbar>

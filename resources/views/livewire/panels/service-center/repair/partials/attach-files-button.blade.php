@@ -37,7 +37,7 @@
             type="button"
             size="sm"
             variant="subtle"
-            icon="paper-clip"
+            icon="paperclip"
             :loading="false"
             @click="pick()"
         />

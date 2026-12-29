@@ -313,7 +313,7 @@ return new #[Layout('layouts.panels.crm')] class extends Component
                                     size="xs"
                                     variant="primary"
                                     color="cyan"
-                                    icon="paper-clip"
+                                    icon="paperclip"
                                     icon:variant="outline"
                                     wire:click="$dispatch('panels.crm.opportunity.files.assign-data', { id: {{ $opportunity->id }} })"
                                 />
@@ -323,7 +323,7 @@ return new #[Layout('layouts.panels.crm')] class extends Component
                                     size="xs"
                                     variant="primary"
                                     color="indigo"
-                                    icon="document-text"
+                                    icon="file-text"
                                     icon:variant="outline"
                                     wire:click="$dispatch('panels.crm.opportunity.invoices.assign-data', { id: {{ $opportunity->id }} })"
                                 />

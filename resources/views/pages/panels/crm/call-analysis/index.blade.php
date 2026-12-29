@@ -1315,7 +1315,7 @@ return new #[Layout('layouts.panels.crm')] class extends Component
             <flux:button
                 type="button"
                 variant="ghost"
-                icon="cog-6-tooth"
+                icon="settings"
                 icon:variant="outline"
                 x-on:click="showFilters = !showFilters"
             />
@@ -1384,7 +1384,7 @@ return new #[Layout('layouts.panels.crm')] class extends Component
     </flux:card>
 
     @if ($stats['error'])
-        <flux:callout variant="danger" icon="exclamation-triangle">
+        <flux:callout variant="danger" icon="triangle-alert">
             {{ $stats['error'] }}
         </flux:callout>
     @endif
@@ -1563,7 +1563,7 @@ return new #[Layout('layouts.panels.crm')] class extends Component
     </flux:card>
 
     @if ($aiError)
-        <flux:callout variant="danger" icon="exclamation-triangle">
+        <flux:callout variant="danger" icon="triangle-alert">
             {{ $aiError }}
         </flux:callout>
     @endif
@@ -1731,7 +1731,7 @@ return new #[Layout('layouts.panels.crm')] class extends Component
     @endunless
 
     @if ($loadError)
-        <flux:callout variant="danger" icon="exclamation-triangle">
+        <flux:callout variant="danger" icon="triangle-alert">
             {{ $loadError }}
         </flux:callout>
     @endif

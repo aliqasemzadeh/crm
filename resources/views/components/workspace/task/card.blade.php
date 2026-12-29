@@ -51,7 +51,7 @@
     <div class="flex items-center gap-2">
         @if($showDragHandle)
             <div class="cursor-grab">
-                <flux:icon name="bars-3" variant="micro" class="text-zinc-400" />
+                <flux:icon name="menu" variant="micro" class="text-zinc-400" />
             </div>
         @endif
 
@@ -110,7 +110,7 @@
                 @if($activityEvent) wire:click="$dispatch('{{ $activityEvent }}', { id: {{ $task->id }} })" @endif
             >
                 @if($task->is_locked)
-                    <flux:icon name="lock-closed" variant="micro" class="text-rose-500" />
+                    <flux:icon name="lock" variant="micro" class="text-rose-500" />
                 @endif
                 {{ $task->title }}
             </div>
@@ -177,7 +177,7 @@
                         @endif
 
                         @if($showActivityAction)
-                            <flux:menu.item icon="chat-bubble-left-right" wire:click="$dispatch('{{ $eventPrefix }}.activity.assign-data', { id: {{ $task->id }} })">
+                            <flux:menu.item icon="messages-square" wire:click="$dispatch('{{ $eventPrefix }}.activity.assign-data', { id: {{ $task->id }} })">
                                 {{ __('app.task.activity.modal_title') }}
                             </flux:menu.item>
                         @endif

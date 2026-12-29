@@ -73,7 +73,7 @@
                             <div class="mt-3 flex flex-wrap gap-2">
                                 @foreach($report->files as $file)
                                     <a href="{{ asset('storage/' . $file->path) }}" target="_blank" class="flex items-center gap-1 text-xs text-blue-600 hover:underline">
-                                        <flux:icon name="paper-clip" variant="micro" />
+                                        <flux:icon name="paperclip" variant="micro" />
                                         {{ $file->original_name }}
                                     </a>
                                 @endforeach
@@ -93,11 +93,11 @@
                 <flux:composer wire:model="body" placeholder="{{ __('app.task.activity.write_report') }}">
                     <x-slot name="actionsLeading">
                         <input type="file" wire:model="files" multiple class="hidden" id="review-activity-files">
-                        <flux:button size="sm" variant="subtle" icon="paper-clip" onclick="document.getElementById('review-activity-files').click()" />
+                        <flux:button size="sm" variant="subtle" icon="paperclip" onclick="document.getElementById('review-activity-files').click()" />
                     </x-slot>
 
                     <x-slot name="actionsTrailing">
-                        <flux:button type="submit" size="sm" variant="primary" icon="paper-airplane" />
+                        <flux:button type="submit" size="sm" variant="primary" icon="send" />
                     </x-slot>
                 </flux:composer>
 
@@ -117,7 +117,7 @@
             </form>
         @elseif($task)
             <div class="p-4 bg-zinc-100 dark:bg-zinc-800/50 rounded-lg border border-zinc-200 dark:border-zinc-700 text-center text-sm text-zinc-500">
-                <flux:icon name="lock-closed" variant="micro" class="inline-block mr-1" />
+                <flux:icon name="lock" variant="micro" class="inline-block mr-1" />
                 {{ __('app.task.activity.task_is_locked') }}
             </div>
         @endif
@@ -126,7 +126,7 @@
                 <flux:textarea wire:model="review_note" :label="__('app.task.review.review_note')" :placeholder="__('app.task.review.review_note_placeholder')" />
                 <div class="flex gap-2">
                     <flux:button wire:click="approve" variant="primary" color="green" class="flex-1" icon="check">{{ __('app.task.review.approve') }}</flux:button>
-                    <flux:button wire:click="reject" variant="primary" color="red" class="flex-1" icon="x-mark">{{ __('app.task.review.reject') }}</flux:button>
+                    <flux:button wire:click="reject" variant="primary" color="red" class="flex-1" icon="x">{{ __('app.task.review.reject') }}</flux:button>
                 </div>
                 <flux:error name="review_note" />
             </div>

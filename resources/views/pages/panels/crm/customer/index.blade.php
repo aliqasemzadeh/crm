@@ -159,7 +159,7 @@ return new #[Layout('layouts.panels.crm')] class extends Component
                                     size="xs"
                                     variant="primary"
                                     color="teal"
-                                    icon="user-group"
+                                    icon="users"
                                     icon:variant="outline"
                                     wire:click="$dispatch('panels.crm.customer.contacts.assign-data', { id: {{ $customer->id }} })"
                                 />

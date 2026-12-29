@@ -260,7 +260,7 @@ new class extends Component
             />
             <flux:error name="form.profit_amount" />
         @else
-            <flux:callout icon="lock-closed" color="zinc">
+            <flux:callout icon="lock" color="zinc">
                 <flux:callout.text>{{ __('app.crm_opportunity_profit_hidden') }}</flux:callout.text>
             </flux:callout>
         @endif

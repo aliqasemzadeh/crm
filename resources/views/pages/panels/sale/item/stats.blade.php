@@ -325,7 +325,7 @@ new #[Layout('layouts.panels.sale')] class extends Component
                 <flux:tooltip content="{{ __('app.reload') }}">
                     <flux:button
                         wire:click="reload"
-                        icon="arrow-path"
+                        icon="refresh-cw"
                         icon:variant="outline"
                         size="sm"
                         variant="subtle"

@@ -9,7 +9,7 @@
                     size="sm"
                     variant="primary"
                     color="green"
-                    icon="check-circle"
+                    icon="circle-check"
                     wire:click="approveAll"
                     wire:confirm="{{ __('app.task.review.approve_all_confirm') }}"
                 >
@@ -41,7 +41,7 @@
                             size="xs"
                             variant="primary"
                             color="lime"
-                            icon="magnifying-glass"
+                            icon="search"
                             wire:click="openReviewModal({{ $task->id }})"
                         />
                     </flux:tooltip>

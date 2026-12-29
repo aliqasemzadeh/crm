@@ -212,7 +212,7 @@ new class extends Component
             @if ($this->selectedParty)
                 <div class="flex items-center justify-between gap-2 rounded-lg border border-zinc-200 px-3 py-2 dark:border-zinc-700">
                     <flux:text>{{ $this->partyName($this->selectedParty) }}</flux:text>
-                    <flux:button type="button" size="xs" variant="ghost" color="red" icon="x-mark" wire:click="$set('form.receiver_party_ref', null)" />
+                    <flux:button type="button" size="xs" variant="ghost" color="red" icon="x" wire:click="$set('form.receiver_party_ref', null)" />
                 </div>
             @else
                 <flux:select variant="combobox" :filter="false" wire:model="form.receiver_party_ref" placeholder="{{ __('app.search_customer') }}">

@@ -68,7 +68,7 @@ new class extends Component
                             <flux:table.cell>{{ $receipt->Date }}</flux:table.cell>
                             <flux:table.cell align="end">
                                 <flux:tooltip content="{{ __('app.view_receipt') }}">
-                                    <flux:button size="xs" variant="primary" color="sky" icon="eye"
+                                    <flux:button size="xs" variant="primary" color="sky" icon="eye" icon:variant="outline"
                                         wire:click="$dispatch('panels.accounting.inventory-receipt.view.assign-data', { InventoryReceiptID: {{ $receipt->InventoryReceiptID }} })" />
                                 </flux:tooltip>
                             </flux:table.cell>

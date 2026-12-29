@@ -146,7 +146,7 @@
             @endcan
 
             @can('accounting_full_report_index')
-            <flux:sidebar.item icon="calculator"
+            <flux:sidebar.item icon="book-open"
                                href="{{ route('panels.accounting.full-report.index') }}"
                                :current="request()->routeIs('panels.accounting.full-report.*')"
                                wire:navigate>

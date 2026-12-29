@@ -10,8 +10,8 @@
     <flux:sidebar.search placeholder="Search..." />
 
     <flux:sidebar.nav>
-        <flux:sidebar.item icon="home" href="{{ route('panels.workspace.dashboard.index') }}" wire:navigate>{{ __('app.dashboard') }}</flux:sidebar.item>
-        <flux:sidebar.item icon="clipboard-document-list" href="{{ route('panels.workspace.task.index') }}" wire:navigate>{{ __('app.tasks') }}</flux:sidebar.item>
+        <flux:sidebar.item icon="layout-dashboard" href="{{ route('panels.workspace.dashboard.index') }}" wire:navigate>{{ __('app.dashboard') }}</flux:sidebar.item>
+        <flux:sidebar.item icon="clipboard-list" href="{{ route('panels.workspace.task.index') }}" wire:navigate>{{ __('app.tasks') }}</flux:sidebar.item>
         <flux:sidebar.item icon="shopping-cart" href="{{ route('panels.workspace.purchase-request.index') }}" wire:navigate>{{ __('app.purchase_requests') }}</flux:sidebar.item>
         <flux:sidebar.item icon="files" href="{{ route('panels.workspace.instruction.index') }}" wire:navigate>{{ __('app.instructions') }}</flux:sidebar.item>
         @can('workspace_review_index')

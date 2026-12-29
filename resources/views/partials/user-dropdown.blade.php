@@ -14,6 +14,6 @@
         </flux:sidebar.nav>
 
         <flux:menu.separator />
-        <flux:menu.item icon="arrow-right-start-on-rectangle" href="{{ route('logout') }}">{{ __('app.logout.title') }}</flux:menu.item>
+        <flux:menu.item icon="log-out" href="{{ route('logout') }}">{{ __('app.logout.title') }}</flux:menu.item>
     </flux:menu>
 </flux:dropdown>

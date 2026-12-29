@@ -40,19 +40,19 @@
 
                 @if($showControls)
                     <div class="flex items-center gap-1">
-                        <flux:button
+                        <flux:button color="orange"
                             type="button"
                             size="xs"
-                            variant="ghost"
-                            icon="pencil"
+                            variant="primary"
+                            icon="pencil" icon:variant="outline"
                             wire:click="editChecklistItem('{{ $itemId }}')"
                         />
                         <flux:button
                             type="button"
                             size="xs"
-                            variant="ghost"
+                            variant="primary"
                             color="red"
-                            icon="trash"
+                            icon="trash" icon:variant="outline"
                             wire:click="removeChecklistItem('{{ $itemId }}')"
                         />
                     </div>

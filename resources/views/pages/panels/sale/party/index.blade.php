@@ -99,7 +99,7 @@ new #[Layout('layouts.panels.sale')] class extends Component
                                 <flux:button
                                     size="xs"
                                     variant="primary"
-                                    color="teal"
+                                    color="sky"
                                     icon="eye"
                                     icon:variant="outline"
                                     href="{{ route('panels.sale.party.view', $customer->PartyId) }}"

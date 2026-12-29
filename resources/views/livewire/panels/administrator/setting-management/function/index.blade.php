@@ -241,7 +241,7 @@
                 <flux:button
                     variant="primary"
                     color="rose"
-                    icon="bell-alert"
+                    icon="bell-ring"
                     wire:click="runLateInvoiceEditAlert"
                     wire:confirm="{{ __('app.confirm_action') }}"
                     class="w-full"

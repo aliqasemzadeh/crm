@@ -34,7 +34,7 @@
 
             @can('accounting_profit_index')
                 <div class="flex flex-wrap items-center gap-2">
-                    <flux:button wire:click="reload" icon="arrow-path" size="sm" variant="subtle" wire:loading.attr="disabled">
+                    <flux:button wire:click="reload" icon="refresh-cw" size="sm" variant="subtle" wire:loading.attr="disabled">
                         {{ __('app.reload') }}
                     </flux:button>
                     <flux:select wire:model.live="selectedMonth" class="w-40">

@@ -11,7 +11,7 @@
 
     <flux:sidebar.nav>
         @can('service_center_dashboard_index')
-        <flux:sidebar.item icon="gauge" href="{{ route('panels.service-center.dashboard.index') }}" wire:navigate>{{ __('app.dashboard') }}</flux:sidebar.item>
+        <flux:sidebar.item icon="layout-dashboard" href="{{ route('panels.service-center.dashboard.index') }}" wire:navigate>{{ __('app.dashboard') }}</flux:sidebar.item>
         @endcan
         @can('service_center_assembly_index')
         <flux:sidebar.item

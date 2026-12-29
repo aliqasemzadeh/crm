@@ -159,7 +159,7 @@ new #[Layout('layouts.panels.administrator')] class extends Component
                     size="sm"
                     variant="primary"
                     color="green"
-                    icon="check-circle"
+                    icon="circle-check"
                     wire:click="approveAll"
                     wire:confirm="{{ __('app.devices_approve_all_confirm') }}"
                 >
@@ -216,7 +216,7 @@ new #[Layout('layouts.panels.administrator')] class extends Component
                                 </flux:tooltip>
                             @endif
                             <flux:tooltip content="{{ __('app.delete') }}">
-                                <flux:button size="xs" variant="primary" color="red" icon="trash" icon:variant="outline" wire:click="deleteDevice({{ $device->id }})" wire:confirm="{{ __('common.are_you_sure') }}" />
+                                <flux:button size="xs" variant="primary" color="red" icon="trash" icon:variant="outline" wire:click="deleteDevice({{ $device->id }})" wire:confirm="{{ __('app.are_you_sure') }}" />
                             </flux:tooltip>
                         </div>
                     </flux:table.cell>

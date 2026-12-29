@@ -89,7 +89,7 @@
                                     >
                                 </button>
                             @elseif (str_starts_with($media->mime_type ?? '', 'audio/'))
-                                <flux:icon name="microphone" variant="mini" class="text-violet-600" />
+                                <flux:icon name="mic" variant="mini" class="text-violet-600" />
                             @else
                                 <flux:icon name="document" variant="mini" class="text-zinc-500" />
                             @endif
@@ -124,7 +124,7 @@
             <div class="relative max-h-[90vh] w-full max-w-4xl overflow-hidden rounded-xl bg-white p-3 shadow-xl dark:bg-zinc-900">
                 <div class="mb-2 flex items-center justify-between gap-2">
                     <flux:heading size="sm">{{ __('app.repair_device_photos') }}</flux:heading>
-                    <flux:button type="button" size="xs" variant="ghost" icon="x-mark" :loading="false" @click="closePreview()">
+                    <flux:button type="button" size="xs" variant="ghost" icon="x" :loading="false" @click="closePreview()">
                         {{ __('app.close') }}
                     </flux:button>
                 </div>

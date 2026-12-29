@@ -31,7 +31,7 @@
 
                         @if ($photo || $user?->avatar)
                             <div class="absolute -top-2 -right-2">
-                                <flux:button icon="x-mark" size="xs" variant="danger" class="rounded-full !size-6" wire:click.prevent="removeAvatar" />
+                                <flux:button icon="x" size="xs" variant="danger" class="rounded-full !size-6" wire:click.prevent="removeAvatar" />
                             </div>
                         @endif
                     </div>

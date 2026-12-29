@@ -28,7 +28,7 @@
                                 </div>
                                 <div class="inline-flex items-center text-base font-semibold text-gray-900 dark:text-white">
                                     @can('administrator_user_management_role_permissions')
-                                        <flux:button wire:click="assign({{ $permission->id }})" wire:confirm="{{ __('app.are_you_sure') }}"><flux:icon.plus-circle /></flux:button>
+                                        <flux:button wire:click="assign({{ $permission->id }})" wire:confirm="{{ __('app.are_you_sure') }}"><flux:icon.circle-plus /></flux:button>
                                     @endcan
                                 </div>
                             </div>

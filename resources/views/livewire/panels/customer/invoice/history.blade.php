@@ -68,7 +68,7 @@
                                 <flux:button
                                     size="xs"
                                     variant="primary"
-                                    color="blue"
+                                    color="sky"
                                     icon="eye"
                                     icon:variant="outline"
                                     href="{{ \Illuminate\Support\Facades\URL::signedRoute('panels.customer.invoice.view', ['invoiceId' => $invoice->InvoiceId]) }}"

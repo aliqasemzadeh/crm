@@ -233,7 +233,7 @@ new #[Layout('layouts.panels.hr')] class extends Component
                                 <flux:badge color="green" size="sm">{{ __('app.approved') }}</flux:badge>
                             @endif
                             @if($day->day_record->hasAttachment())
-                                <flux:button size="xs" variant="subtle" icon="paper-clip" wire:click="downloadAttachment({{ $day->day_record->id }})">{{ __('app.hr_day_record_attachment') }}</flux:button>
+                                <flux:button size="xs" variant="subtle" icon="paperclip" wire:click="downloadAttachment({{ $day->day_record->id }})">{{ __('app.hr_day_record_attachment') }}</flux:button>
                             @endif
                         @endif
                     </div>
@@ -300,7 +300,7 @@ new #[Layout('layouts.panels.hr')] class extends Component
                                         @if($record->requiresAttachment())
                                             <div class="flex flex-wrap items-center gap-1">
                                                 @if($record->hasAttachment())
-                                                    <flux:button size="xs" variant="subtle" icon="paper-clip" wire:click="downloadRecordAttachment({{ $record->id }})">{{ __('app.download') }}</flux:button>
+                                                    <flux:button size="xs" variant="subtle" icon="paperclip" wire:click="downloadRecordAttachment({{ $record->id }})">{{ __('app.download') }}</flux:button>
                                                 @else
                                                     <flux:badge color="red" size="sm">{{ __('app.hr_no_attachment') }}</flux:badge>
                                                 @endif

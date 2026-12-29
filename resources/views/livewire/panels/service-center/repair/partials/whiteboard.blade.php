@@ -62,7 +62,7 @@
     class="relative"
 >
     <flux:tooltip content="{{ __('app.open_whiteboard') }}">
-        <flux:button type="button" size="sm" variant="subtle" icon="pencil-square" @click="openBoard()" />
+        <flux:button type="button" size="sm" variant="subtle" icon="pencil" @click="openBoard()" />
     </flux:tooltip>
 
     <div x-show="isOpen" wire:ignore class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">

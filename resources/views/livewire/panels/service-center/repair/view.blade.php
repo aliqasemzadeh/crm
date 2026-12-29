@@ -19,7 +19,7 @@
                         <flux:button
                             size="xs"
                             variant="primary"
-                            color="sky"
+                            color="zinc"
                             icon="printer"
                             icon:variant="outline"
                             href="{{ route('panels.service-center.repair.print', $repair) }}"

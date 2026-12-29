@@ -253,7 +253,7 @@ new #[Layout('layouts.panels.administrator')] class extends Component
                     size="sm"
                     variant="primary"
                     color="green"
-                    icon="check-circle"
+                    icon="circle-check"
                     wire:click="approveAll"
                     wire:confirm="{{ __('app.attendance_records_approve_all_confirm') }}"
                 >

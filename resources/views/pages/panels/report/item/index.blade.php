@@ -95,7 +95,7 @@ new #[Layout('layouts.panels.report')] class extends Component
                 <flux:subheading size="lg" class="mb-2">{{ __('app.report_item_subtitle') }}</flux:subheading>
             </div>
             <div class="flex items-end gap-2">
-                <flux:button wire:click="reload" icon="arrow-path" size="sm" variant="subtle" wire:loading.attr="disabled">
+                <flux:button wire:click="reload" icon="refresh-cw" size="sm" variant="subtle" wire:loading.attr="disabled">
                     {{ __('app.reload') }}
                 </flux:button>
                 <flux:field class="w-48">

@@ -29,7 +29,7 @@ new #[Layout('layouts.panels.report')] class extends Component
 
     <div class="mt-6 flex flex-wrap gap-3">
         @can('report_site_index')
-            <flux:button variant="primary" color="teal" href="{{ route('panels.report.site.index') }}" wire:navigate icon="globe-alt" icon:variant="outline">
+            <flux:button variant="primary" color="teal" href="{{ route('panels.report.site.index') }}" wire:navigate icon="globe" icon:variant="outline">
                 {{ __('app.report_site_title') }}
             </flux:button>
         @endcan

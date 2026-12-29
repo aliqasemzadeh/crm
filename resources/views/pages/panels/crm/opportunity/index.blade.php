@@ -115,7 +115,7 @@ new #[Layout('layouts.panels.crm')] class extends Component
         <div class="grid grid-cols-1 gap-4 md:grid-cols-3">
             <flux:input
                 wire:model.live.debounce.300ms="search"
-                icon="magnifying-glass"
+                icon="search"
                 placeholder="{{ __('app.search_placeholder') }}"
             />
 

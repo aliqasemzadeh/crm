@@ -216,7 +216,7 @@ return new #[Layout('layouts.panels.crm')] class extends Component
                                         size="xs"
                                         variant="primary"
                                         color="amber"
-                                        icon="arrow-uturn-left"
+                                        icon="undo-2"
                                         icon:variant="outline"
                                         wire:click="markPending({{ $activity->id }})"
                                     />
