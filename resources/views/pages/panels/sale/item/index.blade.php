@@ -107,7 +107,7 @@ new #[Layout('layouts.panels.sale')] class extends Component
         }
         $this->siteCodeFilter = match ($key) {
             'without_irancode' => 'without',
-            'without_fetcher', 'exceptions' => $key,
+            'with_site_code', 'without_fetcher', 'exceptions' => $key,
             default => '',
         };
         $this->viewMode = 'list';
@@ -323,7 +323,7 @@ new #[Layout('layouts.panels.sale')] class extends Component
     {
         return match ($this->siteCodeFilter) {
             'without' => __('app.sales_items_without_site_code_excepted'),
-            'with_site_code' => 'همهٔ کالاهای دارای کد سایت',
+            'with_site_code' => __('app.sales_items_with_site_code'),
             'without_fetcher' => __('app.sales_items_with_site_code_without_fetcher'),
             'exceptions' => __('app.sales_items_site_exclusions'),
             default => $this->stockFilter === 'in_stock'
@@ -356,6 +356,7 @@ new #[Layout('layouts.panels.sale')] class extends Component
     {
         $baseQuery = $this->itemsBaseQuery(false);
         $total = (clone $baseQuery)->notSiteExcluded()->count();
+        $withIranCode = (clone $baseQuery)->notSiteExcluded()->withSiteCode()->count();
         $withoutIranCode = (clone $baseQuery)->notSiteExcluded()->withoutSiteCode()->count();
         $exceptions = (clone $baseQuery)->siteExcluded()->count();
 
@@ -370,6 +371,15 @@ new #[Layout('layouts.panels.sale')] class extends Component
                 'frame' => 'border-zinc-200 dark:border-zinc-700 hover:border-zinc-400 dark:hover:border-zinc-500',
                 'icon_bg' => 'bg-zinc-100 dark:bg-zinc-900/30',
                 'icon_text' => 'text-zinc-600 dark:text-zinc-400',
+            ],
+            [
+                'key' => 'with_site_code',
+                'label' => __('app.sales_items_with_site_code_excepted'),
+                'value' => $withIranCode,
+                'icon' => 'globe',
+                'frame' => 'border-emerald-200 dark:border-emerald-800 hover:border-emerald-400',
+                'icon_bg' => 'bg-emerald-100 dark:bg-emerald-900/30',
+                'icon_text' => 'text-emerald-700 dark:text-emerald-400',
             ],
             [
                 'key' => 'without_irancode',
@@ -479,7 +489,7 @@ new #[Layout('layouts.panels.sale')] class extends Component
             </div>
         </flux:card>
 
-        <div class="mb-6 grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
+        <div class="mb-6 grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-5">
             @foreach ($this->stats as $stat)
                 <button
                     type="button"
@@ -526,9 +536,9 @@ new #[Layout('layouts.panels.sale')] class extends Component
         <div class="mb-4">
             <flux:heading size="lg">{{ $this->listTitle() }}</flux:heading>
             @if ($fetcherPage)
-                <flux:select wire:model.live="siteCodeFilter" label="نمایش کالاها">
-                    <flux:select.option value="without_fetcher">بدون دریافت‌کنندهٔ قیمت</flux:select.option>
-                    <flux:select.option value="with_site_code">همهٔ کالاهای دارای کد سایت</flux:select.option>
+                <flux:select wire:model.live="siteCodeFilter" label="{{ __('app.sales_items_display_filter') }}">
+                    <flux:select.option value="without_fetcher">{{ __('app.sales_items_without_fetcher_option') }}</flux:select.option>
+                    <flux:select.option value="with_site_code">{{ __('app.sales_items_with_site_code') }}</flux:select.option>
                 </flux:select>
             @endif
         </div>
@@ -666,7 +676,10 @@ new #[Layout('layouts.panels.sale')] class extends Component
                         @endif
                         <flux:table.cell>
                             @if ($item->hasSiteCode())
-                                <span class="break-all font-medium">{{ trim((string) $item->IranCode) }}</span>
+                                <div class="flex flex-wrap items-center gap-2">
+                                    <span class="break-all font-medium">{{ trim((string) $item->IranCode) }}</span>
+                                    <flux:badge color="emerald" size="sm">{{ __('app.warehouse_item_site_code_badge_set') }}</flux:badge>
+                                </div>
                             @else
                                 <flux:badge color="rose" size="sm">{{ __('app.warehouse_item_site_code_badge_missing') }}</flux:badge>
                             @endif

@@ -72,7 +72,14 @@ new #[Layout('layouts.panels.sale')] class extends Component
 
     public function refreshStock(SaleItemPriceStockSnapshot $snapshot): void
     {
-        $changed = $snapshot->refresh();
+        try {
+            $changed = $snapshot->refresh();
+        } catch (\Throwable) {
+            Flux::toast(__('app.item_price_stock_refresh_failed'), variant: 'danger');
+
+            return;
+        }
+
         unset($this->groupStats);
         $this->dispatch('panels.sale.item-price.items.refresh');
 
