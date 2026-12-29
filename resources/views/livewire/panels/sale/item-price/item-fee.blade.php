@@ -38,6 +38,7 @@
                 <div class="grid grid-cols-1 gap-3 sm:grid-cols-4">
                     <flux:field class="sm:col-span-3">
                         <flux:label>{{ __('app.site_price') }}</flux:label>
+                        <flux:description>{{ __('app.site_price_rial_hint') }}</flux:description>
                         <flux:input.group>
                             <flux:input
                                 wire:model="prices.{{ $index }}.fee"
@@ -47,7 +48,6 @@
                             />
                             <flux:input.group.suffix>{{ __('app.rial') }}</flux:input.group.suffix>
                         </flux:input.group>
-                        <flux:description>{{ __('app.site_price_rial_hint') }}</flux:description>
                         <flux:error name="prices.{{ $index }}.fee" />
                     </flux:field>
 

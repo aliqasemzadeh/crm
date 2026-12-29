@@ -22,10 +22,14 @@
                 <flux:error name="link" />
             </flux:field>
 
-            <flux:input.group>
-                <flux:input wire:model="floor" type="number" min="0" label="{{ __('app.fetcher_floor_rial') }}" />
-                <flux:input.group.suffix>{{ __('app.rial') }}</flux:input.group.suffix>
-            </flux:input.group>
+            <flux:field>
+                <flux:label>{{ __('app.fetcher_floor_rial') }}</flux:label>
+                <flux:input.group>
+                    <flux:input wire:model="floor" type="number" min="0" />
+                    <flux:input.group.suffix>{{ __('app.rial') }}</flux:input.group.suffix>
+                </flux:input.group>
+                <flux:error name="floor" />
+            </flux:field>
             <flux:select wire:model="unit" label="واحد خروجی دریافت‌کننده">
                 <flux:select.option value="auto">تشخیص خودکار در صورت وجود شاهد</flux:select.option>
                 <flux:select.option value="rial">ریال</flux:select.option>
