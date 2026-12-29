@@ -146,7 +146,7 @@ class ItemFee extends Component
     public function placeholder()
     {
         return <<<'HTML'
-            <flux:icon.loading />
+            <flux:icon.loader-circle />
         HTML;
     }
 

@@ -106,7 +106,7 @@ class FetcherCard extends Component
     public function placeholder()
     {
         return <<<'HTML'
-            <div class="mt-2"><flux:icon.loading class="size-4" /></div>
+            <div class="mt-2"><flux:icon.loader-circle class="size-4" /></div>
         HTML;
     }
 
