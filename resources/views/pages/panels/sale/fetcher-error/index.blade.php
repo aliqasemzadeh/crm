@@ -152,7 +152,9 @@ new #[Layout('layouts.panels.sale')] class extends Component
 
         $this->forgetIssueLists();
         Flux::toast(
-            $success ? __('app.saved_successfully', ['name' => __('app.fetcher')]) : __('app.fetcher_fetch_failed'),
+            $success
+                ? __('app.saved_successfully', ['name' => __('app.fetcher')])
+                : ($row->message === __('app.out_of_stock') ? $row->message : __('app.fetcher_fetch_failed')),
             variant: $success ? 'success' : 'danger'
         );
     }

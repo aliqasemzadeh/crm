@@ -8,6 +8,14 @@ final class FetcherPriceCheck
 
     public const PRICE_GAP_PERCENT = 10.0;
 
+    public static function outOfStock(?int $amount, ?string $detected, string $configured, int $floor, ?float $receiptFeeRial = null): array
+    {
+        $check = self::evaluate($amount, $detected, $configured, $floor, $receiptFeeRial);
+        $check['status'] = __('app.out_of_stock');
+
+        return $check;
+    }
+
     public static function evaluate(?int $amount, ?string $detected, string $configured, int $floor, ?float $receiptFeeRial = null): array
     {
         $receiptToman = $receiptFeeRial !== null && $receiptFeeRial > 0 ? $receiptFeeRial / 10 : null;

@@ -7,6 +7,7 @@ use App\Services\PriceFetcher\FetcherUpdater;
 use App\Support\DigikalaPriceFetcher;
 use App\Support\FafaitPriceFetcher;
 use App\Support\FaterPriceFetcher;
+use App\Support\FetcherOutOfStockException;
 use App\Support\FetcherPriceCheck;
 use App\Support\FetcherReceiptPrice;
 use App\Support\HadishPriceFetcher;
@@ -158,22 +159,34 @@ class Fetchers extends Component
         $class = $this->supportedFetchers[$row->fetcher] ?? null;
         $detected = null;
         $amount = null;
+        $outOfStock = false;
         try {
             if (in_array($class, [DigikalaPriceFetcher::class, WooPriceFetcher::class], true)) {
                 $amount = $class::fetchPrice($row->link, Log::channel('single'), $detected);
             } elseif ($class) {
                 $amount = $class::fetchPrice($row->link, Log::channel('single'));
             }
+        } catch (FetcherOutOfStockException) {
+            $outOfStock = true;
         } catch (\Exception $e) {
             report($e);
         }
-        $row->update(['last_test' => FetcherPriceCheck::evaluate(
-            $amount,
-            $detected,
-            $row->output_unit,
-            (int) $row->floor_toman,
-            FetcherReceiptPrice::lastFeeRial((int) $row->item_id)
-        ) + ['at' => now()->toDateTimeString()]]);
+        $check = $outOfStock
+            ? FetcherPriceCheck::outOfStock(
+                $amount,
+                $detected,
+                $row->output_unit,
+                (int) $row->floor_toman,
+                FetcherReceiptPrice::lastFeeRial((int) $row->item_id)
+            )
+            : FetcherPriceCheck::evaluate(
+                $amount,
+                $detected,
+                $row->output_unit,
+                (int) $row->floor_toman,
+                FetcherReceiptPrice::lastFeeRial((int) $row->item_id)
+            );
+        $row->update(['last_test' => $check + ['at' => now()->toDateTimeString()]]);
         $this->bustFetchersCache();
     }
 
@@ -182,7 +195,12 @@ class Fetchers extends Component
         $itemFetcher = $this->assignment($id);
 
         $success = app(FetcherUpdater::class)->update($itemFetcher);
-        Flux::toast($success ? __('app.saved_successfully', ['name' => __('app.fetcher')]) : __('app.fetcher_fetch_failed'), variant: $success ? 'success' : 'danger');
+        Flux::toast(
+            $success
+                ? __('app.saved_successfully', ['name' => __('app.fetcher')])
+                : ($itemFetcher->message === __('app.out_of_stock') ? $itemFetcher->message : __('app.fetcher_fetch_failed')),
+            variant: $success ? 'success' : 'danger'
+        );
 
         $this->bustFetchersCache();
     }

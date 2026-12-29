@@ -6,20 +6,38 @@ use Illuminate\Support\Facades\Http;
 
 class MarkaziPriceFetcher
 {
+    private const MIN_TOMAN = 1000;
+
+    private const MAX_TOMAN = 2_000_000_000;
+
     public static function fetchPrice(string $url, $logger = null): ?int
     {
         if ($logger) {
             $logger->info("Fetching price from: {$url}");
         }
 
-        // Try HTML scraping method
-        if ($logger) {
-            $logger->info('Trying HTML scraping method...');
-        }
-        $price = self::tryHtmlScraping($url, $logger);
-        if ($price) {
+        $product = self::productFromApi($url, $logger) ?? self::productFromHtml($url, $logger);
+
+        if ($product === null) {
             if ($logger) {
-                $logger->info("Price found via HTML scraping: {$price}");
+                $logger->warning('All methods failed to fetch price');
+            }
+
+            return null;
+        }
+
+        if (self::isOutOfStock($product)) {
+            if ($logger) {
+                $logger->info('Markazi product is out of stock');
+            }
+
+            throw new FetcherOutOfStockException;
+        }
+
+        $price = self::priceFromProduct($product);
+        if ($price !== null) {
+            if ($logger) {
+                $logger->info("Price found: {$price}");
             }
 
             return $price;
@@ -32,7 +50,59 @@ class MarkaziPriceFetcher
         return null;
     }
 
-    private static function tryHtmlScraping(string $url, $logger = null): ?int
+    /**
+     * @return array<string, mixed>|null
+     */
+    private static function productFromApi(string $url, $logger = null): ?array
+    {
+        $slug = self::slugFromUrl($url);
+        if ($slug === null) {
+            if ($logger) {
+                $logger->warning('Could not extract Markazi product slug from URL');
+            }
+
+            return null;
+        }
+
+        try {
+            $response = Http::withoutVerifying()->withHeaders([
+                'User-Agent' => 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
+                'Accept' => 'application/json',
+                'Accept-Language' => 'fa-IR,fa;q=0.9,en-US;q=0.8,en;q=0.7',
+                'Referer' => 'https://www.markazi.co/',
+            ])->timeout(15)->get('https://api.markazi.co/api/Shopping/Product/'.rawurlencode($slug));
+
+            if (! $response->successful()) {
+                if ($logger) {
+                    $logger->warning("Markazi API request failed with status: {$response->status()}");
+                }
+
+                return null;
+            }
+
+            $data = $response->json();
+            if (! is_array($data) || ! isset($data['_id'])) {
+                if ($logger) {
+                    $logger->warning('Markazi API returned unexpected product data');
+                }
+
+                return null;
+            }
+
+            return $data;
+        } catch (\Exception $e) {
+            if ($logger) {
+                $logger->warning("Markazi API exception: {$e->getMessage()}");
+            }
+
+            return null;
+        }
+    }
+
+    /**
+     * @return array<string, mixed>|null
+     */
+    private static function productFromHtml(string $url, $logger = null): ?array
     {
         try {
             $response = Http::withoutVerifying()->withHeaders([
@@ -42,157 +112,121 @@ class MarkaziPriceFetcher
                 'Referer' => 'https://www.markazi.co/',
             ])->timeout(15)->get($url);
 
-            if ($response->successful()) {
-                $html = $response->body();
-
-                // Method 1: Look for price in various common patterns
-                $patterns = [
-                    // Look for price in data attributes
-                    '/data-price=["\'](\d+)["\']/i',
-                    '/data-price-value=["\'](\d+)["\']/i',
-                    '/price["\']?\s*[:=]\s*["\']?(\d{4,})/i',
-                    '/"price"\s*:\s*(\d+)/i',
-                    '/"final_price"\s*:\s*(\d+)/i',
-                    '/"finalPrice"\s*:\s*(\d+)/i',
-                    '/"selling_price"\s*:\s*(\d+)/i',
-                    '/"sellingPrice"\s*:\s*(\d+)/i',
-                ];
-
-                foreach ($patterns as $pattern) {
-                    if (preg_match_all($pattern, $html, $matches, PREG_SET_ORDER)) {
-                        foreach ($matches as $match) {
-                            $price = (int) $match[1];
-                            // Validate price is reasonable (between 1000 and 100000000)
-                            if ($price >= 1000 && $price <= 100000000) {
-                                if ($logger) {
-                                    $logger->info("Found price via pattern {$pattern}: {$price}");
-                                }
-
-                                return $price;
-                            }
-                        }
-                    }
-                }
-
-                // Method 2: Extract prices from HTML elements
-                $prices = self::extractPricesFromHtml($html, $logger);
-                if (! empty($prices)) {
-                    // Return the minimum price (lowest available price)
-                    $minPrice = min($prices);
-                    if ($logger) {
-                        $logger->info('Found '.count($prices)." prices, returning minimum: {$minPrice}");
-                    }
-
-                    return $minPrice;
-                }
-
-                // Method 3: Look for JSON data in script tags
-                if (preg_match_all('/<script[^>]*>(.*?)<\/script>/is', $html, $scriptMatches)) {
-                    foreach ($scriptMatches[1] as $scriptContent) {
-                        // Try to find JSON objects with price data
-                        if (preg_match('/\{[^}]*"price"[^}]*\}/i', $scriptContent, $jsonMatch)) {
-                            $jsonData = json_decode($jsonMatch[0], true);
-                            if ($jsonData && isset($jsonData['price']) && is_numeric($jsonData['price'])) {
-                                $price = (int) $jsonData['price'];
-                                if ($price >= 1000 && $price <= 100000000) {
-                                    if ($logger) {
-                                        $logger->info("Found price in JSON: {$price}");
-                                    }
-
-                                    return $price;
-                                }
-                            }
-                        }
-                    }
-                }
-            } else {
+            if (! $response->successful()) {
                 if ($logger) {
                     $logger->warning("HTML request failed with status: {$response->status()}");
                 }
+
+                return null;
             }
+
+            return self::productFromTransferState($response->body());
         } catch (\Exception $e) {
             if ($logger) {
                 $logger->warning("HTML scraping exception: {$e->getMessage()}");
             }
+
+            return null;
+        }
+    }
+
+    /**
+     * @return array<string, mixed>|null
+     */
+    private static function productFromTransferState(string $html): ?array
+    {
+        if (! preg_match('/<script[^>]*id=["\']my-app-state["\'][^>]*>(.*?)<\/script>/is', $html, $matches)) {
+            return null;
+        }
+
+        $decoded = str_replace(
+            ['&q;', '&a;', '&s;', '&l;', '&g;'],
+            ['"', '&', "'", '<', '>'],
+            $matches[1]
+        );
+        $decoded = html_entity_decode($decoded, ENT_QUOTES | ENT_HTML5, 'UTF-8');
+        $state = json_decode($decoded, true);
+
+        if (! is_array($state)) {
+            return null;
+        }
+
+        foreach ($state as $key => $payload) {
+            if (! is_string($key) || ! str_contains($key, '/api/Shopping/Product/')) {
+                continue;
+            }
+
+            $body = is_array($payload) ? ($payload['body'] ?? null) : null;
+            if (is_array($body) && isset($body['_id'])) {
+                return $body;
+            }
         }
 
         return null;
     }
 
     /**
-     * Extract prices from HTML content
+     * @param  array<string, mixed>  $product
      */
-    private static function extractPricesFromHtml(string $html, $logger = null): array
+    private static function isOutOfStock(array $product): bool
     {
-        $prices = [];
-
-        // Common price container patterns for Persian e-commerce sites
-        $priceSelectors = [
-            // Price in class names containing "price"
-            '/<[^>]*class=["\'][^"\']*price[^"\']*["\'][^>]*>([^<]+)<\/[^>]+>/i',
-            // Price in span/div with price-related classes
-            '/<span[^>]*class=["\'][^"\']*price[^"\']*["\'][^>]*>([^<]+)<\/span>/i',
-            '/<div[^>]*class=["\'][^"\']*price[^"\']*["\'][^>]*>([^<]+)<\/div>/i',
-            // Price in elements with data attributes
-            '/<[^>]*data-price[^>]*>([^<]+)<\/[^>]+>/i',
-            // Price in strong/b tags (common for highlighted prices)
-            '/<strong[^>]*>([^<]*\d+[^<]*)<\/strong>/i',
-            '/<b[^>]*>([^<]*\d+[^<]*)<\/b>/i',
-        ];
-
-        foreach ($priceSelectors as $pattern) {
-            if (preg_match_all($pattern, $html, $matches, PREG_SET_ORDER)) {
-                foreach ($matches as $match) {
-                    $priceText = trim($match[1]);
-                    $price = self::parsePersianPrice($priceText);
-                    if ($price && $price >= 1000 && $price <= 100000000 && ! in_array($price, $prices)) {
-                        $prices[] = $price;
-                        if ($logger) {
-                            $logger->info("Found price from HTML: {$priceText} -> {$price}");
-                        }
-                    }
-                }
-            }
+        if (($product['isMojood'] ?? null) === false) {
+            return true;
         }
 
-        // Also look for prices in meta tags
-        if (preg_match('/<meta[^>]*property=["\']product:price:amount["\'][^>]*content=["\'](\d+)["\']/i', $html, $metaMatch)) {
-            $price = (int) $metaMatch[1];
-            if ($price >= 1000 && $price <= 100000000 && ! in_array($price, $prices)) {
-                $prices[] = $price;
-                if ($logger) {
-                    $logger->info("Found price in meta tag: {$price}");
-                }
-            }
-        }
+        $key = strtolower((string) ($product['mojoodiKey'] ?? ''));
 
-        return array_unique($prices);
+        return in_array($key, ['not-available', 'namojood', 'unavailable'], true);
     }
 
     /**
-     * Parse price text that may contain Persian digits and convert to integer
+     * @param  array<string, mixed>  $product
      */
-    private static function parsePersianPrice(string $priceText): ?int
+    private static function priceFromProduct(array $product): ?int
     {
-        // Convert Persian digits to English digits
-        $persianDigits = ['۰', '۱', '۲', '۳', '۴', '۵', '۶', '۷', '۸', '۹'];
-        $englishDigits = ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9'];
+        $offerActive = (bool) ($product['offerActive'] ?? false);
+        $candidates = [];
 
-        $normalized = str_replace($persianDigits, $englishDigits, $priceText);
+        if ($offerActive) {
+            $candidates[] = $product['offerPrice'] ?? null;
+        }
 
-        // Remove common currency symbols and text
-        $normalized = preg_replace('/[تومان|ریال|Toman|Rial|\$|€|£]/ui', '', $normalized);
+        $candidates[] = $product['finalPrice'] ?? null;
+        $candidates[] = $product['price1'] ?? null;
 
-        // Remove commas, spaces, and other non-digit characters except digits
-        $normalized = preg_replace('/[,\s]/', '', $normalized);
+        foreach ($candidates as $candidate) {
+            if (! is_numeric($candidate)) {
+                continue;
+            }
 
-        // Extract only digits
-        if (preg_match('/(\d+)/', $normalized, $matches)) {
-            $price = (int) $matches[1];
-
-            return $price;
+            $price = (int) $candidate;
+            if (self::isValidPrice($price)) {
+                return $price;
+            }
         }
 
         return null;
+    }
+
+    private static function slugFromUrl(string $url): ?string
+    {
+        $path = parse_url($url, PHP_URL_PATH);
+        if (! is_string($path) || $path === '') {
+            return null;
+        }
+
+        if (! preg_match('#/product/([^/]+)/?$#', rawurldecode($path), $matches)
+            && ! preg_match('#/product/([^/]+)#', $path, $matches)) {
+            return null;
+        }
+
+        $slug = trim(rawurldecode($matches[1]));
+
+        return $slug !== '' ? $slug : null;
+    }
+
+    private static function isValidPrice(int $price): bool
+    {
+        return $price >= self::MIN_TOMAN && $price <= self::MAX_TOMAN;
     }
 }

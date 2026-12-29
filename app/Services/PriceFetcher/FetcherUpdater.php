@@ -6,6 +6,7 @@ use App\Models\Accounting\PriceNote\ItemPriceFetcher;
 use App\Support\DigikalaPriceFetcher;
 use App\Support\FafaitPriceFetcher;
 use App\Support\FaterPriceFetcher;
+use App\Support\FetcherOutOfStockException;
 use App\Support\FetcherPriceCheck;
 use App\Support\FetcherReceiptPrice;
 use App\Support\HadishPriceFetcher;
@@ -73,6 +74,23 @@ class FetcherUpdater
             Cache::forget('item-fetchers-'.$fetcher->item_id);
 
             return true;
+        } catch (FetcherOutOfStockException $e) {
+            $error = $e->getMessage();
+            $fetcher->forceFill([
+                'message' => $error,
+                'last_attempt_at' => $now,
+                'last_test' => FetcherPriceCheck::outOfStock(
+                    null,
+                    $detected,
+                    $fetcher->output_unit ?? 'auto',
+                    (int) ($fetcher->floor_toman ?? 0),
+                    FetcherReceiptPrice::lastFeeRial((int) $fetcher->item_id)
+                ) + ['at' => $now->toDateTimeString(), 'previous_price' => $fetcher->price, 'change' => null],
+            ])->save();
+            Cache::forget('item-fetchers-'.$fetcher->item_id);
+            Log::info('Price fetch skipped because product is out of stock', ['fetcher_id' => $fetcher->id]);
+
+            return false;
         } catch (Throwable $e) {
             $error = $e->getMessage();
             $fetcher->forceFill([
