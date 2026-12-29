@@ -20,9 +20,13 @@ class TorobClient
     {
         $payload = $this->getJson('https://api.torob.com/v4/base-product/search/', [
             'source' => 'next_desktop',
-            'query' => $query,
+            'q' => $query,
             'page' => 0,
         ]);
+
+        if ($this->searchLooksUnfiltered($payload, $query)) {
+            $payload = $this->searchFromHtml($query);
+        }
 
         $results = $payload['results'] ?? [];
 
@@ -137,7 +141,7 @@ class TorobClient
         $timeout = max(10, (int) config('services.torob.request_timeout', 20));
 
         $result = Process::path(base_path())
-            ->timeout($timeout + 15)
+            ->timeout($timeout + 30)
             ->run([
                 $node,
                 $script,
@@ -198,6 +202,71 @@ class TorobClient
         }
 
         return $payload;
+    }
+
+    /**
+     * @param  array<string, mixed>  $payload
+     */
+    private function searchLooksUnfiltered(array $payload, string $query): bool
+    {
+        if (trim($query) === '') {
+            return false;
+        }
+
+        $initialQuery = trim((string) data_get($payload, 'spellcheck.initial_query', ''));
+        $discoverMethod = (string) data_get($payload, 'results.0.more_info_url', '');
+
+        return $initialQuery === '' || str_contains($discoverMethod, 'discover_method=browse');
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function searchFromHtml(string $query): array
+    {
+        $this->challengeGuard->ensureRequestsAllowed();
+
+        $url = 'https://torob.com/search/?query='.urlencode($query);
+        $response = Http::withoutVerifying()
+            ->timeout((int) config('services.torob.request_timeout', 20))
+            ->withHeaders([
+                'User-Agent' => 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
+                'Accept' => 'text/html',
+                'Accept-Language' => 'fa-IR,fa;q=0.9,en;q=0.8',
+                'Referer' => 'https://torob.com/',
+            ])
+            ->get($url);
+
+        $html = $response->body();
+
+        if ($this->isChallenge($response->status(), $html)) {
+            $browser = $this->browserGet($url);
+
+            if ($this->isChallenge($browser['status'], $browser['body'])) {
+                throw $this->challengeGuard->activate();
+            }
+
+            $html = $browser['body'];
+        } elseif (! $response->successful()) {
+            throw new RuntimeException('Torob search page failed with status '.$response->status());
+        }
+
+        preg_match_all('/"random_key":"([0-9a-f-]{36})"/i', $html, $keys);
+        preg_match_all('/"name1":"(.*?)"/u', $html, $names);
+        $results = [];
+
+        foreach (array_values(array_unique($keys[1] ?? [])) as $index => $key) {
+            $results[] = [
+                'random_key' => strtolower($key),
+                'name1' => html_entity_decode(stripslashes((string) ($names[1][$index] ?? '')), ENT_QUOTES | ENT_HTML5, 'UTF-8'),
+                'name2' => '',
+                'shop_text' => '',
+                'is_adv' => false,
+                'stock_status' => '',
+            ];
+        }
+
+        return ['results' => $results];
     }
 
     private function isChallenge(int $status, string $content): bool

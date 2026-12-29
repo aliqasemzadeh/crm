@@ -1075,6 +1075,8 @@ return [
     'torob_no_suggested_price' => 'قیمت پیشنهادی معتبری برای اعمال وجود ندارد.',
     'torob_site_product_missing' => 'کالای سایت برای این مورد پیدا نشد.',
     'torob_price_applied' => 'قیمت پیشنهادی روی :count تنوع سایت اعمال شد.',
+    'torob_no_site_price' => 'تنوع موجودی‌دار برای اعمال قیمت سایت پیدا نشد.',
+    'torob_last_checked' => 'آخرین بررسی',
     'open_setaregan_site' => 'باز کردن سایت ستارگان',
     'base_domain' => 'دامنه',
     'fetcher_output_unit' => 'واحد خروجی',

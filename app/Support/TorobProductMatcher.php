@@ -17,6 +17,10 @@ final class TorobProductMatcher
             return false;
         }
 
+        if (self::isUsed($candidate) && ! self::isUsed($item)) {
+            return false;
+        }
+
         $itemModels = self::modelTokens($item);
 
         foreach ($itemModels as $token) {
@@ -59,15 +63,29 @@ final class TorobProductMatcher
      */
     public static function bestMatch(string $itemTitle, array $results, ?string $siteName = null): ?array
     {
-        foreach ($results as $result) {
-            $title = (string) ($result['name1'] ?? $result['name2'] ?? '');
+        $best = null;
+        $bestScore = -1;
 
-            if ($title !== '' && self::matches($itemTitle, $title, $siteName)) {
-                return $result;
+        foreach ($results as $result) {
+            if (($result['is_adv'] ?? false) === true) {
+                continue;
+            }
+
+            $title = trim((string) ($result['name1'] ?? '').' '.(string) ($result['name2'] ?? '').' '.(string) ($result['stock_status'] ?? ''));
+
+            if ($title === '' || ! self::matches($itemTitle, $title, $siteName)) {
+                continue;
+            }
+
+            $score = self::shopCount($result);
+
+            if ($score > $bestScore) {
+                $best = $result;
+                $bestScore = $score;
             }
         }
 
-        return null;
+        return $best;
     }
 
     public static function searchQuery(string $itemTitle, ?string $siteName = null): string
@@ -110,6 +128,30 @@ final class TorobProductMatcher
         }
 
         return array_values(array_unique($tokens));
+    }
+
+    public static function shopCount(array $result): int
+    {
+        $text = self::normalize((string) ($result['shop_text'] ?? ''));
+
+        if (preg_match('/(\d+)/', $text, $matches)) {
+            return max(1, (int) $matches[1]);
+        }
+
+        return 1;
+    }
+
+    public static function isUsed(string $value): bool
+    {
+        $normalized = self::normalize($value);
+
+        foreach (['کارکرده', 'استوک', 'used'] as $marker) {
+            if (str_contains($normalized, self::normalize($marker))) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private static function isCompatible(string $normalized): bool

@@ -4,8 +4,10 @@ use App\Models\Sale\ItemTorobPriceRule;
 use App\Models\Sepidar\INV\Item;
 use App\Rules\ItemPriceNoteFeeRule;
 use App\Services\Sale\TorobPricingService;
+use App\Support\Money;
 use App\Support\TorobChallengeGuard;
 use Flux\Flux;
+use Morilog\Jalali\Jalalian;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Locked;
 use Livewire\Component;
@@ -106,7 +108,7 @@ new class extends Component
             return;
         }
 
-        $siteToman = (int) round($target / 10);
+        $siteToman = (int) Money::rialToToman($target);
         $updated = 0;
 
         foreach ($product->prices()->where('Quantity', '>', 0)->get() as $productPrice) {
@@ -115,6 +117,12 @@ new class extends Component
                 'PriceChangeDate' => now(),
             ]);
             $updated++;
+        }
+
+        if ($updated === 0) {
+            Flux::toast(__('app.torob_no_site_price'), variant: 'danger');
+
+            return;
         }
 
         $minPrice = $product->prices()->where('Quantity', '>', 0)->min('Price');
@@ -223,6 +231,13 @@ new class extends Component
 
     <flux:button wire:click="saveRule" variant="primary" color="orange" class="w-full">{{ __('app.save') }}</flux:button>
 
+    @if ($this->rule?->last_checked_at)
+        <div class="text-sm text-zinc-500">
+            {{ __('app.torob_last_checked') }}:
+            {{ Jalalian::fromDateTime($this->rule->last_checked_at)->format('Y/m/d H:i') }}
+        </div>
+    @endif
+
     @if ($this->rule?->torob_title)
         <div class="text-sm">
             <span class="font-medium">{{ __('app.torob_matched_product') }}:</span>
@@ -245,20 +260,26 @@ new class extends Component
     @endif
 
     @if (! empty($this->rule?->last_offers))
-        <flux:table>
-            <flux:table.columns>
-                <flux:table.column>{{ __('app.torob_shop') }}</flux:table.column>
-                <flux:table.column>{{ __('app.price') }}</flux:table.column>
-            </flux:table.columns>
-            <flux:table.rows>
-                @foreach ($this->rule->last_offers as $offer)
-                    <flux:table.row wire:key="torob-offer-{{ $loop->index }}">
-                        <flux:table.cell>{{ $offer['shop_name'] ?? '—' }}</flux:table.cell>
-                        <flux:table.cell>{{ isset($offer['price_rial']) ? number_format((int) $offer['price_rial']).' '.__('app.rial') : '—' }}</flux:table.cell>
-                    </flux:table.row>
-                @endforeach
-            </flux:table.rows>
-        </flux:table>
+        <div x-data="{ q: '' }" class="space-y-2">
+            <flux:input x-model="q" placeholder="{{ __('app.search') }}" />
+            <flux:table>
+                <flux:table.columns>
+                    <flux:table.column>{{ __('app.torob_shop') }}</flux:table.column>
+                    <flux:table.column>{{ __('app.price') }}</flux:table.column>
+                </flux:table.columns>
+                <flux:table.rows>
+                    @foreach ($this->rule->last_offers as $offer)
+                        <flux:table.row
+                            wire:key="torob-offer-{{ $loop->index }}"
+                            x-show="q === '' || $el.innerText.toLowerCase().includes(q.toLowerCase())"
+                        >
+                            <flux:table.cell>{{ $offer['shop_name'] ?? '—' }}</flux:table.cell>
+                            <flux:table.cell>{{ isset($offer['price_rial']) ? number_format((int) $offer['price_rial']).' '.__('app.rial') : '—' }}</flux:table.cell>
+                        </flux:table.row>
+                    @endforeach
+                </flux:table.rows>
+            </flux:table>
+        </div>
     @endif
 
     @if (! empty($this->rule?->last_reference_prices))

@@ -39,4 +39,41 @@ class TorobProductMatcherTest extends TestCase
             'حافظه رم لپ تاپ اپیسر مدل Apacer 4GB DDR4 2666Mhz',
         ));
     }
+
+    public function test_used_listing_is_rejected_for_new_item(): void
+    {
+        $this->assertFalse(TorobProductMatcher::matches(
+            'G2030 TRAY INTEL CPU',
+            'پردازنده استوک Intel Pentium G2030 کارکرده',
+        ));
+    }
+
+    public function test_best_match_skips_ads_used_items_and_prefers_more_shops(): void
+    {
+        $match = TorobProductMatcher::bestMatch('G2030 TRAY INTEL CPU', [
+            [
+                'name1' => 'پردازنده کامپیوتر اینتل مدل Core i9-14900K',
+                'is_adv' => true,
+                'shop_text' => 'در ۷۰ فروشگاه',
+            ],
+            [
+                'name1' => 'پردازنده استوک Intel Pentium G2030',
+                'is_adv' => false,
+                'stock_status' => 'کارکرده',
+                'shop_text' => 'در ۸ فروشگاه',
+            ],
+            [
+                'name1' => 'پردازنده CPU Intel Pentium G2030 3.00 GHz',
+                'is_adv' => false,
+                'shop_text' => 'در مالینو',
+            ],
+            [
+                'name1' => 'پردازنده مرکزی اینتل مدل Pentium G2030 Tray',
+                'is_adv' => false,
+                'shop_text' => 'در ۱۲ فروشگاه',
+            ],
+        ]);
+
+        $this->assertSame('پردازنده مرکزی اینتل مدل Pentium G2030 Tray', $match['name1'] ?? null);
+    }
 }
