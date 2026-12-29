@@ -35,4 +35,14 @@ return [
         ],
     ],
 
+    'torob' => [
+        'challenge_cooldown_seconds' => (int) env('TOROB_CHALLENGE_COOLDOWN_SECONDS', 3600),
+        'request_timeout' => (int) env('TOROB_REQUEST_TIMEOUT', 20),
+        'node_binary' => env('TOROB_NODE_BINARY', 'node'),
+        'own_shop_names' => array_values(array_filter(array_map(
+            'trim',
+            explode(',', (string) env('TOROB_OWN_SHOP_NAMES', 'ستارگان,ستارگان رز جنوب,ستاره گان,setaregan'))
+        ))),
+    ],
+
 ];

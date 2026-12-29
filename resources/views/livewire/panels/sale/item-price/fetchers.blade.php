@@ -35,6 +35,12 @@
             @endif
         @endcanany
 
+        @can('sales_item_fetchers')
+            @if ($this->itemId)
+                <livewire:panels.sale.item-price.torob-pricing :itemId="$this->itemId" :key="'fetcher-torob-'.$this->itemId" />
+            @endif
+        @endcan
+
         <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
             <flux:field>
                 <flux:label>{{ __('app.fetcher') }}</flux:label>
