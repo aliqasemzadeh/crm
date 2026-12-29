@@ -32,7 +32,7 @@
             <flux:input wire:model="newChecklistTitle" :label="__('app.task.checklist_item_title')" />
 
             <div class="w-full">
-                <flux:button type="submit" variant="primary" color="teal" class="w-full">
+                <flux:button type="submit" variant="primary" color="orange" class="w-full">
                     {{ __('app.task.save') }}
                 </flux:button>
             </div>
@@ -48,7 +48,7 @@
             <flux:input wire:model="editingChecklistTitle" :label="__('app.task.checklist_item_title')" />
 
             <div class="w-full">
-                <flux:button type="submit" variant="primary" color="teal" class="w-full">
+                <flux:button type="submit" variant="primary" color="orange" class="w-full">
                     {{ __('app.task.save') }}
                 </flux:button>
             </div>

@@ -23,9 +23,7 @@
         </flux:tooltip>
     @endcan
     @can('sales_item_fetchers')
-        <flux:tooltip content="{{ __('app.fetcher_manage_item') }}">
-            <x-ui.action-fetchers tooltip="{{ __('app.fetcher_manage_item') }}" wire:click="$dispatch('panels.sale.item-price.fetchers.assign-data', { id: {{ (int) $fetcher->item_id }} })" />
-        </flux:tooltip>
+        <x-ui.action-fetchers tooltip="{{ __('app.fetcher_manage_item') }}" wire:click="$dispatch('panels.sale.item-price.fetchers.assign-data', { id: {{ (int) $fetcher->item_id }} })" />
     @endcan
     <flux:tooltip content="{{ __('app.fetcher_set_unit') }}">
         <flux:button size="xs" variant="primary" color="orange" icon="settings" icon:variant="outline" wire:click="editUnit({{ $fetcher->id }})" />

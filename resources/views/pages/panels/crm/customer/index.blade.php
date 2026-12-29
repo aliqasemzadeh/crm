@@ -75,7 +75,7 @@ return new #[Layout('layouts.panels.crm')] class extends Component
             </div>
             @can('crm_customer_create')
                 <flux:modal.trigger name="panels.crm.customer.create.modal">
-                    <flux:button variant="primary" color="teal" icon="users">{{ __('app.create_crm_customer') }}</flux:button>
+                    <flux:button variant="primary" color="teal" icon="plus">{{ __('app.create_crm_customer') }}</flux:button>
                 </flux:modal.trigger>
             @endcan
         </div>

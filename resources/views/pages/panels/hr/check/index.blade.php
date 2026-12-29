@@ -750,7 +750,7 @@ new #[Layout('layouts.panels.hr')] class extends Component
                                 <flux:table.cell class="whitespace-nowrap">{{ \Morilog\Jalali\Jalalian::fromCarbon($pdr->date)->format('Y/m/d') }}</flux:table.cell>
                                 <flux:table.cell>
                                     @if($pdr->hasAttachment())
-                                        <flux:button color="sky" size="xs" variant="primary" icon="eye" icon:variant="outline" wire:click="viewAttachment({{ $pdr->id }})">{{ __('app.view') }}</flux:button>
+                                        <x-ui.action-view wire:click="viewAttachment({{ $pdr->id }})" />
                                     @else
                                         <div class="flex flex-wrap items-center gap-1">
                                             <flux:badge color="red" size="sm">{{ __('app.hr_no_attachment') }}</flux:badge>
@@ -795,7 +795,7 @@ new #[Layout('layouts.panels.hr')] class extends Component
                                     @if($pr->requiresAttachment())
                                         <div class="flex flex-wrap items-center gap-1">
                                             @if($pr->hasAttachment())
-                                                <flux:button color="sky" size="xs" variant="primary" icon="eye" icon:variant="outline" wire:click="viewRecordAttachment({{ $pr->id }})">{{ __('app.view') }}</flux:button>
+                                                <x-ui.action-view wire:click="viewRecordAttachment({{ $pr->id }})" />
                                             @else
                                                 <flux:badge color="red" size="sm">{{ __('app.hr_no_attachment') }}</flux:badge>
                                                 <flux:tooltip content="{{ __('app.hr_record_upload_attachment') }}">
@@ -924,7 +924,7 @@ new #[Layout('layouts.panels.hr')] class extends Component
                                                 <flux:badge color="red" size="sm">{{ __('app.rejected') }}</flux:badge>
                                             @endif
                                             @if($day->day_record->hasAttachment())
-                                                <flux:button color="sky" size="xs" variant="primary" icon="eye" icon:variant="outline" wire:click="viewAttachment({{ $day->day_record->id }})">{{ __('app.view') }}</flux:button>
+                                                <x-ui.action-view wire:click="viewAttachment({{ $day->day_record->id }})" />
                                             @else
                                                 <flux:badge color="red" size="sm">{{ __('app.hr_no_attachment') }}</flux:badge>
                                                 @can('hr_check_days')

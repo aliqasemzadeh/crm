@@ -300,7 +300,9 @@ new #[Layout('layouts.panels.hr')] class extends Component
                                         @if($record->requiresAttachment())
                                             <div class="flex flex-wrap items-center gap-1">
                                                 @if($record->hasAttachment())
-                                                    <flux:button size="xs" variant="subtle" icon="paperclip" wire:click="downloadRecordAttachment({{ $record->id }})">{{ __('app.download') }}</flux:button>
+                                                    <flux:tooltip content="{{ __('app.download') }}">
+                                                        <flux:button size="xs" variant="primary" color="teal" icon="download" icon:variant="outline" wire:click="downloadRecordAttachment({{ $record->id }})" />
+                                                    </flux:tooltip>
                                                 @else
                                                     <flux:badge color="red" size="sm">{{ __('app.hr_no_attachment') }}</flux:badge>
                                                 @endif

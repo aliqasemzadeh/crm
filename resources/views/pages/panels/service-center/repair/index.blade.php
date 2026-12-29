@@ -148,7 +148,7 @@ new #[Layout('layouts.panels.service-center')] class extends Component {
                 </flux:button>
                 <flux:button
                     variant="primary"
-                    color="emerald"
+                    color="teal"
                     icon="plus"
                     wire:click="$dispatch('panels.service-center.repair.admission.open-manual')"
                 >

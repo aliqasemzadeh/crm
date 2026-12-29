@@ -89,12 +89,18 @@
             <flux:table.row :key="$customer->PartyId">
                 <flux:table.cell class="w-1 whitespace-nowrap">
                     <div class="flex items-center gap-2">
-                        <flux:button size="xs" variant="primary" color="sky"
-                                     wire:click="$dispatch('panels.accounting.party.addresses.assign-data', { PartyId: '{{ $customer->PartyId }}' })">{{ __('app.address') }}</flux:button>
-                        <flux:button size="xs" variant="primary" color="green"
-                                     wire:click="$dispatch('panels.accounting.party.invoices.assign-data', { PartyId: '{{ $customer->PartyId }}' })">{{ __('app.invoices') }}</flux:button>
-                        <flux:button size="xs" variant="primary" color="red"
-                                     wire:click="$dispatch('panels.accounting.party.phones.assign-data', { PartyId: '{{ $customer->PartyId }}' })">{{ __('app.phones') }}</flux:button>
+                        <flux:tooltip content="{{ __('app.address') }}">
+                            <flux:button size="xs" variant="primary" color="sky" icon="map-pin" icon:variant="outline"
+                                         wire:click="$dispatch('panels.accounting.party.addresses.assign-data', { PartyId: '{{ $customer->PartyId }}' })" />
+                        </flux:tooltip>
+                        <flux:tooltip content="{{ __('app.invoices') }}">
+                            <flux:button size="xs" variant="primary" color="sky" icon="file-text" icon:variant="outline"
+                                         wire:click="$dispatch('panels.accounting.party.invoices.assign-data', { PartyId: '{{ $customer->PartyId }}' })" />
+                        </flux:tooltip>
+                        <flux:tooltip content="{{ __('app.phones') }}">
+                            <flux:button size="xs" variant="primary" color="rose" icon="phone" icon:variant="outline"
+                                         wire:click="$dispatch('panels.accounting.party.phones.assign-data', { PartyId: '{{ $customer->PartyId }}' })" />
+                        </flux:tooltip>
                     </div>
                 </flux:table.cell>
                 <flux:table.cell class="whitespace-nowrap">

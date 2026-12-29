@@ -13,7 +13,7 @@
                     <flux:select.option value="finalized">{{ __('app.instruction_status.finalized') }}</flux:select.option>
                 </flux:select>
 
-                <flux:button wire:click="$dispatch('instruction-create-modal')" icon="plus" variant="primary">
+                <flux:button wire:click="$dispatch('instruction-create-modal')" icon="plus" variant="primary" color="teal">
                     {{ __('app.create_instruction') }}
                 </flux:button>
             </div>
@@ -81,7 +81,7 @@
                     <flux:icon.file-text class="mx-auto h-12 w-12 text-zinc-400" />
                     <flux:heading class="mt-4">{{ __('app.no_instructions_found') }}</flux:heading>
                     <div class="mt-6">
-                        <flux:button wire:click="$dispatch('instruction-create-modal')" icon="plus" variant="primary">
+                        <flux:button wire:click="$dispatch('instruction-create-modal')" icon="plus" variant="primary" color="teal">
                             {{ __('app.create_instruction') }}
                         </flux:button>
                     </div>

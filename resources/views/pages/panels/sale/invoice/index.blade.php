@@ -172,7 +172,7 @@ new #[Layout('layouts.panels.sale')] class extends Component
                     <flux:button
                         size="sm"
                         variant="primary"
-                        color="orange"
+                        color="teal"
                         icon="plus"
                         icon:variant="outline"
                         href="{{ route('panels.sale.invoice.create') }}"

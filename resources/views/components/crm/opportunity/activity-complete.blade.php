@@ -214,7 +214,7 @@ new class extends Component
             <flux:error name="followUpBody" />
         @endif
 
-        <flux:button type="submit" variant="primary" color="emerald" class="w-full">
+        <flux:button type="submit" variant="primary" color="orange" class="w-full">
             {{ __('app.save') }}
         </flux:button>
     </form>

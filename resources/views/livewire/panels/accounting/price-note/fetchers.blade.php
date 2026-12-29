@@ -7,7 +7,7 @@
         <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
             <flux:field>
                 <flux:label>{{ __('app.fetcher') }}</flux:label>
-                <flux:select wire:model="fetcher" placeholder="{{ __('app.select_fetcher') }}">
+                <flux:select wire:model="fetcher" placeholder="{{ __('app.select_fetcher') }}" searchable>
                     <flux:select.option></flux:select.option>
                     @foreach($supportedFetchers as $name => $class)
                         <flux:select.option :value="$name">{{ $name }}</flux:select.option>
@@ -23,7 +23,7 @@
             </flux:field>
 
             <div class="flex items-end">
-                <flux:button wire:click="add" variant="primary">{{ __('app.add_fetcher') }}</flux:button>
+                <flux:button wire:click="add" variant="primary" color="orange" class="w-full">{{ __('app.add_fetcher') }}</flux:button>
             </div>
         </div>
 
@@ -52,16 +52,13 @@
                         </flux:table.cell>
                         <flux:table.cell>
                             <div class="flex gap-2">
-                                <flux:button size="xs" href="{{ $itemFetcher->link }}" target="_blank" rel="nofollow noopener noreferrer">
-                                    <flux:icon.link class="w-4 h-4" />
-                                </flux:button>
-                                <flux:button size="xs" wire:click="run({{ $itemFetcher->id }})" variant="primary" color="green" wire:loading.attr="disabled">
-                                    <flux:icon.play class="w-4 h-4" />
-                                </flux:button>
-                                <flux:button size="xs" wire:click="delete({{ $itemFetcher->id }})" variant="danger" wire:confirm="{{ __('app.are_you_sure') }}">
-                                    <flux:icon.trash class="w-4 h-4" />
-                                </flux:button>
-
+                                <flux:tooltip content="{{ __('app.fetcher_open_source') }}">
+                                    <flux:button size="xs" variant="primary" color="zinc" icon="link" icon:variant="outline" href="{{ $itemFetcher->link }}" target="_blank" rel="nofollow noopener noreferrer" />
+                                </flux:tooltip>
+                                <flux:tooltip content="{{ __('app.fetcher_retry') }}">
+                                    <flux:button size="xs" variant="primary" color="green" icon="play" icon:variant="outline" wire:click="run({{ $itemFetcher->id }})" wire:loading.attr="disabled" />
+                                </flux:tooltip>
+                                <x-ui.action-delete wire:click="delete({{ $itemFetcher->id }})" />
                             </div>
                         </flux:table.cell>
                     </flux:table.row>

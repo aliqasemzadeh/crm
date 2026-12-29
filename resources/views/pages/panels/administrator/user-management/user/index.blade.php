@@ -104,7 +104,7 @@ new #[Layout('layouts.panels.administrator')] #[On('panels.administrator.user-ma
             </div>
             @can('administrator_user_management_create')
                 <flux:modal.trigger name="panels.administrator.user-management.user.create.modal">
-                    <flux:button variant="primary">{{ __('app.create_user') }}</flux:button>
+                    <flux:button variant="primary" color="teal" icon="plus">{{ __('app.create_user') }}</flux:button>
                 </flux:modal.trigger>
             @endcan
         </div>

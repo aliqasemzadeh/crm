@@ -541,8 +541,8 @@ new #[Layout('layouts::panels.warehouse')] class extends Component
                                             <flux:button
                                                 size="xs"
                                                 variant="primary"
-                                                color="orange"
-                                                icon="pencil"
+                                                color="fuchsia"
+                                                icon="globe"
                                                 icon:variant="outline"
                                                 type="button"
                                                 wire:click="openEditSiteModal({{ $item->ItemID }})"
@@ -552,8 +552,8 @@ new #[Layout('layouts::panels.warehouse')] class extends Component
                                             <flux:button
                                                 size="xs"
                                                 variant="primary"
-                                                color="teal"
-                                                icon="upload"
+                                                color="violet"
+                                                icon="image"
                                                 icon:variant="outline"
                                                 type="button"
                                                 wire:click="openUploadImageModal({{ $item->ItemID }})"

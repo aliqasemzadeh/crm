@@ -10,7 +10,7 @@
                 <flux:subheading size="lg" class="mb-6">{{ __('app.purchase_requests_description') }}</flux:subheading>
             </div>
             <flux:modal.trigger name="panels.workspace.purchase-request.create.modal">
-                <flux:button variant="primary">{{ __('app.create_purchase_request') }}</flux:button>
+                <flux:button variant="primary" color="teal" icon="plus">{{ __('app.create_purchase_request') }}</flux:button>
             </flux:modal.trigger>
         </div>
 
@@ -59,7 +59,7 @@
                         } }}">{{ __('app.status_' . strtolower($status)) }}</flux:badge>
                     </flux:table.cell>
                     <flux:table.cell class="whitespace-nowrap">
-                        <flux:button size="xs" variant="primary" wire:click="$dispatch('panels.workspace.purchase-request.view.show', { id: '{{ $request->id }}' })">{{ __('app.view') }}</flux:button>
+                        <x-ui.action-view wire:click="$dispatch('panels.workspace.purchase-request.view.show', { id: '{{ $request->id }}' })" />
                     </flux:table.cell>
                 </flux:table.row>
             @endforeach

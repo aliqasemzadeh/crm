@@ -17,7 +17,7 @@
                 @foreach($this->sales as $sale)
                     <flux:table.row>
                         <flux:table.cell>
-                            <flux:button size="xs" variant="primary" color="sky" wire:click="$dispatch('panels.accounting.invoice.view.assign-data', { InvoiceId: '{{ $sale->invoice->InvoiceId }}' })">{{ __('app.view') }}</flux:button>
+                            <x-ui.action-view wire:click="$dispatch('panels.accounting.invoice.view.assign-data', { InvoiceId: '{{ $sale->invoice->InvoiceId }}' })" />
                         </flux:table.cell>
                         <flux:table.cell>
                             {{ $sale->invoice->CustomerRealName }}

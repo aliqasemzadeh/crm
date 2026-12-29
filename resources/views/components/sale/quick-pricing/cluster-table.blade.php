@@ -197,7 +197,7 @@ new class extends Component
                 <flux:heading size="lg">{$title}</flux:heading>
             </div>
             <div class="flex flex-col items-center justify-center gap-3 py-10">
-                <flux:icon.loader-circle class="size-8 text-zinc-400" />
+                <flux:icon.loader-circle class="animate-spin size-8 text-zinc-400" />
                 <flux:text class="text-zinc-500">{$loading}</flux:text>
             </div>
         </flux:card>

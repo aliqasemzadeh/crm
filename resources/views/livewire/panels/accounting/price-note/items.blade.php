@@ -29,16 +29,26 @@
                             </flux:table.cell>
                             <flux:table.cell>
                                 @if($item->IranCode)
-                                    <flux:button size="xs" target="_blank" type="link" href="https://setaregan.co/Product/{{ $item->IranCode }}"  variant="filled" color="rose">{{ __('app.website') }}</flux:button>
-                                    <flux:button size="xs" variant="primary" wire:click="$dispatch('panels.accounting.price-note.edit-site.assign-data', { id: '{{ $item->ItemID }}' })">{{ __('app.website_edit') }}</flux:button>
+                                    <flux:tooltip content="{{ __('app.website') }}">
+                                        <flux:button size="xs" target="_blank" href="https://setaregan.co/Product/{{ $item->IranCode }}" variant="primary" color="rose" icon="external-link" icon:variant="outline" />
+                                    </flux:tooltip>
+                                    <flux:tooltip content="{{ __('app.website_edit') }}">
+                                        <flux:button size="xs" variant="primary" color="fuchsia" icon="globe" icon:variant="outline" wire:click="$dispatch('panels.accounting.price-note.edit-site.assign-data', { id: '{{ $item->ItemID }}' })" />
+                                    </flux:tooltip>
                                 @else
-                                    <flux:button size="xs" variant="danger" wire:click="$dispatch('panels.accounting.price-note.edit-site.assign-data', { id: '{{ $item->ItemID }}' })">{{ __('app.irancode_not_set') }}</flux:button>
+                                    <flux:tooltip content="{{ __('app.irancode_not_set') }}">
+                                        <flux:button size="xs" variant="primary" color="fuchsia" icon="globe" icon:variant="outline" wire:click="$dispatch('panels.accounting.price-note.edit-site.assign-data', { id: '{{ $item->ItemID }}' })" />
+                                    </flux:tooltip>
                                 @endif
                                     @can('accounting_price_note_fetchers')
-                                    <flux:button size="xs" variant="primary" color="yellow" wire:click="$dispatch('panels.accounting.price-note.fetchers.assign-data', { id: '{{ $item->ItemID }}' })">{{ __('app.get_price') }}</flux:button>
+                                    <x-ui.action-fetchers wire:click="$dispatch('panels.accounting.price-note.fetchers.assign-data', { id: '{{ $item->ItemID }}' })" />
                                     @endcan
-                                        <flux:button size="xs" variant="primary" color="sky" wire:click="$dispatch('panels.accounting.grouping.item.invoice.assign-data', { id: '{{ $item->ItemID }}' })">{{ __('app.invoices') }}</flux:button>
-                                <flux:button size="xs" variant="primary" color="green" wire:click="$dispatch('panels.accounting.grouping.item.receipt.assign-data', { id: '{{ $item->ItemID }}' })">{{ __('app.receipts') }}</flux:button>
+                                        <flux:tooltip content="{{ __('app.invoices') }}">
+                                            <flux:button size="xs" variant="primary" color="sky" icon="file-text" icon:variant="outline" wire:click="$dispatch('panels.accounting.grouping.item.invoice.assign-data', { id: '{{ $item->ItemID }}' })" />
+                                        </flux:tooltip>
+                                <flux:tooltip content="{{ __('app.receipts') }}">
+                                    <flux:button size="xs" variant="primary" color="green" icon="clipboard-list" icon:variant="outline" wire:click="$dispatch('panels.accounting.grouping.item.receipt.assign-data', { id: '{{ $item->ItemID }}' })" />
+                                </flux:tooltip>
                             </flux:table.cell>
                             <flux:table.cell>
                                 <div class="flex flex-wrap items-center gap-2">

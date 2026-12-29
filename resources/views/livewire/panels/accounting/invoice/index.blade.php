@@ -19,7 +19,7 @@
                     <flux:button
                         size="sm"
                         variant="primary"
-                        color="orange"
+                        color="teal"
                         icon="plus"
                         icon:variant="outline"
                         href="{{ route('panels.accounting.invoice.create') }}"

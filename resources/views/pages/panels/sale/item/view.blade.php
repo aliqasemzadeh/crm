@@ -512,10 +512,10 @@ new #[Layout('layouts.panels.sale')] class extends Component
                 <flux:heading size="lg" class="text-base sm:text-lg">{{ __('app.fetchers') }}</flux:heading>
                 <flux:tooltip content="{{ __('app.get_price') }}">
                     <flux:button
-                        size="sm"
+                        size="xs"
                         variant="primary"
                         color="yellow"
-                        icon="chart-candlestick"
+                        icon="list"
                         icon:variant="outline"
                         wire:click="$dispatch('panels.sale.item-price.fetchers.assign-data', { id: {{ $item->ItemID }} })"
                     />

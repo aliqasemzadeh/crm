@@ -334,7 +334,7 @@ new #[Layout('layouts.panels.accounting')] class extends Component
                         size="xs"
                         variant="primary"
                         color="yellow"
-                        icon="chart-candlestick"
+                        icon="list"
                         icon:variant="outline"
                         wire:click="$dispatch('panels.accounting.price-note.fetchers.assign-data', { id: {{ $item->ItemID }} })"
                     />

@@ -17,7 +17,7 @@
                     <flux:select.option value="rejected">{{ __('app.rejected') }}</flux:select.option>
                 </flux:select>
 
-                <flux:button href="{{ route('panels.workspace.task.create') }}" icon="plus" variant="primary" wire:navigate>
+                <flux:button href="{{ route('panels.workspace.task.create') }}" icon="plus" variant="primary" color="teal" wire:navigate>
                     {{ __('app.task.create') }}
                 </flux:button>
             </div>
@@ -69,7 +69,7 @@
                     <flux:icon.clipboard-list class="mx-auto h-12 w-12 text-zinc-400" />
                     <flux:heading class="mt-4">{{ __('app.task.no_tasks') }}</flux:heading>
                     <div class="mt-6">
-                        <flux:button href="{{ route('panels.workspace.task.create') }}" icon="plus" variant="primary" wire:navigate>
+                        <flux:button href="{{ route('panels.workspace.task.create') }}" icon="plus" variant="primary" color="teal" wire:navigate>
                             {{ __('app.task.create') }}
                         </flux:button>
                     </div>

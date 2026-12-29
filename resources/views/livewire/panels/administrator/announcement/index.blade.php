@@ -10,7 +10,7 @@
             </div>
             @can('administrator_announcement_create')
                 <flux:modal.trigger name="panels.administrator.announcement.create.modal">
-                    <flux:button variant="primary">{{ __('app.create_announcement') }}</flux:button>
+                    <flux:button variant="primary" color="teal" icon="plus">{{ __('app.create_announcement') }}</flux:button>
                 </flux:modal.trigger>
             @endcan
         </div>
@@ -83,14 +83,16 @@
                     </flux:table.cell>
                     <flux:table.cell class="whitespace-nowrap">
                         @can('administrator_announcement_edit')
-                            <flux:button size="xs" variant="primary" wire:click="$dispatch('panels.administrator.announcement.edit.assign-data', { id: '{{ $announcement->id }}' })">{{ __('app.edit') }}</flux:button>
+                            <x-ui.action-edit wire:click="$dispatch('panels.administrator.announcement.edit.assign-data', { id: '{{ $announcement->id }}' })" />
                         @endcan
                         @can('administrator_announcement_users')
-                            <flux:button size="xs" variant="primary" color="orange" wire:click="$dispatch('panels.administrator.announcement.users.assign-data', { id: '{{ $announcement->id }}' })">{{ __('app.viewed_users') }}</flux:button>
+                            <flux:tooltip content="{{ __('app.viewed_users') }}">
+                                <flux:button size="xs" variant="primary" color="sky" icon="users" icon:variant="outline" wire:click="$dispatch('panels.administrator.announcement.users.assign-data', { id: '{{ $announcement->id }}' })" />
+                            </flux:tooltip>
                         @endcan
                         @can('administrator_announcement_delete')
                              <flux:modal.trigger name="delete-announcement-{{ $announcement->id }}">
-                                <flux:button size="xs" variant="danger">{{ __('app.delete') }}</flux:button>
+                                <flux:button size="xs" variant="primary" color="red" icon="trash" icon:variant="outline" />
                              </flux:modal.trigger>
                              <flux:modal name="delete-announcement-{{ $announcement->id }}" class="min-w-[22rem]">
                                 <form wire:submit="delete({{ $announcement->id }})" class="space-y-6">

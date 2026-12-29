@@ -69,17 +69,23 @@
                                 </flux:tooltip>
                             @endcan
                             @if($item->IranCode)
-                                <flux:button size="xs" target="_blank" type="link" href="https://setaregan.co/Product/{{ $item->IranCode }}" variant="filled" color="rose">{{ __('app.website') }}</flux:button>
+                                <flux:tooltip content="{{ __('app.website') }}">
+                                    <flux:button size="xs" target="_blank" href="https://setaregan.co/Product/{{ $item->IranCode }}" variant="primary" color="rose" icon="external-link" icon:variant="outline" />
+                                </flux:tooltip>
                                 @can('sales_item_site_edit')
-                                    <flux:button size="xs" variant="primary" wire:click="$dispatch('panels.sale.item-price.edit-site.assign-data', { id: '{{ $item->ItemID }}' })">{{ __('app.website_edit') }}</flux:button>
+                                    <flux:tooltip content="{{ __('app.website_edit') }}">
+                                        <flux:button size="xs" variant="primary" color="fuchsia" icon="globe" icon:variant="outline" wire:click="$dispatch('panels.sale.item-price.edit-site.assign-data', { id: '{{ $item->ItemID }}' })" />
+                                    </flux:tooltip>
                                 @endcan
                             @else
                                 @can('sales_item_site_edit')
-                                    <flux:button size="xs" variant="danger" wire:click="$dispatch('panels.sale.item-price.edit-site.assign-data', { id: '{{ $item->ItemID }}' })">{{ __('app.irancode_not_set') }}</flux:button>
+                                    <flux:tooltip content="{{ __('app.irancode_not_set') }}">
+                                        <flux:button size="xs" variant="primary" color="fuchsia" icon="globe" icon:variant="outline" wire:click="$dispatch('panels.sale.item-price.edit-site.assign-data', { id: '{{ $item->ItemID }}' })" />
+                                    </flux:tooltip>
                                 @endcan
                             @endif
                             @can('sales_item_fetchers')
-                                <flux:button size="xs" variant="primary" color="yellow" wire:click="$dispatch('panels.sale.item-price.fetchers.assign-data', { id: '{{ $item->ItemID }}' })">{{ __('app.get_price') }}</flux:button>
+                                <x-ui.action-fetchers wire:click="$dispatch('panels.sale.item-price.fetchers.assign-data', { id: '{{ $item->ItemID }}' })" />
                             @endcan
                             <flux:tooltip content="{{ __('app.item_details') }}">
                                 <flux:button size="xs" variant="primary" color="sky" icon="eye" icon:variant="outline" href="{{ route('panels.sale.item.view', $item->ItemID) }}" wire:navigate />

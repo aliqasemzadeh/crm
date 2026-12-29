@@ -640,9 +640,7 @@ new #[Layout('layouts.panels.sale')] class extends Component
                                     </flux:tooltip>
                                 @endcan
                                 @can('sales_item_fetchers')
-                                    <flux:tooltip content="{{ __('app.fetchers') }}">
-                                        <x-ui.action-fetchers tooltip="{{ __('app.fetchers') }}" wire:click="$dispatch('panels.sale.item-price.fetchers.assign-data', { id: '{{ $item->ItemID }}' })" />
-                                    </flux:tooltip>
+                                    <x-ui.action-fetchers tooltip="{{ __('app.fetchers') }}" wire:click="$dispatch('panels.sale.item-price.fetchers.assign-data', { id: '{{ $item->ItemID }}' })" />
                                 @endcan
                                 @if ($siteCodeFilter === 'exceptions')
                                     @can('sales_item_site_edit')

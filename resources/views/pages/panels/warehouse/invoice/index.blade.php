@@ -90,7 +90,7 @@ new #[Layout('layouts::panels.warehouse')] class extends Component
             </div>
             @can('warehouse_inventory_delivery_create')
                 <flux:modal.trigger name="panels.warehouse.inventory-delivery.create.modal">
-                    <flux:button variant="primary" color="teal" icon="truck">{{ __('app.create_warehouse_delivery') }}</flux:button>
+                    <flux:button variant="primary" color="teal" icon="plus">{{ __('app.create_warehouse_delivery') }}</flux:button>
                 </flux:modal.trigger>
             @endcan
         </div>
