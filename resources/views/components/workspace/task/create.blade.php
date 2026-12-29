@@ -63,7 +63,7 @@
     @endif
 
     <div class="flex gap-2">
-        <flux:button type="submit" variant="primary" color="teal">{{ $saveLabel }}</flux:button>
+        <flux:button type="submit" variant="primary" color="orange" class="w-full">{{ $saveLabel }}</flux:button>
 
         @if($showCancel)
             <flux:button href="{{ $cancelRoute }}" variant="ghost" wire:navigate>{{ $cancelLabel }}</flux:button>

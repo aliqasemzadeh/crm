@@ -267,7 +267,7 @@ new class extends Component
                 <flux:field><flux:label>{{ __('app.device_description') }}</flux:label><flux:textarea wire:model="device_description" rows="3" size="sm" /><flux:error name="device_description" /></flux:field>
             </div>
             <flux:field><flux:label>{{ __('app.admission_description_label') }}</flux:label><flux:textarea wire:model="admission_description" rows="3" size="sm" /><flux:error name="admission_description" /></flux:field>
-            <flux:button type="submit" class="w-full" variant="primary">{{ __('app.admission') }}</flux:button>
+            <flux:button type="submit" class="w-full" variant="primary" color="orange">{{ __('app.admission') }}</flux:button>
         </form>
     </div>
 </flux:modal>

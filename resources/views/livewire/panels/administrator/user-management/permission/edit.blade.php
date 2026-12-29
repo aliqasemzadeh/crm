@@ -21,7 +21,7 @@
                     <flux:error name="guard_name" />
                 </flux:field>
             </div>
-            <flux:button type="submit" class="w-full" variant="primary">
+            <flux:button type="submit" class="w-full" variant="primary" color="orange">
                 {{ __('common.update') }}
             </flux:button>
         </form>

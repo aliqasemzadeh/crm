@@ -72,7 +72,7 @@ new #[Layout('layouts.panels.administrator')] class extends Component
             </div>
             @can('administrator_calender_create')
                 <flux:modal.trigger name="panels.administrator.calender.create.modal">
-                    <flux:button variant="primary" color="teal" icon="calendar">{{ __('app.create_calender_day') }}</flux:button>
+                    <flux:button variant="primary" color="teal" icon="plus">{{ __('app.create_calender_day') }}</flux:button>
                 </flux:modal.trigger>
             @endcan
         </div>

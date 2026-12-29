@@ -180,7 +180,7 @@ return new #[Layout('layouts.panels.sale')] class extends Component
                 <flux:button
                     variant="primary"
                     color="teal"
-                    icon="layers"
+                    icon="plus"
                     href="{{ route('panels.sale.item-cluster.create') }}"
                     wire:navigate
                 >

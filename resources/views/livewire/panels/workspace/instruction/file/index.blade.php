@@ -14,7 +14,7 @@
                     <form wire:submit="uploadFiles" class="space-y-4">
                         <flux:input type="file" wire:model="files" multiple label="{{ __('app.select_files') }}" />
                         <flux:input wire:model="file_description" label="{{ __('app.file_description') }}" />
-                        <flux:button type="submit" variant="primary" class="w-full" wire:loading.attr="disabled">
+                        <flux:button type="submit" variant="primary" color="orange" class="w-full" wire:loading.attr="disabled">
                             <span wire:loading.remove>{{ __('app.upload') }}</span>
                             <span wire:loading>{{ __('app.uploading') }}</span>
                         </flux:button>

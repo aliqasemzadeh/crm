@@ -56,7 +56,7 @@
             <flux:modal.close>
                 <flux:button variant="ghost">{{ __('app.logout.cancel') }}</flux:button>
             </flux:modal.close>
-            <flux:button type="submit" variant="primary" class="ms-3">{{ __('app.update') }}</flux:button>
+            <flux:button type="submit" variant="primary" color="orange" class="w-full">{{ __('app.update') }}</flux:button>
         </div>
     </form>
 </flux:modal>

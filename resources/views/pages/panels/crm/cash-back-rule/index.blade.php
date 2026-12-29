@@ -67,7 +67,7 @@ return new #[Layout('layouts.panels.crm')] class extends Component
             </div>
             @can('crm_cash_back_rule_create')
                 <flux:modal.trigger name="panels.crm.cash-back-rule.create.modal">
-                    <flux:button variant="primary" color="teal" icon="badge-percent">{{ __('app.create_cash_back_rule') }}</flux:button>
+                    <flux:button variant="primary" color="teal" icon="plus">{{ __('app.create_cash_back_rule') }}</flux:button>
                 </flux:modal.trigger>
             @endcan
         </div>

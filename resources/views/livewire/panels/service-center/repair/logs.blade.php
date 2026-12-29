@@ -32,7 +32,7 @@
                     <flux:error name="description" />
                 </flux:field>
 
-                <flux:button type="submit" variant="primary" class="w-full">
+                <flux:button type="submit" variant="primary" color="orange" class="w-full">
                     {{ __('app.add_log') }}
                 </flux:button>
             </form>

@@ -45,7 +45,7 @@ new #[Layout('layouts.panels.user')] class extends Component
         <div class="flex">
             <flux:spacer />
 
-            <flux:button type="submit" variant="primary">{{ __('app.save') }}</flux:button>
+            <flux:button type="submit" variant="primary" color="orange" class="w-full">{{ __('app.save') }}</flux:button>
         </div>
     </form>
 </div>

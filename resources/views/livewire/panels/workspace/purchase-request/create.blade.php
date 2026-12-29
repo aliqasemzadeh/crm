@@ -36,7 +36,7 @@
                 <flux:error name="description" />
             </flux:field>
 
-            <flux:button type="submit" class="w-full" variant="primary">
+            <flux:button type="submit" class="w-full" variant="primary" color="orange">
                 {{ __('app.create') }}
             </flux:button>
         </form>

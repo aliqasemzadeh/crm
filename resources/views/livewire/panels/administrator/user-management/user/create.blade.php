@@ -48,7 +48,7 @@
                     <flux:error name="requires_local_network" />
                 </flux:field>
 
-                <flux:button type="submit" class="w-full" variant="primary">
+                <flux:button type="submit" class="w-full" variant="primary" color="orange">
                     {{ __('app.create') }}
                 </flux:button>
             </form>

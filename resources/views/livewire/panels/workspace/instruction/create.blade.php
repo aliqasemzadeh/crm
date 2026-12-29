@@ -15,7 +15,7 @@
             </flux:select>
 
             <div class="flex gap-2">
-                <flux:button type="submit" variant="primary">{{ __('app.save') }}</flux:button>
+                <flux:button type="submit" variant="primary" color="orange" class="w-full">{{ __('app.save') }}</flux:button>
                 <flux:modal.close>
                     <flux:button variant="ghost">{{ __('app.cancel') }}</flux:button>
                 </flux:modal.close>

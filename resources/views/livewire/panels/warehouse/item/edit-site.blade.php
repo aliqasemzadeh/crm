@@ -11,7 +11,7 @@
                     <flux:error name="iran_code" />
                 </flux:field>
             </div>
-            <flux:button type="submit" class="w-full" variant="primary">
+            <flux:button type="submit" class="w-full" variant="primary" color="orange">
                 {{ __('app.update') }}
             </flux:button>
         </form>
