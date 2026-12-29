@@ -127,9 +127,7 @@
                                 <flux:tooltip content="{{ __('app.fetcher_retry') }}">
                                     <flux:button size="xs" variant="primary" color="green" icon="play" icon:variant="outline" wire:click="run({{ $itemFetcher->id }})" wire:loading.attr="disabled" />
                                 </flux:tooltip>
-                                <flux:tooltip content="{{ __('app.delete') }}">
-                                    <flux:button size="xs" variant="primary" color="red" icon="trash" icon:variant="outline" wire:click="delete({{ $itemFetcher->id }})" wire:confirm="{{ __('app.are_you_sure') }}" />
-                                </flux:tooltip>
+                                <x-ui.action-delete wire:click="delete({{ $itemFetcher->id }})" />
                             </div>
                         </flux:table.cell>
                     </flux:table.row>

@@ -174,7 +174,7 @@ new #[Layout('layouts.panels.hr')] class extends Component
             <div class="flex-1">
                 <x-jalali-date-range wire:model.start="dateStart" wire:model.end="dateEnd" />
             </div>
-            <flux:button variant="primary" color="sky" icon="file-down" href="{{ $this->pdfUrl() }}">
+            <flux:button variant="primary" color="sky" icon="file-down" icon:variant="outline" href="{{ $this->pdfUrl() }}">
                 {{ __('app.hr_monthly_pdf') }}
             </flux:button>
         </div>

@@ -94,7 +94,7 @@ new #[Layout('layouts.panels.administrator')] class extends Component
                     </div>
                 </div>
 
-                <flux:button type="submit" variant="primary" color="orange" icon="save" class="w-full">
+                <flux:button type="submit" variant="primary" color="orange" class="w-full">
                     {{ __('app.save') }}
                 </flux:button>
             </form>

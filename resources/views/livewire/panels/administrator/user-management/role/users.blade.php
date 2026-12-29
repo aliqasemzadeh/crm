@@ -19,7 +19,7 @@
                             </div>
                             <div class="inline-flex items-center text-base font-semibold text-gray-900 dark:text-white">
                                 @can('administrator_user_management_role_users')
-                                    <flux:button  wire:confirm="{{ __('app.are_you_sure') }}" wire:click="revoke('{{ $user->id  }}', '{{ $role->name }}')"><flux:icon.trash /></flux:button>
+                                    <x-ui.action-delete wire:click="revoke('{{ $user->id  }}', '{{ $role->name }}')" />
                                 @endcan
                             </div>
                         </div>

@@ -59,14 +59,7 @@
                         <flux:text class="font-medium">{{ $log->description }}</flux:text>
                         <div class="mt-1 flex items-center justify-between gap-2 text-sm text-zinc-500">
                             <span>{{ $log->user?->name ?: '-' }} • {{ $this->formatDate($log->created_at) }}</span>
-                            <flux:button
-                                size="xs"
-                                variant="danger"
-                                wire:click="deleteLog({{ $log->id }})"
-                                wire:confirm="{{ __('app.are_you_sure') }}"
-                            >
-                                {{ __('app.delete') }}
-                            </flux:button>
+                            <x-ui.action-delete wire:click="deleteLog({{ $log->id }})" />
                         </div>
                     </div>
                 @empty

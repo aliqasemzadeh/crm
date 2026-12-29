@@ -462,7 +462,7 @@
                     <flux:button type="button" variant="ghost" href="{{ route($invoiceRoutePrefix.'.index') }}" wire:navigate icon="arrow-right">
                         {{ __('app.back') }}
                     </flux:button>
-                    <flux:button type="button" variant="primary" color="sky" icon="eye" x-on:click="preparePreview()">
+                    <flux:button type="button" variant="primary" color="sky" icon="eye" icon:variant="outline" x-on:click="preparePreview()">
                         {{ __('app.preview') }}
                     </flux:button>
                     <flux:button type="submit" variant="primary" color="orange" class="w-full" wire:loading.attr="disabled" wire:target="save,commitClientRows">

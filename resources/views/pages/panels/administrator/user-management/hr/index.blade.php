@@ -360,7 +360,7 @@ new #[Layout('layouts.panels.administrator')] class extends Component
         @if($this->dailyReport->isNotEmpty())
             <div class="mb-4 flex justify-end">
                 @if($this->pdfUrl())
-                    <flux:button variant="primary" color="sky" icon="file-down" href="{{ $this->pdfUrl() }}">
+                    <flux:button variant="primary" color="sky" icon="file-down" icon:variant="outline" href="{{ $this->pdfUrl() }}">
                         {{ __('app.hr_monthly_pdf') }}
                     </flux:button>
                 @endif

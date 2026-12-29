@@ -177,25 +177,27 @@ new #[Layout('layouts.panels.accounting')] class extends Component
                     @endcan
                 @endif
                 @can('accounting_invoice_edit')
+                    <flux:tooltip content="{{ __('app.edit') }}">
+                        <flux:button
+                            variant="primary"
+                            color="orange"
+                            icon="pencil"
+                            icon:variant="outline"
+                            href="{{ route('panels.accounting.invoice.edit', $invoice->InvoiceId) }}"
+                            wire:navigate
+                        />
+                    </flux:tooltip>
+                @endcan
+                <flux:tooltip content="{{ __('app.print') }}">
                     <flux:button
                         variant="primary"
-                        color="orange"
-                        icon="pencil"
-                        href="{{ route('panels.accounting.invoice.edit', $invoice->InvoiceId) }}"
+                        color="zinc"
+                        icon="printer"
+                        icon:variant="outline"
+                        href="{{ route('panels.accounting.invoice.print', $invoice->InvoiceId) }}"
                         wire:navigate
-                    >
-                        {{ __('app.edit') }}
-                    </flux:button>
-                @endcan
-                <flux:button
-                    variant="primary"
-                    color="sky"
-                    icon="printer"
-                    href="{{ route('panels.accounting.invoice.print', $invoice->InvoiceId) }}"
-                    wire:navigate
-                >
-                    {{ __('app.print') }}
-                </flux:button>
+                    />
+                </flux:tooltip>
                 <flux:button variant="ghost" href="{{ route('panels.accounting.invoice.index') }}" wire:navigate icon="arrow-right">
                     {{ __('app.back') }}
                 </flux:button>

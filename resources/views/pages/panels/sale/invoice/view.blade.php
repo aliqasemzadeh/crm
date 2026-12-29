@@ -79,25 +79,27 @@ new #[Layout('layouts.panels.sale')] class extends Component
                     </flux:button>
                 @endcan
                 @can('sales_invoice_edit')
+                    <flux:tooltip content="{{ __('app.edit') }}">
+                        <flux:button
+                            variant="primary"
+                            color="orange"
+                            icon="pencil"
+                            icon:variant="outline"
+                            href="{{ route('panels.sale.invoice.edit', $invoice->InvoiceId) }}"
+                            wire:navigate
+                        />
+                    </flux:tooltip>
+                @endcan
+                <flux:tooltip content="{{ __('app.print') }}">
                     <flux:button
                         variant="primary"
-                        color="orange"
-                        icon="pencil"
-                        href="{{ route('panels.sale.invoice.edit', $invoice->InvoiceId) }}"
+                        color="zinc"
+                        icon="printer"
+                        icon:variant="outline"
+                        href="{{ route('panels.sale.invoice.print', $invoice->InvoiceId) }}"
                         wire:navigate
-                    >
-                        {{ __('app.edit') }}
-                    </flux:button>
-                @endcan
-                <flux:button
-                    variant="primary"
-                    color="sky"
-                    icon="printer"
-                    href="{{ route('panels.sale.invoice.print', $invoice->InvoiceId) }}"
-                    wire:navigate
-                >
-                    {{ __('app.print') }}
-                </flux:button>
+                    />
+                </flux:tooltip>
                 <flux:button variant="ghost" href="{{ route('panels.sale.invoice.index') }}" wire:navigate icon="arrow-right">
                     {{ __('app.back') }}
                 </flux:button>

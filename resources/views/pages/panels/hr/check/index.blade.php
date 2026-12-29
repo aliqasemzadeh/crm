@@ -762,15 +762,19 @@ new #[Layout('layouts.panels.hr')] class extends Component
                                 </flux:table.cell>
                                 <flux:table.cell class="text-end whitespace-nowrap">
                                     @if($pdr->hasAttachment())
-                                        <flux:button size="xs" variant="primary" color="green" icon="check" wire:click="approveDayRecord({{ $pdr->id }})" wire:confirm="{{ __('app.hr_day_record_approve_confirm') }}" />
+                                        <flux:tooltip content="{{ __('app.approve') }}">
+                                            <flux:button size="xs" variant="primary" color="green" icon="check" icon:variant="outline" wire:click="approveDayRecord({{ $pdr->id }})" wire:confirm="{{ __('app.hr_day_record_approve_confirm') }}" />
+                                        </flux:tooltip>
                                     @else
                                         <flux:tooltip content="{{ __('app.hr_day_record_attach_before_approval') }}">
-                                            <flux:button size="xs" variant="primary" color="green" icon="check" wire:click="approveDayRecord({{ $pdr->id }})" />
+                                            <flux:button size="xs" variant="primary" color="green" icon="check" icon:variant="outline" wire:click="approveDayRecord({{ $pdr->id }})" />
                                         </flux:tooltip>
                                     @endif
-                                    <flux:button size="xs" variant="primary" color="red" icon="x" wire:click="rejectDayRecord({{ $pdr->id }})" wire:confirm="{{ __('app.are_you_sure') }}" />
+                                    <flux:tooltip content="{{ __('app.reject') }}">
+                                        <flux:button size="xs" variant="primary" color="red" icon="x" icon:variant="outline" wire:click="rejectDayRecord({{ $pdr->id }})" wire:confirm="{{ __('app.are_you_sure') }}" />
+                                    </flux:tooltip>
                                     <flux:tooltip content="{{ __('app.hr_view_user_attendance') }}">
-                                        <flux:button size="xs" variant="subtle" icon="user-search" wire:click="$set('userId', {{ $pdr->user_id }})" />
+                                        <flux:button size="xs" variant="primary" color="sky" icon="user-search" icon:variant="outline" wire:click="$set('userId', {{ $pdr->user_id }})" />
                                     </flux:tooltip>
                                 </flux:table.cell>
                             </flux:table.row>
@@ -810,14 +814,18 @@ new #[Layout('layouts.panels.hr')] class extends Component
                                 <flux:table.cell class="text-end whitespace-nowrap">
                                     @if($pr->requiresAttachment() && ! $pr->hasAttachment())
                                         <flux:tooltip content="{{ __('app.hr_record_attach_before_approval') }}">
-                                            <flux:button size="xs" variant="primary" color="green" icon="check" wire:click="approveRecord({{ $pr->id }})" />
+                                            <flux:button size="xs" variant="primary" color="green" icon="check" icon:variant="outline" wire:click="approveRecord({{ $pr->id }})" />
                                         </flux:tooltip>
                                     @else
-                                        <flux:button size="xs" variant="primary" color="green" icon="check" wire:click="approveRecord({{ $pr->id }})" />
+                                        <flux:tooltip content="{{ __('app.approve') }}">
+                                            <flux:button size="xs" variant="primary" color="green" icon="check" icon:variant="outline" wire:click="approveRecord({{ $pr->id }})" />
+                                        </flux:tooltip>
                                     @endif
-                                    <flux:button size="xs" variant="primary" color="red" icon="x" wire:click="rejectRecord({{ $pr->id }})" wire:confirm="{{ __('app.are_you_sure') }}" />
+                                    <flux:tooltip content="{{ __('app.reject') }}">
+                                        <flux:button size="xs" variant="primary" color="red" icon="x" icon:variant="outline" wire:click="rejectRecord({{ $pr->id }})" wire:confirm="{{ __('app.are_you_sure') }}" />
+                                    </flux:tooltip>
                                     <flux:tooltip content="{{ __('app.hr_view_user_attendance') }}">
-                                        <flux:button size="xs" variant="subtle" icon="user-search" wire:click="$set('userId', {{ $pr->user_id }})" />
+                                        <flux:button size="xs" variant="primary" color="sky" icon="user-search" icon:variant="outline" wire:click="$set('userId', {{ $pr->user_id }})" />
                                     </flux:tooltip>
                                     @can('hr_check_record_delete')
                                         <flux:tooltip content="{{ __('app.delete') }}">
@@ -837,7 +845,7 @@ new #[Layout('layouts.panels.hr')] class extends Component
         @if($this->dailyReport->isNotEmpty())
             <div class="mb-4 flex justify-end">
                 @if($this->pdfUrl())
-                    <flux:button variant="primary" color="sky" icon="file-down" href="{{ $this->pdfUrl() }}">
+                    <flux:button variant="primary" color="sky" icon="file-down" icon:variant="outline" href="{{ $this->pdfUrl() }}">
                         {{ __('app.hr_monthly_pdf') }}
                     </flux:button>
                 @endif
@@ -1033,12 +1041,16 @@ new #[Layout('layouts.panels.hr')] class extends Component
                                             @can('hr_check_days')
                                                 @if($record->requiresAttachment() && ! $record->hasAttachment())
                                                     <flux:tooltip content="{{ __('app.hr_record_attach_before_approval') }}">
-                                                        <flux:button size="xs" variant="primary" color="green" icon="check" wire:click="approveRecord({{ $record->id }})" />
+                                                        <flux:button size="xs" variant="primary" color="green" icon="check" icon:variant="outline" wire:click="approveRecord({{ $record->id }})" />
                                                     </flux:tooltip>
                                                 @else
-                                                    <flux:button size="xs" variant="primary" color="green" icon="check" wire:click="approveRecord({{ $record->id }})" />
+                                                    <flux:tooltip content="{{ __('app.approve') }}">
+                                                        <flux:button size="xs" variant="primary" color="green" icon="check" icon:variant="outline" wire:click="approveRecord({{ $record->id }})" />
+                                                    </flux:tooltip>
                                                 @endif
-                                                <flux:button size="xs" variant="primary" color="red" icon="x" wire:click="rejectRecord({{ $record->id }})" wire:confirm="{{ __('app.are_you_sure') }}" />
+                                                <flux:tooltip content="{{ __('app.reject') }}">
+                                                    <flux:button size="xs" variant="primary" color="red" icon="x" icon:variant="outline" wire:click="rejectRecord({{ $record->id }})" wire:confirm="{{ __('app.are_you_sure') }}" />
+                                                </flux:tooltip>
                                             @endcan
                                         @endif
                                         @can('hr_check_record_delete')

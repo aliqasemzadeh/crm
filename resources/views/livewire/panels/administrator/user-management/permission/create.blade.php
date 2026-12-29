@@ -21,9 +21,9 @@
                     <flux:error name="guard_name" />
                 </flux:field>
             </div>
-            <button type="submit" class="btn-default btn-indigo w-full">
+            <flux:button type="submit" class="w-full" variant="primary" color="orange">
                 {{ __('app.create') }}
-            </button>
+            </flux:button>
         </form>
     </div>
 </flux:modal>

@@ -91,14 +91,16 @@ new #[Layout('layouts.panels.sale')] class extends Component
             </div>
 
             <div class="flex items-center gap-2">
-                <flux:button
-                    variant="ghost"
-                    href="{{ route('panels.sale.invoice.print', $invoice->InvoiceId) }}"
-                    wire:navigate
-                    icon="printer"
-                >
-                    {{ __('app.print') }}
-                </flux:button>
+                <flux:tooltip content="{{ __('app.print') }}">
+                    <flux:button
+                        variant="primary"
+                        color="zinc"
+                        icon="printer"
+                        icon:variant="outline"
+                        href="{{ route('panels.sale.invoice.print', $invoice->InvoiceId) }}"
+                        wire:navigate
+                    />
+                </flux:tooltip>
                 <flux:button variant="ghost" href="{{ route('panels.sale.invoice.index') }}" wire:navigate icon="arrow-right">
                     {{ __('app.back') }}
                 </flux:button>

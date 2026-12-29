@@ -106,7 +106,7 @@ return new #[Layout('layouts.panels.sale')] class extends Component
     @if ($this->selectedClusters->isNotEmpty())
         <div class="mb-4 flex items-center justify-end gap-3">
             @can('sales_item_fee')
-                <flux:button variant="primary" color="orange" icon="save" wire:click="saveAll">
+                <flux:button variant="primary" color="orange" wire:click="saveAll">
                     {{ __('app.save_all') }}
                 </flux:button>
             @endcan

@@ -234,7 +234,6 @@ new class extends Component
                 variant="primary"
                 color="orange"
                 class="w-full"
-                icon="gift"
                 wire:confirm="{{ __('app.are_you_sure_to_send_sms') }}"
             >
                 {{ __('app.return_send_discount') }}

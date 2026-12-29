@@ -30,7 +30,9 @@
                             </div>
                             <div class="inline-flex items-center text-base font-semibold text-gray-900 dark:text-white">
                                 @can('administrator_user_management_permissions')
-                                    <flux:button wire:click="assign({{ $permission->id }})" wire:confirm="{{ __('app.are_you_sure') }}"><flux:icon.circle-plus /></flux:button>
+                                    <flux:tooltip content="{{ __('app.add') }}">
+                                        <flux:button size="xs" variant="primary" color="teal" icon="circle-plus" icon:variant="outline" wire:click="assign({{ $permission->id }})" wire:confirm="{{ __('app.are_you_sure') }}" />
+                                    </flux:tooltip>
                                 @endcan
                             </div>
                         </div>
@@ -56,7 +58,7 @@
                             </div>
                             <div class="inline-flex items-center text-base font-semibold text-gray-900 dark:text-white">
                                 @can('administrator_user_management_permissions')
-                                    <flux:button wire:click="delete({{ $permission->id }})" wire:confirm="{{ __('app.are_you_sure') }}"><flux:icon.trash /></flux:button>
+                                    <x-ui.action-delete wire:click="delete({{ $permission->id }})" />
                                 @endcan
                             </div>
                         </div>

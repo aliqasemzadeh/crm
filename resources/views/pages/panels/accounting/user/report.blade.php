@@ -553,14 +553,7 @@ new #[Layout('layouts.panels.accounting')] class extends Component
                 @foreach ($this->invoices as $invoice)
                     <flux:table.row :key="$invoice->InvoiceId">
                         <flux:table.cell class="w-1 whitespace-nowrap">
-                            <flux:button
-                                size="xs"
-                                variant="primary"
-                                color="sky"
-                                wire:click="$dispatch('panels.accounting.invoice.view.assign-data', { InvoiceId: '{{ $invoice->InvoiceId }}' })"
-                            >
-                                {{ __('app.view') }}
-                            </flux:button>
+                            <x-ui.action-view wire:click="$dispatch('panels.accounting.invoice.view.assign-data', { InvoiceId: '{{ $invoice->InvoiceId }}' })" />
                         </flux:table.cell>
                         <flux:table.cell class="whitespace-nowrap">{{ $invoice->Number }}</flux:table.cell>
                         <flux:table.cell class="whitespace-nowrap">{{ $invoice->CustomerRealName }}</flux:table.cell>

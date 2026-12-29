@@ -60,9 +60,9 @@ new #[Layout('layouts.panels.sale')] class extends Component
         <flux:button variant="ghost" href="{{ route('panels.sale.invoice.view', $invoice->InvoiceId) }}" wire:navigate icon="arrow-right">
             {{ __('app.back') }}
         </flux:button>
-        <flux:button variant="primary" color="sky" icon="printer" x-on:click="window.print()">
-            {{ __('app.print') }}
-        </flux:button>
+        <flux:tooltip content="{{ __('app.print') }}">
+            <flux:button variant="primary" color="zinc" icon="printer" icon:variant="outline" x-on:click="window.print()" />
+        </flux:tooltip>
     </div>
 
     <div class="mx-auto max-w-4xl bg-white p-8 text-black print:max-w-none print:p-0">

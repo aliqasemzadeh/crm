@@ -218,7 +218,7 @@ new class extends Component
                     {{ __('app.cash_back_generator_estimate') }}
                 </flux:button>
 
-                <flux:button type="submit" variant="primary" color="orange" class="w-full" icon="gift">
+                <flux:button type="submit" variant="primary" color="orange" class="w-full">
                     {{ __('app.cash_back_generator_run') }}
                 </flux:button>
             </div>
