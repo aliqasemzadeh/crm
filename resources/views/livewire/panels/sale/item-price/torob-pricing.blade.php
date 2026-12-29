@@ -228,7 +228,7 @@ new class extends Component
 
     <flux:field>
         <flux:label>{{ __('app.torob_url') }}</flux:label>
-        <flux:input wire:model="torobUrl" type="url" placeholder="https://torob.com/p/..." />
+        <flux:input wire:model="torobUrl" type="text" placeholder="https://torob.com/p/..." />
         <flux:description>{{ __('app.torob_url_help') }}</flux:description>
         <flux:error name="torobUrl" />
     </flux:field>
