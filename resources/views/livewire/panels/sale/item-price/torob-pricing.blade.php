@@ -25,6 +25,8 @@ new class extends Component
 
     public string $ownShopNames = '';
 
+    public string $torobUrl = '';
+
     public function mount(int $itemId): void
     {
         $this->authorize('sales_item_fetchers');
@@ -38,9 +40,19 @@ new class extends Component
         $this->validate([
             'minPrice' => ['required'],
             'stepAmount' => ['required'],
+            'torobUrl' => ['nullable', 'string', 'max:500'],
         ]);
 
         $rule = $pricing->ruleFor($this->itemId);
+
+        try {
+            $pricing->assignTorobUrl($rule, $this->torobUrl);
+        } catch (\RuntimeException) {
+            $this->addError('torobUrl', __('app.torob_url_invalid'));
+
+            return;
+        }
+
         $rule->forceFill([
             'min_price_rial' => $this->toRial($this->minPrice),
             'step_amount_rial' => $this->toRial($this->stepAmount),
@@ -60,6 +72,22 @@ new class extends Component
         abort_unless($item, 404);
 
         $rule = $pricing->ruleFor($this->itemId);
+
+        try {
+            $rule = $pricing->assignTorobUrl($rule, $this->torobUrl);
+        } catch (\RuntimeException) {
+            $this->addError('torobUrl', __('app.torob_url_invalid'));
+            Flux::toast(__('app.torob_url_invalid'), variant: 'danger');
+
+            return;
+        }
+
+        if (! filled($rule->torob_product_key)) {
+            Flux::toast(__('app.torob_url_required'), variant: 'danger');
+
+            return;
+        }
+
         $rule->forceFill([
             'min_price_rial' => $this->toRial($this->minPrice),
             'step_amount_rial' => $this->toRial($this->stepAmount),
@@ -78,7 +106,7 @@ new class extends Component
                 : ($status === ItemTorobPriceRule::STATUS_NO_MATCH
                     ? __('app.torob_no_exact_match')
                     : __('app.torob_competitors_updated')),
-            variant: in_array($status, [ItemTorobPriceRule::STATUS_CHALLENGE, ItemTorobPriceRule::STATUS_FETCH_FAILED], true) ? 'danger' : 'success',
+            variant: in_array($status, [ItemTorobPriceRule::STATUS_CHALLENGE, ItemTorobPriceRule::STATUS_FETCH_FAILED, ItemTorobPriceRule::STATUS_NO_MATCH], true) ? 'danger' : 'success',
         );
     }
 
@@ -153,6 +181,7 @@ new class extends Component
         $this->stepAmount = (string) $rule->step_amount_rial;
         $this->maxPrice = $rule->max_price_rial !== null ? (string) $rule->max_price_rial : '';
         $this->ownShopNames = implode('، ', $rule->ownShopNames());
+        $this->torobUrl = (string) ($rule->torob_url ?? '');
         unset($this->rule);
     }
 
@@ -196,6 +225,13 @@ new class extends Component
     @if ($this->challengeBlockedUntil)
         <flux:callout variant="warning" icon="shield-alert">{{ __('app.torob_challenge_paused') }}</flux:callout>
     @endif
+
+    <flux:field>
+        <flux:label>{{ __('app.torob_url') }}</flux:label>
+        <flux:input wire:model="torobUrl" type="url" placeholder="https://torob.com/p/..." />
+        <flux:description>{{ __('app.torob_url_help') }}</flux:description>
+        <flux:error name="torobUrl" />
+    </flux:field>
 
     <div class="grid grid-cols-1 gap-4 md:grid-cols-3">
         <flux:field>

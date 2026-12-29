@@ -66,12 +66,18 @@ class TorobClient
 
     public function extractProductKey(string $url): string
     {
+        $url = trim($url);
+
+        if ($url !== '' && ! preg_match('~^https?://~i', $url)) {
+            $url = 'https://'.$url;
+        }
+
         $parts = parse_url($url);
         $host = strtolower((string) ($parts['host'] ?? ''));
         $path = (string) ($parts['path'] ?? '');
 
         if (! in_array($host, ['torob.com', 'www.torob.com'], true)
-            || ! preg_match('~^/p/([0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})(?:/|$)~i', $path, $matches)) {
+            || ! preg_match('~^/p/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})(?:/|$)~i', $path, $matches)) {
             throw new RuntimeException('The supplied URL is not a valid Torob product URL.');
         }
 

@@ -10,6 +10,7 @@ use App\Services\Sale\PriceNoteFeeService;
 use Flux\Flux;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Lazy;
+use Livewire\Attributes\On;
 use Livewire\Component;
 
 #[Lazy]
@@ -48,6 +49,13 @@ class ItemFee extends Component
             $this->fee = $this->priceNote->Fee;
         }
 
+        $this->loadSiteData();
+    }
+
+    #[On('panels.sale.item.view.site-price-updated')]
+    public function reloadSitePrices(): void
+    {
+        $this->prices = [];
         $this->loadSiteData();
     }
 
