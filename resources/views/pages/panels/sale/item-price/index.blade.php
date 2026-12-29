@@ -149,11 +149,7 @@ new #[Layout('layouts.panels.sale')] class extends Component
     #[Computed]
     public function hasDirectItems(): bool
     {
-        return Cache::remember(
-            'sale_item_price_has_direct_items_v1_'.(int) $this->groupingId,
-            now()->addHours(6),
-            fn () => Item::query()->where('CodingGroupRef', $this->groupingId)->exists()
-        );
+        return Item::query()->where('CodingGroupRef', $this->groupingId)->exists();
     }
 
     /**

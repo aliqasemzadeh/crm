@@ -8,6 +8,7 @@ use App\Services\Sale\SaleTemporaryInvoice;
 use Flux\Flux;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cache;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Layout;
@@ -185,22 +186,66 @@ new #[Layout('layouts.panels.sale')] class extends Component
         $this->selectedItemIds = [];
     }
 
-    public function goCreateCluster()
+    public function addSelectedToSiteExclusions(): void
     {
-        $this->authorize('sales_item_cluster_create');
+        $this->authorize('sales_item_site_edit');
 
-        if ($this->selectedItemIds === []) {
-            return null;
+        $itemIds = $this->selectedExistingItemIds();
+
+        if ($itemIds === []) {
+            return;
         }
 
-        session([
-            'sale.item_cluster.pending_item_refs' => array_values(array_unique(array_map(
-                'intval',
-                $this->selectedItemIds
-            ))),
-        ]);
+        $added = ItemSiteExclusion::excludeMany($itemIds, Auth::id());
 
-        return $this->redirect(route('panels.sale.item-cluster.create'), navigate: true);
+        $this->selectedItemIds = [];
+        $this->resetPage();
+        unset($this->items, $this->stats);
+
+        if ($added === 0) {
+            Flux::toast(__('app.items_site_exclusions_already'), variant: 'warning');
+
+            return;
+        }
+
+        Flux::toast(__('app.items_site_exclusions_saved', ['count' => $added]));
+    }
+
+    public function restoreSelectedFromSiteExclusions(): void
+    {
+        $this->authorize('sales_item_site_edit');
+
+        $itemIds = $this->selectedExistingItemIds();
+
+        if ($itemIds === []) {
+            return;
+        }
+
+        $restored = ItemSiteExclusion::restoreMany($itemIds);
+
+        $this->selectedItemIds = [];
+        $this->resetPage();
+        unset($this->items, $this->stats);
+
+        Flux::toast(__('app.items_site_exclusions_restored', ['count' => $restored]));
+    }
+
+    /**
+     * @return list<int>
+     */
+    private function selectedExistingItemIds(): array
+    {
+        $itemIds = array_values(array_unique(array_map('intval', $this->selectedItemIds)));
+
+        if ($itemIds === []) {
+            return [];
+        }
+
+        return Item::query()
+            ->whereIntegerInRaw('ItemID', $itemIds)
+            ->pluck('ItemID')
+            ->map(fn ($id) => (int) $id)
+            ->all();
     }
 
     #[On('panels.sale.item.upload-image.saved')]
@@ -452,9 +497,9 @@ new #[Layout('layouts.panels.sale')] class extends Component
             @endforeach
         </div>
     @else
-        @can('sales_item_cluster_create')
+        @can('sales_item_site_edit')
             @if (count($selectedItemIds) > 0)
-                <div class="sticky top-2 z-20 mb-4 rounded-xl border border-teal-200 bg-teal-50/95 p-3 shadow-sm dark:border-teal-800 dark:bg-teal-950/90 backdrop-blur">
+                <div class="sticky top-2 z-20 mb-4 rounded-xl border {{ $siteCodeFilter === 'exceptions' ? 'border-emerald-200 bg-emerald-50/95 dark:border-emerald-800 dark:bg-emerald-950/90' : 'border-amber-200 bg-amber-50/95 dark:border-amber-800 dark:bg-amber-950/90' }} p-3 shadow-sm backdrop-blur">
                     <div class="flex flex-wrap items-center justify-between gap-3">
                         <flux:text class="font-medium">
                             {{ __('app.selected_items_count', ['count' => count($selectedItemIds)]) }}
@@ -463,9 +508,15 @@ new #[Layout('layouts.panels.sale')] class extends Component
                             <flux:button variant="ghost" wire:click="clearSelection">
                                 {{ __('app.clear_selection') }}
                             </flux:button>
-                            <flux:button variant="primary" color="teal" icon="layers" wire:click="goCreateCluster">
-                                {{ __('app.add_to_cluster') }}
-                            </flux:button>
+                            @if ($siteCodeFilter === 'exceptions')
+                                <flux:button variant="primary" color="emerald" icon="rotate-ccw" wire:click="restoreSelectedFromSiteExclusions" wire:confirm="{{ __('app.are_you_sure') }}">
+                                    {{ __('app.restore_selected_from_site_exclusions') }}
+                                </flux:button>
+                            @else
+                                <flux:button variant="primary" color="amber" icon="ban" wire:click="addSelectedToSiteExclusions" wire:confirm="{{ __('app.are_you_sure') }}">
+                                    {{ __('app.add_to_site_exceptions') }}
+                                </flux:button>
+                            @endif
                         </div>
                     </div>
                 </div>
@@ -514,7 +565,7 @@ new #[Layout('layouts.panels.sale')] class extends Component
 
         <flux:table :paginate="$this->items">
             <flux:table.columns>
-                @can('sales_item_cluster_create')
+                @can('sales_item_site_edit')
                     <flux:table.column class="w-10">
                         <flux:checkbox
                             size="sm"
@@ -538,7 +589,7 @@ new #[Layout('layouts.panels.sale')] class extends Component
             <flux:table.rows>
                 @forelse ($this->items as $item)
                     <flux:table.row :key="$item->ItemID">
-                        @can('sales_item_cluster_create')
+                        @can('sales_item_site_edit')
                             <flux:table.cell>
                                 <flux:checkbox
                                     size="sm"
