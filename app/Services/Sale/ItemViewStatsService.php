@@ -41,7 +41,11 @@ class ItemViewStatsService
         Cache::forget(self::stockCacheKey($itemId, $fiscalYearRef));
 
         Cache::forget("item_{$itemId}_last_purchase_price");
+        Cache::forget("item_{$itemId}_last_purchase_fee");
+        Cache::forget("item_{$itemId}_last_purchase_price_vat");
         Cache::forget("item_{$itemId}_last_sale_price");
+        Cache::forget("item_{$itemId}_site_product");
+        \App\Support\ItemVat::forget($itemId);
     }
 
     public function stock(int $itemId, string $fiscalYearRef): float

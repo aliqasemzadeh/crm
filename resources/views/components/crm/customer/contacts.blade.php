@@ -174,7 +174,7 @@ new class extends Component
             <flux:error name="contactPhone" />
 
             <div class="flex gap-2">
-                <flux:button type="button" variant="primary" color="teal" class="w-full" wire:click="saveContact">
+                <flux:button type="button" variant="primary" color="orange" class="w-full" wire:click="saveContact">
                     {{ $editingContactId ? __('app.save') : __('app.add') }}
                 </flux:button>
                 @if ($editingContactId)

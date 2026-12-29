@@ -354,7 +354,7 @@ return new #[Layout('layouts.panels.sale')] class extends Component
                         size="sm"
                         variant="primary"
                         color="rose"
-                        icon="trash"
+                        icon="package-x"
                         icon:variant="outline"
                         wire:click="removeOutOfStockItems"
                         wire:confirm="{{ __('app.are_you_sure') }}"

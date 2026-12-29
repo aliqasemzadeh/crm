@@ -137,7 +137,7 @@ new class extends Component
                     </flux:file-item>
                 @endforeach
 
-                <flux:button type="button" variant="primary" color="teal" class="w-full" wire:click="saveUploads">
+                <flux:button type="button" variant="primary" color="orange" class="w-full" wire:click="saveUploads">
                     {{ __('app.save') }}
                 </flux:button>
             </div>
