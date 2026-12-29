@@ -3,6 +3,7 @@
 namespace Tests\Unit\Support;
 
 use App\Support\FafaitPriceFetcher;
+use App\Support\FetcherOutOfStockException;
 use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
 
@@ -48,30 +49,31 @@ class FafaitPriceFetcherTest extends TestCase
         $this->assertSame(13470000, $price);
     }
 
-    public function test_out_of_stock_page_keeps_last_listed_rial_price(): void
+    public function test_out_of_stock_page_throws_instead_of_using_listed_price(): void
     {
         Http::fake([
             'fafait.net/*' => Http::response($this->outOfStockPricedHtml(), 200),
         ]);
 
-        $price = FafaitPriceFetcher::fetchPrice(
+        $this->expectException(FetcherOutOfStockException::class);
+        $this->expectExceptionMessage(__('app.out_of_stock'));
+
+        FafaitPriceFetcher::fetchPrice(
             'https://fafait.net/product/internal-hdd/westerndigital-purple-pro-surveillance-wd121purp-12tb?sku=15150081784'
         );
-
-        $this->assertSame(9214000, $price);
     }
 
-    public function test_zero_price_page_returns_null(): void
+    public function test_zero_price_out_of_stock_page_throws(): void
     {
         Http::fake([
             'fafait.net/*' => Http::response($this->zeroPriceHtml(), 200),
         ]);
 
-        $price = FafaitPriceFetcher::fetchPrice(
+        $this->expectException(FetcherOutOfStockException::class);
+
+        FafaitPriceFetcher::fetchPrice(
             'https://fafait.net/product/main-board/gigabyte-z890-gaming-x-wifi7?sku=15150112263'
         );
-
-        $this->assertNull($price);
     }
 
     public function test_prices_above_fifty_million_toman_are_accepted(): void

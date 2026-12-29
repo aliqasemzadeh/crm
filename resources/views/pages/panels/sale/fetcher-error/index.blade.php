@@ -1,14 +1,13 @@
 <?php
 
 use App\Models\Accounting\PriceNote\ItemPriceFetcher;
-use App\Models\Sepidar\INV\Item;
 use App\Services\PriceFetcher\FetcherUpdater;
-use App\Support\FetcherPriceCheck;
-use App\Support\FetcherReceiptPrice;
+use App\Support\SaleFetcherOverview;
 use Flux\Flux;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Layout;
+use Livewire\Attributes\On;
 use Livewire\Attributes\Url;
 use Livewire\Component;
 use Livewire\WithPagination;
@@ -60,10 +59,22 @@ new #[Layout('layouts.panels.sale')] class extends Component
         $this->resetIssuePage();
     }
 
+    #[On('panels.sale.item-price.items.refresh')]
+    public function refreshAfterItemChange(): void
+    {
+        $this->forgetIssueLists();
+    }
+
     #[Computed]
     public function fetchers(): LengthAwarePaginator
     {
-        $issues = $this->issueRows();
+        $issues = SaleFetcherOverview::rows(
+            SaleFetcherOverview::BUCKET_ERROR,
+            $this->search,
+            $this->fetcherFilter,
+            $this->unitFilter,
+            $this->issueFilter,
+        );
         $page = $this->getPage();
         $perPage = 25;
 
@@ -82,20 +93,7 @@ new #[Layout('layouts.panels.sale')] class extends Component
     #[Computed]
     public function itemsById()
     {
-        $ids = $this->fetchers->getCollection()->pluck('item_id')->filter()->unique()->values();
-
-        if ($ids->isEmpty() || FetcherReceiptPrice::sepidarUnavailable()) {
-            return collect();
-        }
-
-        try {
-            return Item::query()
-                ->whereIn('ItemID', $ids)
-                ->get(['ItemID', 'Code', 'Title'])
-                ->keyBy(fn (Item $item) => (int) $item->ItemID);
-        } catch (\Throwable) {
-            return collect();
-        }
+        return SaleFetcherOverview::itemsById($this->fetchers->getCollection()->pluck('item_id')->all());
     }
 
     public function editUnit(int $id): void
@@ -149,12 +147,13 @@ new #[Layout('layouts.panels.sale')] class extends Component
 
         $row = $this->issueFetcher($id);
         $success = app(FetcherUpdater::class)->update($row);
+        $row->refresh();
 
         $this->forgetIssueLists();
         Flux::toast(
             $success
                 ? __('app.saved_successfully', ['name' => __('app.fetcher')])
-                : ($row->message === __('app.out_of_stock') ? $row->message : __('app.fetcher_fetch_failed')),
+                : ($row->isOutOfStock() ? $row->sourceOutOfStockLabel() : __('app.fetcher_fetch_failed')),
             variant: $success ? 'success' : 'danger'
         );
     }
@@ -204,86 +203,6 @@ new #[Layout('layouts.panels.sale')] class extends Component
     {
         return ItemPriceFetcher::query()->findOrFail($id);
     }
-
-    /**
-     * @return \Illuminate\Support\Collection<int, ItemPriceFetcher>
-     */
-    private function issueRows()
-    {
-        $search = trim($this->search);
-
-        $rows = ItemPriceFetcher::query()
-            ->when($this->fetcherFilter !== '', fn ($query) => $query->where('fetcher', $this->fetcherFilter))
-            ->when($this->unitFilter !== '', fn ($query) => $query->where('output_unit', $this->unitFilter))
-            ->when($search !== '', function ($query) use ($search): void {
-                $itemIds = $this->matchingItemIds($search);
-
-                $query->where(function ($inner) use ($search, $itemIds): void {
-                    $inner->where('fetcher', 'like', '%'.$search.'%')
-                        ->orWhere('link', 'like', '%'.$search.'%')
-                        ->orWhere('message', 'like', '%'.$search.'%');
-
-                    if (ctype_digit($search)) {
-                        $inner->orWhere('item_id', (int) $search);
-                    }
-
-                    if ($itemIds !== []) {
-                        $inner->orWhereIn('item_id', $itemIds);
-                    }
-                });
-            })
-            ->orderByDesc('last_attempt_at')
-            ->orderByDesc('id')
-            ->get();
-
-        $fees = FetcherReceiptPrice::lastFeesRial($rows->pluck('item_id')->all());
-
-        return $rows
-            ->map(function (ItemPriceFetcher $fetcher) use ($fees): ItemPriceFetcher {
-                $fetcher->setAttribute('issue_state', FetcherPriceCheck::issueState(
-                    $fetcher->message,
-                    $fetcher->price,
-                    $fetcher->last_test,
-                    $fees[(int) $fetcher->item_id] ?? null
-                ));
-
-                return $fetcher;
-            })
-            ->filter(function (ItemPriceFetcher $fetcher): bool {
-                $state = $fetcher->issue_state;
-
-                return match ($this->issueFilter) {
-                    'error' => (bool) ($state['error'] ?? false),
-                    'gap' => (bool) ($state['gap'] ?? false),
-                    default => (bool) ($state['error'] ?? false) || (bool) ($state['gap'] ?? false),
-                };
-            })
-            ->values();
-    }
-
-    /**
-     * @return list<int>
-     */
-    private function matchingItemIds(string $search): array
-    {
-        if (FetcherReceiptPrice::sepidarUnavailable()) {
-            return [];
-        }
-
-        try {
-            return Item::query()
-                ->where(function ($query) use ($search): void {
-                    $query->where('Code', 'like', '%'.$search.'%')
-                        ->orWhere('Title', 'like', '%'.$search.'%');
-                })
-                ->limit(500)
-                ->pluck('ItemID')
-                ->map(fn ($id) => (int) $id)
-                ->all();
-        } catch (\Throwable) {
-            return [];
-        }
-    }
 };
 ?>
 
@@ -301,6 +220,9 @@ new #[Layout('layouts.panels.sale')] class extends Component
         </div>
         <flux:separator variant="subtle" />
     </div>
+
+    <livewire:panels.sale.item-price.edit-site />
+    <livewire:panels.sale.item-price.fetchers />
 
     <flux:card class="mb-6">
         <div class="grid grid-cols-1 gap-3 md:grid-cols-4">
@@ -347,25 +269,7 @@ new #[Layout('layouts.panels.sale')] class extends Component
                 @endphp
                 <flux:table.row :key="$fetcher->id">
                     <flux:table.cell class="w-1 whitespace-nowrap">
-                        <div class="flex items-center gap-1">
-                            @can('sales_item_view')
-                                <flux:tooltip content="{{ __('app.view') }}">
-                                    <flux:button size="xs" variant="primary" color="sky" icon="eye" icon:variant="outline" href="{{ route('panels.sale.item.view', $fetcher->item_id) }}" wire:navigate />
-                                </flux:tooltip>
-                                <flux:tooltip content="{{ __('app.item_sales_stats') }}">
-                                    <flux:button size="xs" variant="primary" color="violet" icon="chart-column" icon:variant="outline" href="{{ route('panels.sale.item.stats', $fetcher->item_id) }}" wire:navigate />
-                                </flux:tooltip>
-                            @endcan
-                            <flux:tooltip content="{{ __('app.fetcher_open_source') }}">
-                                <flux:button size="xs" variant="primary" color="zinc" icon="link" icon:variant="outline" href="{{ $fetcher->link }}" target="_blank" rel="nofollow noopener noreferrer" />
-                            </flux:tooltip>
-                            <flux:tooltip content="{{ __('app.fetcher_set_unit') }}">
-                                <flux:button size="xs" variant="primary" color="amber" icon="cog" icon:variant="outline" wire:click="editUnit({{ $fetcher->id }})" />
-                            </flux:tooltip>
-                            <flux:tooltip content="{{ __('app.fetcher_retry') }}">
-                                <flux:button size="xs" variant="primary" color="green" icon="play" icon:variant="outline" wire:click="retry({{ $fetcher->id }})" wire:loading.attr="disabled" />
-                            </flux:tooltip>
-                        </div>
+                        <x-sale.fetcher.row-actions :fetcher="$fetcher" :item="$item" />
                     </flux:table.cell>
                     <flux:table.cell>
                         <div class="font-medium">{{ $item?->Code ?? $fetcher->item_id }}</div>
@@ -373,6 +277,9 @@ new #[Layout('layouts.panels.sale')] class extends Component
                             <a href="{{ route('panels.sale.item.view', $item->ItemID) }}" wire:navigate class="text-sky-600 hover:underline dark:text-sky-400">
                                 {{ $item->Title }}
                             </a>
+                            @if ($item->isSiteExcluded())
+                                <div class="text-xs text-amber-600">{{ __('app.item_should_not_go_to_site') }}</div>
+                            @endif
                         @else
                             <div class="text-zinc-500">{{ $fetcher->item_id }}</div>
                         @endif
@@ -384,9 +291,7 @@ new #[Layout('layouts.panels.sale')] class extends Component
                         <div class="text-xs">{{ __('app.fetcher_output_unit') }}: {{ $this->unitLabel($fetcher->output_unit) }}</div>
                     </flux:table.cell>
                     <flux:table.cell>
-                        @if ($fetcher->message)
-                            <div class="text-sm text-red-600 dark:text-red-400">{{ $fetcher->message }}</div>
-                        @endif
+                        <x-sale.fetcher.status :fetcher="$fetcher" />
                         @if ($issue['gap'] ?? false)
                             <div class="text-sm text-amber-600 dark:text-amber-400">{{ __('app.fetcher_price_gap', ['percent' => $this->formatNumber($issue['diff_percent'] ?? null)]) }}</div>
                         @endif
