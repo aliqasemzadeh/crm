@@ -15,8 +15,8 @@
             <flux:table.column>{{ __('app.action') }}</flux:table.column>
             <flux:table.column>{{ __('app.name') }}</flux:table.column>
             <flux:table.column>{{ __('app.balance') }}</flux:table.column>
-            <flux:table.column>{{ __('app.last_purchase_price') }}</flux:table.column>
-            <flux:table.column>{{ __('app.last_sale_price') }}</flux:table.column>
+            <flux:table.column>{{ __('app.last_purchase_price') }} ({{ __('app.rial') }})</flux:table.column>
+            <flux:table.column>{{ __('app.last_sale_price') }} ({{ __('app.rial') }})</flux:table.column>
             <flux:table.column>{{ __('app.fee') }}</flux:table.column>
         </flux:table.columns>
         <flux:table.rows>
@@ -41,7 +41,10 @@
                                 <flux:button size="xs" variant="primary" color="green" wire:click="$dispatch('panels.accounting.grouping.item.receipt.assign-data', { id: '{{ $item->ItemID }}' })">{{ __('app.receipts') }}</flux:button>
                             </flux:table.cell>
                             <flux:table.cell>
-                                {{ $item->Title }}
+                                <div class="flex flex-wrap items-center gap-2">
+                                    <span>{{ $item->Title }}</span>
+                                    <x-item.vat-badge :item="$item" />
+                                </div>
                                 @can('accounting_price_note_fetchers')
                                 <livewire:panels.accounting.price-note.fetcher-card :itemId="$item->ItemID" :key="'item-fetchers-'.$item->ItemID" />
                                 @endcan

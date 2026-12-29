@@ -154,6 +154,8 @@ new #[Layout('layouts.panels.accounting')] class extends Component
         </div>
     </div>
 
+    <x-item.vat-callout :item="$item" class="mb-4" />
+
     {{-- Price cards --}}
     <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <flux:card class="flex flex-col gap-1 bg-teal-50 p-4 dark:bg-teal-950/20">
@@ -334,9 +336,9 @@ new #[Layout('layouts.panels.accounting')] class extends Component
                 <flux:table.columns>
                     <flux:table.column class="w-1 whitespace-nowrap">{{ __('app.options') }}</flux:table.column>
                     <flux:table.column>{{ __('app.customer') }}</flux:table.column>
-                    <flux:table.column>{{ __('app.fee') }}</flux:table.column>
+                    <flux:table.column>{{ __('app.fee') }} ({{ __('app.rial') }})</flux:table.column>
                     <flux:table.column>{{ __('app.quantity') }}</flux:table.column>
-                    <flux:table.column>{{ __('app.price') }}</flux:table.column>
+                    <flux:table.column>{{ __('app.price') }} ({{ __('app.rial') }})</flux:table.column>
                     <flux:table.column>{{ __('app.date') }}</flux:table.column>
                 </flux:table.columns>
                 <flux:table.rows>
@@ -357,9 +359,9 @@ new #[Layout('layouts.panels.accounting')] class extends Component
                                 @endif
                             </flux:table.cell>
                             <flux:table.cell>{{ $buy->receipt->dl->Title ?? $buy->receipt->DelivererDLRef ?? '—' }}</flux:table.cell>
-                            <flux:table.cell class="whitespace-nowrap">{{ number_format($buy->Fee) }}</flux:table.cell>
+                            <flux:table.cell class="whitespace-nowrap">{{ number_format(\App\Support\ItemVat::apply($buy->Fee, $item)) }}</flux:table.cell>
                             <flux:table.cell>{{ number_format($buy->Quantity) }}</flux:table.cell>
-                            <flux:table.cell class="whitespace-nowrap">{{ number_format($buy->Price) }}</flux:table.cell>
+                            <flux:table.cell class="whitespace-nowrap">{{ number_format(\App\Support\ItemVat::apply($buy->Price, $item)) }}</flux:table.cell>
                             <flux:table.cell class="whitespace-nowrap">
                                 {{ $buy->receipt?->Date ? Jalalian::fromDateTime($buy->receipt->Date)->format('%Y/%m/%d') : '—' }}
                             </flux:table.cell>
@@ -382,9 +384,9 @@ new #[Layout('layouts.panels.accounting')] class extends Component
                 <flux:table.columns>
                     <flux:table.column class="w-1 whitespace-nowrap">{{ __('app.options') }}</flux:table.column>
                     <flux:table.column>{{ __('app.customer') }}</flux:table.column>
-                    <flux:table.column>{{ __('app.fee') }}</flux:table.column>
+                    <flux:table.column>{{ __('app.fee') }} ({{ __('app.rial') }})</flux:table.column>
                     <flux:table.column>{{ __('app.quantity') }}</flux:table.column>
-                    <flux:table.column>{{ __('app.price') }}</flux:table.column>
+                    <flux:table.column>{{ __('app.price') }} ({{ __('app.rial') }})</flux:table.column>
                     <flux:table.column>{{ __('app.date') }}</flux:table.column>
                 </flux:table.columns>
                 <flux:table.rows>

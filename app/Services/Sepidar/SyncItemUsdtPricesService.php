@@ -13,6 +13,7 @@ use App\Models\Sepidar\Local\ItemUsdtPriceStat;
 use App\Models\Sepidar\Local\SLS\InvoiceProfit;
 use App\Models\Sepidar\SLS\Invoice;
 use App\Models\Sepidar\SLS\InvoiceItem;
+use App\Support\ItemVat;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
@@ -233,7 +234,7 @@ class SyncItemUsdtPricesService
                 (int) $item->InventoryReceiptItemID,
                 $item->ItemRef !== null ? (int) $item->ItemRef : null,
                 $receipt->Date,
-                (float) ($item->Fee ?? 0),
+                ItemVat::applyForItemId($item->Fee ?? 0, $item->ItemRef !== null ? (int) $item->ItemRef : null),
                 $reasons,
                 $touchedItemRefs
             )) {
@@ -245,7 +246,7 @@ class SyncItemUsdtPricesService
             DocumentUsdtPrice::TYPE_INVENTORY_RECEIPT,
             (int) $receipt->InventoryReceiptID,
             $receipt->Date,
-            (float) ($receipt->TotalPrice ?? 0),
+            $this->receiptCrmTotal((int) $receipt->InventoryReceiptID, (float) ($receipt->TotalPrice ?? 0)),
             $reasons
         );
 
@@ -391,7 +392,7 @@ class SyncItemUsdtPricesService
                     (int) $item->InventoryReceiptItemID,
                     $item->ItemRef !== null ? (int) $item->ItemRef : null,
                     $item->document_date,
-                    (float) ($item->Fee ?? 0),
+                    ItemVat::applyForItemId($item->Fee ?? 0, $item->ItemRef !== null ? (int) $item->ItemRef : null),
                     $reasons,
                     $touchedItemRefs
                 )) {
@@ -519,7 +520,7 @@ class SyncItemUsdtPricesService
                     (int) $item->InventoryReceiptItemID,
                     $item->ItemRef !== null ? (int) $item->ItemRef : null,
                     $item->document_date,
-                    (float) ($item->Fee ?? 0),
+                    ItemVat::applyForItemId($item->Fee ?? 0, $item->ItemRef !== null ? (int) $item->ItemRef : null),
                     $reasons,
                     $touchedItemRefs
                 )) {
@@ -608,7 +609,7 @@ class SyncItemUsdtPricesService
                     DocumentUsdtPrice::TYPE_INVENTORY_RECEIPT,
                     (int) $receipt->InventoryReceiptID,
                     $receipt->Date,
-                    (float) ($receipt->TotalPrice ?? 0),
+                    $this->receiptCrmTotal((int) $receipt->InventoryReceiptID, (float) ($receipt->TotalPrice ?? 0)),
                     $reasons
                 )) {
                     $synced++;
@@ -1033,7 +1034,9 @@ class SyncItemUsdtPricesService
                 }
             }
 
-            $buyFeeIrr = $buyReceiptItem ? (float) $buyReceiptItem->Fee : null;
+            $buyFeeIrr = $buyReceiptItem
+                ? ItemVat::applyForItemId($buyReceiptItem->Fee ?? 0, $itemRef)
+                : null;
             $buyPriceIrr = ($buyFeeIrr !== null && $quantity > 0) ? $buyFeeIrr * $quantity : null;
 
             $buyPriceUsdt = null;
@@ -1185,7 +1188,7 @@ class SyncItemUsdtPricesService
                 (int) $item->InventoryReceiptItemID,
                 $itemId,
                 $item->document_date,
-                (float) ($item->Fee ?? 0),
+                ItemVat::applyForItemId($item->Fee ?? 0, $itemId),
                 $reasons,
                 $touchedItemRefs
             )) {
@@ -1201,6 +1204,19 @@ class SyncItemUsdtPricesService
             'items' => $synced,
             'stats_rebuilt' => $statsRebuilt,
         ];
+    }
+
+    protected function receiptCrmTotal(int $receiptId, float $fallback = 0): float
+    {
+        $receipt = InventoryReceipt::query()
+            ->with(['items.item'])
+            ->find($receiptId);
+
+        if (! $receipt) {
+            return $fallback;
+        }
+
+        return $receipt->crmTotalPrice();
     }
 
     /**

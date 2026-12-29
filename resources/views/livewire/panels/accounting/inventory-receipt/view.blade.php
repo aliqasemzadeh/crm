@@ -44,18 +44,24 @@
                             $feeUsdt = $usdtRow['price_usdt'] ?? null;
                             $rateIrr = (float) ($usdtRow['rate_irr'] ?? 0);
 
+                            $crmFee = $item->crmFee();
+                            $crmPrice = $item->crmPrice();
+
                             if ($feeUsdt === null) {
                                 $rateIrr = (float) (\App\Models\CurrencyRate::getRate($receipt->Date) ?? 0);
-                                $feeUsdt = $rateIrr > 0 ? ((float) $item->Fee / $rateIrr) : null;
+                                $feeUsdt = $rateIrr > 0 ? ($crmFee / $rateIrr) : null;
                             }
 
                             $priceUsdt = $feeUsdt !== null
                                 ? $feeUsdt * (float) $item->Quantity
-                                : ($rateIrr > 0 ? ((float) $item->Price / $rateIrr) : null);
+                                : ($rateIrr > 0 ? ($crmPrice / $rateIrr) : null);
                         @endphp
                         <flux:table.row>
                             <flux:table.cell>
-                                {{ $item->item->Title }}
+                                <div class="flex flex-wrap items-center gap-2">
+                                    <span>{{ $item->item->Title }}</span>
+                                    <x-item.vat-badge :item="$item->item" />
+                                </div>
                             </flux:table.cell>
 
                             <flux:table.cell>
@@ -63,7 +69,7 @@
                             </flux:table.cell>
 
                             <flux:table.cell>
-                                {{ number_format($item->Fee) }}
+                                {{ number_format($crmFee) }}
                             </flux:table.cell>
 
                             @can('accounting_profit_index')
@@ -73,7 +79,7 @@
                             @endcan
 
                             <flux:table.cell>
-                                {{ number_format($item->Price) }}
+                                {{ number_format($crmPrice) }}
                             </flux:table.cell>
 
                             @can('accounting_profit_index')

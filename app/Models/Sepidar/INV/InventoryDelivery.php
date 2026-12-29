@@ -44,6 +44,23 @@ class InventoryDelivery extends Model
         return $this->hasMany(InventoryDeliveryItem::class, 'InventoryDeliveryRef', 'InventoryDeliveryID');
     }
 
+    public function crmTotalPrice(): float
+    {
+        $items = $this->relationLoaded('items')
+            ? $this->items
+            : $this->items()->with('item')->get();
+
+        if ($items->isEmpty()) {
+            return (float) ($this->TotalPrice ?? 0);
+        }
+
+        return (float) $items->sum(function (InventoryDeliveryItem $item) {
+            $item->loadMissing('item');
+
+            return $item->crmPrice();
+        });
+    }
+
     public function scopeStandalone(Builder $query): Builder
     {
         return $query

@@ -30,6 +30,20 @@ class ItemPriceFetcher extends Model
         });
     }
 
+    public function crmPriceRial(): ?float
+    {
+        if ($this->price === null || $this->price === '') {
+            return null;
+        }
+
+        return \App\Support\Money::tomanToRial($this->price);
+    }
+
+    public function floorRial(): int
+    {
+        return (int) round(\App\Support\Money::tomanToRial($this->floor_toman ?? 0));
+    }
+
     protected function baseDomain(): Attribute
     {
         return Attribute::get(function (): ?string {

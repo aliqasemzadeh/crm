@@ -131,7 +131,7 @@
                     </flux:table.cell>
                     <flux:table.cell class="whitespace-nowrap">{{ $receipt->Number }}</flux:table.cell>
                     <flux:table.cell>{{ $receipt->dl->Title ?? '—' }}</flux:table.cell>
-                    <flux:table.cell>{{ number_format($receipt->TotalPrice) }}</flux:table.cell>
+                    <flux:table.cell>{{ number_format($receipt->crmTotalPrice()) }}</flux:table.cell>
                     <flux:table.cell>
                         {{ $receipt->Date ? \Morilog\Jalali\Jalalian::fromDateTime($receipt->Date)->format('%Y-%m-%d') : '-' }}
                     </flux:table.cell>

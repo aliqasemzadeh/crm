@@ -133,12 +133,13 @@ class Index extends Component
                 ->table('SLS.InvoiceItem as ii')
                 ->join('SLS.Invoice as i', 'ii.InvoiceRef', '=', 'i.InvoiceId')
                 ->leftJoinSub($latestFees, 'fee', 'fee.ItemRef', '=', 'ii.ItemRef')
+                ->leftJoin('INV.Item as ii_item', 'ii.ItemRef', '=', 'ii_item.ItemID')
                 ->where('i.State', '<>', 2)
                 ->where('i.FiscalYearRef', $this->fiscalYearRef)
                 ->whereBetween('i.Date', [$start, $end])
                 ->where('ii.Quantity', '>', 0)
                 ->groupBy('i.CustomerPartyRef')
-                ->selectRaw('i.CustomerPartyRef, COUNT(DISTINCT i.InvoiceId) as invoice_count, SUM(ii.NetPrice - ISNULL(fee.Fee, 0) * ii.Quantity) as total_profit');
+                ->selectRaw('i.CustomerPartyRef, COUNT(DISTINCT i.InvoiceId) as invoice_count, SUM(ii.NetPrice - '.\App\Support\ItemVat::sqlAmount('ISNULL(fee.Fee, 0)', 'ii_item.TaxExemptPurchase').' * ii.Quantity) as total_profit');
 
             $query
                 ->joinSub($profitAgg, 'agg', 'agg.CustomerPartyRef', '=', 'p.PartyId')

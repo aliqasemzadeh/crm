@@ -58,9 +58,10 @@ final class FetcherReceiptPrice
                 ? collect()
                 : InventoryReceiptItem::query()
                     ->whereIn('InventoryReceiptItemID', $latestIds)
-                    ->get(['ItemRef', 'Fee'])
+                    ->with('item')
+                    ->get(['InventoryReceiptItemID', 'ItemRef', 'Fee'])
                     ->mapWithKeys(function (InventoryReceiptItem $row): array {
-                        $fee = (float) $row->Fee;
+                        $fee = $row->crmFee();
 
                         return $fee > 0 ? [(int) $row->ItemRef => $fee] : [];
                     });
@@ -87,8 +88,13 @@ final class FetcherReceiptPrice
         return self::lastFeesRial([$itemId])[$itemId] ?? null;
     }
 
+    public static function sepidarUnavailable(): bool
+    {
+        return (bool) Cache::get('fetcher-receipt-sqlsrv-down');
+    }
+
     private static function cacheKey(int $itemId): string
     {
-        return 'fetcher-receipt-fee-'.$itemId;
+        return 'fetcher-receipt-fee-vat-'.$itemId;
     }
 }

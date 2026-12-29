@@ -62,6 +62,9 @@
                             <div class="flex flex-wrap items-center gap-2">
                                 <span class="truncate font-medium text-zinc-900 dark:text-zinc-100">{{ $result['title'] }}</span>
                                 <span class="text-xs text-zinc-500">{{ $result['code'] }}</span>
+                                @if (! empty($result['has_vat']))
+                                    <flux:badge color="amber" size="sm">{{ __('app.item_vat_badge') }}</flux:badge>
+                                @endif
                             </div>
 
                             @if ($result['main_grouping'])
@@ -81,7 +84,7 @@
                                 </div>
                                 <div>
                                     <span class="text-zinc-500">{{ __('app.last_purchase_price') }}:</span>
-                                    <span class="font-semibold text-amber-600 dark:text-amber-400">{{ number_format($result['last_purchase_price']) }}</span>
+                                    <span class="font-semibold text-amber-600 dark:text-amber-400">{{ number_format($result['last_purchase_price']) }} {{ __('app.rial') }}</span>
                                 </div>
                                 <div>
                                     <span class="text-zinc-500">{{ __('app.site_price') }}:</span>

@@ -9,6 +9,7 @@ use App\Models\Sepidar\INV\Item;
 use App\Models\Sepidar\INV\ItemStockSummary;
 use App\Models\Sepidar\Local\INV\ItemSiteExclusion;
 use App\Models\SetareganCo\Product;
+use App\Support\ItemVat;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
@@ -255,7 +256,7 @@ class WarehouseDashboardService
             return 0.0;
         }
 
-        $latestFees = $this->latestFees($itemIds->all());
+        $latestFees = ItemVat::applyMap($this->latestFees($itemIds->all()));
         $balance = 0.0;
 
         foreach ($items as $item) {
@@ -304,7 +305,7 @@ class WarehouseDashboardService
                 it.IranCode as iran_code,
                 SUM(ii.Quantity) as quantity,
                 SUM(ii.Price) as sales,
-                SUM(ii.NetPrice - ISNULL(fee.Fee, 0) * ii.Quantity) as profit
+                SUM(ii.NetPrice - '.ItemVat::sqlAmount('ISNULL(fee.Fee, 0)', 'it.TaxExemptPurchase').' * ii.Quantity) as profit
             ')
             ->get();
 
@@ -484,7 +485,7 @@ class WarehouseDashboardService
                 it.Title as title,
                 SUM(ii.Quantity) as quantity,
                 SUM(ii.Price) as sales,
-                SUM(ii.NetPrice - ISNULL(fee.Fee, 0) * ii.Quantity) as profit
+                SUM(ii.NetPrice - '.ItemVat::sqlAmount('ISNULL(fee.Fee, 0)', 'it.TaxExemptPurchase').' * ii.Quantity) as profit
             ')
             ->orderByDesc('quantity')
             ->limit($limit)
@@ -551,7 +552,7 @@ class WarehouseDashboardService
                 it.Title as title,
                 SUM(ii.Quantity) as quantity,
                 SUM(ii.Price) as sales,
-                SUM(ii.NetPrice - ISNULL(fee.Fee, 0) * ii.Quantity) as profit
+                SUM(ii.NetPrice - '.ItemVat::sqlAmount('ISNULL(fee.Fee, 0)', 'it.TaxExemptPurchase').' * ii.Quantity) as profit
             ')
             ->orderByDesc('quantity')
             ->limit($limit)

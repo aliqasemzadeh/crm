@@ -163,14 +163,17 @@ class AdministratorDashboardService
 
         $itemIds = $items->pluck('ItemRef')->unique();
 
-        $latestFees = InventoryReceiptItem::query()
-            ->whereIn('ItemRef', $itemIds)
-            ->whereIn('InventoryReceiptItemID', function ($query) {
-                $query->selectRaw('MAX(InventoryReceiptItemID)')
-                    ->from('INV.InventoryReceiptItem')
-                    ->groupBy('ItemRef');
-            })
-            ->pluck('Fee', 'ItemRef');
+        $latestFees = \App\Support\ItemVat::applyMap(
+            InventoryReceiptItem::query()
+                ->whereIn('ItemRef', $itemIds)
+                ->whereIn('InventoryReceiptItemID', function ($query) {
+                    $query->selectRaw('MAX(InventoryReceiptItemID)')
+                        ->from('INV.InventoryReceiptItem')
+                        ->groupBy('ItemRef');
+                })
+                ->pluck('Fee', 'ItemRef')
+                ->all()
+        );
 
         $balance = 0.0;
 

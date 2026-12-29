@@ -188,6 +188,17 @@
                 })"
             >
                 <form x-on:submit.prevent="prepareSave($event)" class="space-y-6">
+                @php
+                    $invoiceHasPurchaseVat = collect($this->selectedItems)->contains(fn ($selected) => $selected->hasPurchaseVat());
+                @endphp
+                @if ($invoiceHasPurchaseVat)
+                    <flux:callout variant="warning" icon="triangle-alert">
+                        <flux:callout.heading>{{ __('app.item_vat_badge') }}</flux:callout.heading>
+                        <flux:callout.text>
+                            {{ __('app.item_vat_warning', ['percent' => rtrim(rtrim(number_format(\App\Support\ItemVat::percent(), 2), '0'), '.')]) }}
+                        </flux:callout.text>
+                    </flux:callout>
+                @endif
                 <div class="overflow-x-auto rounded-lg border border-zinc-200 dark:border-zinc-700">
                 <table class="w-full min-w-[960px] text-sm">
                     <thead class="bg-zinc-100 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-200">
@@ -195,7 +206,7 @@
                             <th class="px-3 py-2 text-right font-medium w-10">#</th>
                             <th class="px-3 py-2 text-right font-medium">{{ __('app.item') }}</th>
                             <th class="px-3 py-2 text-center font-medium w-24">{{ __('app.quantity') }}</th>
-                            <th class="px-3 py-2 text-center font-medium w-36">{{ __('app.fee') }}</th>
+                            <th class="px-3 py-2 text-center font-medium w-36">{{ __('app.fee') }} ({{ __('app.rial') }})</th>
                             <th class="px-3 py-2 text-center font-medium w-36">{{ __('app.discount') }}</th>
                             <th class="px-3 py-2 text-center font-medium w-36">{{ __('app.tax') }}</th>
                             <th class="px-3 py-2 text-center font-medium w-32">{{ __('app.line_total') }}</th>
@@ -230,7 +241,10 @@
                                                 </div>
                                             @endif
                                             <div class="min-w-0 flex-1">
-                                                <div class="truncate font-medium">{{ $selectedItem->Title }}</div>
+                                                <div class="flex flex-wrap items-center gap-2">
+                                                    <span class="truncate font-medium">{{ $selectedItem->Title }}</span>
+                                                    <x-item.vat-badge :item="$selectedItem" />
+                                                </div>
                                                 <div class="truncate text-xs text-zinc-500">{{ $selectedItem->Code }}</div>
                                             </div>
                                             <flux:button type="button" size="xs" variant="ghost" wire:click="clearItem({{ $index }})">

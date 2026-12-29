@@ -85,7 +85,7 @@ new #[Layout('layouts.panels.sale')] class extends Component
     {
         $ids = $this->fetchers->getCollection()->pluck('item_id')->filter()->unique()->values();
 
-        if ($ids->isEmpty()) {
+        if ($ids->isEmpty() || FetcherReceiptPrice::sepidarUnavailable()) {
             return collect();
         }
 
@@ -250,6 +250,10 @@ new #[Layout('layouts.panels.sale')] class extends Component
      */
     private function matchingItemIds(string $search): array
     {
+        if (FetcherReceiptPrice::sepidarUnavailable()) {
+            return [];
+        }
+
         try {
             return Item::query()
                 ->where(function ($query) use ($search): void {
@@ -383,15 +387,15 @@ new #[Layout('layouts.panels.sale')] class extends Component
                             <div>{{ __('app.fetcher_not_tested') }}</div>
                         @endif
                         @if (($issue['toman'] ?? null) !== null)
-                            <div>{{ __('app.fetcher_toman_equivalent') }}: {{ $this->formatNumber($issue['toman']) }}</div>
+                            <div>{{ __('app.fetcher_toman_equivalent') }}: {{ $this->formatNumber(\App\Support\Money::tomanToRial($issue['toman'])) }} {{ __('app.rial') }}</div>
                         @elseif ($fetcher->price)
-                            <div>{{ __('app.last_fetched_price') }}: {{ number_format($fetcher->price) }}</div>
+                            <div>{{ __('app.last_fetched_price') }}: {{ number_format($fetcher->crmPriceRial()) }} {{ __('app.rial') }}</div>
                         @endif
-                        <div>{{ __('app.fetcher_warehouse_toman') }}: {{ $this->formatNumber($issue['receipt_toman'] ?? null) }}</div>
+                        <div>{{ __('app.fetcher_warehouse_toman') }}: {{ $this->formatNumber(($issue['receipt_toman'] ?? null) !== null ? \App\Support\Money::tomanToRial($issue['receipt_toman']) : null) }} {{ __('app.rial') }}</div>
                         @if (($issue['diff_percent'] ?? null) !== null)
                             <div class="{{ ($issue['gap'] ?? false) ? 'text-amber-600 dark:text-amber-400' : 'text-zinc-500' }}">{{ __('app.fetcher_price_diff') }}: {{ $this->formatNumber($issue['diff_percent']) }}%</div>
                         @endif
-                        <div class="text-xs text-zinc-500">{{ __('app.fetcher_floor_toman') }}: {{ number_format((int) ($check['floor'] ?? $fetcher->floor_toman ?? 0)) }}</div>
+                        <div class="text-xs text-zinc-500">{{ __('app.fetcher_floor_toman') }}: {{ number_format(\App\Support\Money::tomanToRial($check['floor'] ?? $fetcher->floor_toman ?? 0)) }} {{ __('app.rial') }}</div>
                     </flux:table.cell>
                 </flux:table.row>
             @empty

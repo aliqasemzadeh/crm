@@ -22,7 +22,7 @@ class Receipt extends Component
     #[Computed]
     public function buys()
     {
-        return InventoryReceiptItem::with(['receipt', 'receipt.dl'])
+        return InventoryReceiptItem::with(['receipt', 'receipt.dl', 'item'])
             ->where('ItemRef', $this->ItemId)
             ->latest('InventoryReceiptItemId')
             ->get();

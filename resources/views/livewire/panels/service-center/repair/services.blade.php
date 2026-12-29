@@ -31,7 +31,7 @@
                             placeholder="0"
                             mask:dynamic="$money($input)"
                         />
-                        <flux:input.group.suffix>{{ __('app.toman') }}</flux:input.group.suffix>
+                        <flux:input.group.suffix>{{ __('app.rial') }}</flux:input.group.suffix>
                     </flux:input.group>
                     <flux:error name="price" />
                 </flux:field>
@@ -61,7 +61,7 @@
                     <div class="flex items-center gap-2">
                         <flux:text class="font-semibold">{{ __('app.total_price') }}:</flux:text>
                         <flux:text class="font-bold text-lg">
-                            {{ number_format($this->totalPrice, 0) }} {{ __('app.toman') }}
+                            {{ number_format(\App\Support\Money::tomanToRial($this->totalPrice), 0) }} {{ __('app.rial') }}
                         </flux:text>
                     </div>
                 </div>
@@ -85,7 +85,7 @@
                                     </div>
                                     <div class="flex items-center gap-4">
                                         <flux:text class="font-semibold">
-                                            {{ number_format($service->price, 0) }} {{ __('app.toman') }}
+                                            {{ number_format(\App\Support\Money::tomanToRial($service->price), 0) }} {{ __('app.rial') }}
                                         </flux:text>
                                         <flux:button
                                             size="xs"

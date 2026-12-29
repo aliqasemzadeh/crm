@@ -26,7 +26,7 @@ class ItemSalesStatsService
 
     public static function purchaseCacheKey(int $itemId, int $jalaliYear): string
     {
-        return "sale_item_purchase_stats_{$itemId}_{$jalaliYear}";
+        return "sale_item_purchase_stats_vat_{$itemId}_{$jalaliYear}";
     }
 
     public static function yearsCacheKey(int $itemId): string
@@ -489,8 +489,8 @@ class ItemSalesStatsService
             $jalali = Jalalian::fromDateTime($row->receipt_date);
             $month = (int) $jalali->getMonth();
             $quantity = (float) $row->quantity;
-            $fee = (float) $row->fee;
-            $price = (float) $row->price;
+            $fee = \App\Support\ItemVat::applyForItemId($row->fee, $itemId);
+            $price = \App\Support\ItemVat::applyForItemId($row->price, $itemId);
             $receiptItemId = (int) $row->receipt_item_id;
             $receiptId = (int) $row->receipt_id;
             $dateString = Carbon::parse($row->receipt_date)->toDateString();

@@ -79,11 +79,12 @@ class Index extends Component
     public function receiptStats()
     {
         $fiscalYearRef = config('sepidar.FiscalYearRef');
-        $cacheKey = "inventory_receipt_stats_fiscal_year_{$fiscalYearRef}";
+        $cacheKey = "inventory_receipt_stats_fiscal_year_{$fiscalYearRef}_vat";
 
         return Cache::rememberForever($cacheKey, function () use ($fiscalYearRef) {
             $receipts = InventoryReceipt::where('FiscalYearRef', $fiscalYearRef)
-                ->select('TotalPrice', 'Date')
+                ->with(['items.item'])
+                ->select('InventoryReceiptID', 'TotalPrice', 'Date')
                 ->get();
 
             $monthlyStats = array_fill(1, 12, 0);
@@ -92,7 +93,7 @@ class Index extends Component
                 if ($receipt->Date) {
                     $jalaliDate = Jalalian::fromDateTime($receipt->Date);
                     $month = $jalaliDate->getMonth();
-                    $monthlyStats[$month] += $receipt->TotalPrice;
+                    $monthlyStats[$month] += $receipt->crmTotalPrice();
                 }
             }
 
@@ -107,13 +108,14 @@ class Index extends Component
     {
         $fiscalYearRef = config('sepidar.FiscalYearRef');
         Cache::forget("inventory_receipt_stats_fiscal_year_{$fiscalYearRef}");
+        Cache::forget("inventory_receipt_stats_fiscal_year_{$fiscalYearRef}_vat");
     }
 
     #[Computed]
     public function receipts()
     {
         $paginator = InventoryReceipt::query()
-            ->with('dl')
+            ->with(['dl', 'items.item'])
             ->when($this->search, function ($query) {
                 $query->where(function ($q) {
                     $q->where('Number', 'like', '%'.$this->search.'%');

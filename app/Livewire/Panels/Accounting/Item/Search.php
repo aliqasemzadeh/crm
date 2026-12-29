@@ -77,6 +77,7 @@ class Search extends Component
                 'last_purchase_price' => (float) $item->getLastPurchasePrice(),
                 'last_sale_price' => (float) $item->getLastSalePrice(),
                 'site_price' => $item->siteMinPriceRial(),
+                'has_vat' => $item->hasPurchaseVat(),
                 'site_url' => $item->siteUrl(),
                 'thumbnail' => $item->image?->Thumbnail,
                 'url' => route('panels.accounting.item.show', $item->ItemID),

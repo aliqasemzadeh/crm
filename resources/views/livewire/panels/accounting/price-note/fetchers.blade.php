@@ -42,7 +42,7 @@
                         <flux:table.cell>{{ $itemFetcher->fetcher }}</flux:table.cell>
                         <flux:table.cell class="whitespace-nowrap">{{ $itemFetcher->base_domain ?: '—' }}</flux:table.cell>
                         <flux:table.cell class="max-w-xs truncate" title="{{ $itemFetcher->link }}">{{ $itemFetcher->link }}</flux:table.cell>
-                        <flux:table.cell>{{ $itemFetcher->price ? number_format($itemFetcher->price) : '-' }}</flux:table.cell>
+                        <flux:table.cell>{{ $itemFetcher->crmPriceRial() !== null ? number_format($itemFetcher->crmPriceRial()).' '.__('app.rial') : '-' }}</flux:table.cell>
                         <flux:table.cell>
                             @if($itemFetcher->message)
                                 <span class="text-red-500 text-xs">{{ $itemFetcher->message }}</span>

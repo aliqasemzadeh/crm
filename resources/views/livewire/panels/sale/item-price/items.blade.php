@@ -18,8 +18,8 @@
             <flux:table.column>{{ __('app.action') }}</flux:table.column>
             <flux:table.column>{{ __('app.name') }}</flux:table.column>
             <flux:table.column>{{ __('app.balance') }}</flux:table.column>
-            <flux:table.column>{{ __('app.last_purchase_price') }}</flux:table.column>
-            <flux:table.column>{{ __('app.last_sale_price') }}</flux:table.column>
+            <flux:table.column>{{ __('app.last_purchase_price') }} ({{ __('app.rial') }})</flux:table.column>
+            <flux:table.column>{{ __('app.last_sale_price') }} ({{ __('app.rial') }})</flux:table.column>
             <flux:table.column>{{ __('app.fee') }}</flux:table.column>
         </flux:table.columns>
         <flux:table.rows>
@@ -66,7 +66,10 @@
                                 </div>
                             </flux:table.cell>
                             <flux:table.cell>
-                                {{ $item->Title }}
+                                <div class="flex flex-wrap items-center gap-2">
+                                    <span>{{ $item->Title }}</span>
+                                    <x-item.vat-badge :item="$item" />
+                                </div>
                                 @can('sales_item_fetchers')
                                 <livewire:panels.sale.item-price.fetcher-card :itemId="$item->ItemID" :key="'item-fetchers-'.$item->ItemID" />
                                 @endcan

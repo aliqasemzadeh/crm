@@ -106,8 +106,12 @@ class UsdtPrice extends Component
         $receiptFees = $receiptItemIds === []
             ? collect()
             : InventoryReceiptItem::query()
+                ->with('item')
                 ->whereIn('InventoryReceiptItemID', $receiptItemIds)
-                ->pluck('Fee', 'InventoryReceiptItemID');
+                ->get(['InventoryReceiptItemID', 'ItemRef', 'Fee'])
+                ->mapWithKeys(fn (InventoryReceiptItem $row) => [
+                    (int) $row->InventoryReceiptItemID => $row->crmFee(),
+                ]);
 
         return $prices->map(function (ItemUsdtPrice $price) use ($invoiceFees, $receiptFees) {
             $feeIrr = $price->item_type === ItemUsdtPrice::TYPE_INVOICE_ITEM

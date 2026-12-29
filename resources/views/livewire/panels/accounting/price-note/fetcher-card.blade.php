@@ -7,7 +7,7 @@
                     <span class="truncate text-[10px] text-zinc-400" title="{{ $itemFetcher->base_domain }}">{{ $itemFetcher->base_domain }}</span>
                 @endif
                 <span class="text-xs font-bold text-zinc-700 dark:text-zinc-300">
-                    {{ $itemFetcher->price ? number_format($itemFetcher->price) : '-' }}
+                    {{ $itemFetcher->crmPriceRial() !== null ? number_format($itemFetcher->crmPriceRial()).' '.__('app.rial') : '-' }}
                 </span>
             </div>
             <div class="flex gap-1 shrink-0">

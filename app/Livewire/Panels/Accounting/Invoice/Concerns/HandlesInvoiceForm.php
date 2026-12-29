@@ -435,7 +435,7 @@ trait HandlesInvoiceForm
 
         $items = Item::query()
             ->with(['image', 'product'])
-            ->select(['ItemID', 'Title', 'Code', 'IranCode'])
+            ->select(['ItemID', 'Title', 'Code', 'IranCode', 'TaxExemptPurchase'])
             ->where(function ($query) use ($term) {
                 $query->where('Title', 'like', '%'.$term.'%')
                     ->orWhere('Code', 'like', '%'.$term.'%')
@@ -461,7 +461,9 @@ trait HandlesInvoiceForm
             ->pluck('total_quantity', 'ItemRef');
 
         $lastSales = $this->batchLatestFees('[SLS].[InvoiceItem]', 'InvoiceItemID', 'ItemRef', 'Fee', $ids);
-        $lastPurchases = $this->batchLatestFees('[INV].[InventoryReceiptItem]', 'InventoryReceiptItemID', 'ItemRef', 'Fee', $ids);
+        $lastPurchases = \App\Support\ItemVat::applyMap(
+            $this->batchLatestFees('[INV].[InventoryReceiptItem]', 'InventoryReceiptItemID', 'ItemRef', 'Fee', $ids)
+        );
 
         return $items->map(function (Item $item) use ($stocks, $lastSales, $lastPurchases) {
             $id = (int) $item->ItemID;
@@ -475,6 +477,7 @@ trait HandlesInvoiceForm
                 'last_sale_price' => (float) ($lastSales[$id] ?? 0),
                 'last_purchase_price' => (float) ($lastPurchases[$id] ?? 0),
                 'site_price' => $item->siteMinPriceRial(),
+                'has_vat' => $item->hasPurchaseVat(),
             ];
         });
     }
@@ -496,7 +499,7 @@ trait HandlesInvoiceForm
 
         return Item::query()
             ->with('image')
-            ->select(['ItemID', 'Title', 'Code'])
+            ->select(['ItemID', 'Title', 'Code', 'TaxExemptPurchase'])
             ->whereIn('ItemID', $ids)
             ->get()
             ->keyBy(fn (Item $item) => (int) $item->ItemID)

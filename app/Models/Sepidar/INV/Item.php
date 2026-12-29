@@ -9,6 +9,7 @@ use App\Models\Sepidar\Local\ItemUsdtPriceStat;
 use App\Models\Sepidar\SLS\InvoiceItem;
 use App\Models\SetareganCo\Product;
 use App\Models\SetareganCo\ProductPrice;
+use App\Support\ItemVat;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -160,10 +161,17 @@ class Item extends Model
         return $this->hasOne(ItemUsdtPriceStat::class, 'item_id', 'ItemID');
     }
 
+    public function hasPurchaseVat(): bool
+    {
+        return ItemVat::isPurchaseTaxable($this);
+    }
+
     public function getLastPurchasePrice()
     {
-        return Cache::remember("item_{$this->ItemID}_last_purchase_price", now()->addHours(1), function () {
-            return $this->inventoryReceiptItems()->latest('InventoryReceiptItemID')->value('Fee') ?? 0;
+        return Cache::remember("item_{$this->ItemID}_last_purchase_price_vat", now()->addHours(1), function () {
+            $fee = $this->inventoryReceiptItems()->latest('InventoryReceiptItemID')->value('Fee') ?? 0;
+
+            return ItemVat::apply($fee, $this);
         });
     }
 

@@ -125,7 +125,7 @@ class Party extends Component
         }
 
         return InventoryReceipt::query()
-            ->with('dl')
+            ->with(['dl', 'items.item'])
             ->where('DelivererDLRef', $dlRef)
             ->where('FiscalYearRef', config('sepidar.FiscalYearRef'))
             ->orderByDesc('Date')

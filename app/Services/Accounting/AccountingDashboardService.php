@@ -19,12 +19,12 @@ class AccountingDashboardService
 {
     public static function statsCacheKey(int|string $fiscalYearRef, int $month): string
     {
-        return "accounting_dashboard_stats_fiscal_year_{$fiscalYearRef}_month_{$month}";
+        return "accounting_dashboard_stats_fiscal_year_{$fiscalYearRef}_month_{$month}_vat";
     }
 
     public static function yearChartsCacheKey(int|string $fiscalYearRef): string
     {
-        return "accounting_dashboard_year_charts_{$fiscalYearRef}";
+        return "accounting_dashboard_year_charts_{$fiscalYearRef}_vat";
     }
 
     public static function clearCache(int|string|null $fiscalYearRef = null): void
@@ -136,9 +136,9 @@ class AccountingDashboardService
             }
 
             $receipts = InventoryReceipt::query()
+                ->with(['items.item'])
                 ->where('FiscalYearRef', $fiscalYearRef)
-                ->select(['TotalPrice', 'Date'])
-                ->get();
+                ->get(['InventoryReceiptID', 'TotalPrice', 'Date']);
 
             foreach ($receipts as $receipt) {
                 if (! $receipt->Date) {
@@ -146,7 +146,7 @@ class AccountingDashboardService
                 }
 
                 $month = Jalalian::fromDateTime($receipt->Date)->getMonth();
-                $monthlyPurchases[$month] += (float) $receipt->TotalPrice;
+                $monthlyPurchases[$month] += $receipt->crmTotalPrice();
             }
 
             $salesChart = [];
@@ -212,9 +212,11 @@ class AccountingDashboardService
         }
 
         return (float) InventoryReceipt::query()
+            ->with(['items.item'])
             ->where('FiscalYearRef', $fiscalYearRef)
             ->whereBetween('Date', [$start, $end])
-            ->sum('TotalPrice');
+            ->get(['InventoryReceiptID', 'TotalPrice'])
+            ->sum(fn (InventoryReceipt $receipt) => $receipt->crmTotalPrice());
     }
 
     private function inventoryBalance(int|string $fiscalYearRef): float
@@ -233,14 +235,17 @@ class AccountingDashboardService
             return 0.0;
         }
 
-        $latestFees = InventoryReceiptItem::query()
-            ->whereIn('ItemRef', $itemIds)
-            ->whereIn('InventoryReceiptItemID', function ($query) {
-                $query->selectRaw('MAX(InventoryReceiptItemID)')
-                    ->from('INV.InventoryReceiptItem')
-                    ->groupBy('ItemRef');
-            })
-            ->pluck('Fee', 'ItemRef');
+        $latestFees = \App\Support\ItemVat::applyMap(
+            InventoryReceiptItem::query()
+                ->whereIn('ItemRef', $itemIds)
+                ->whereIn('InventoryReceiptItemID', function ($query) {
+                    $query->selectRaw('MAX(InventoryReceiptItemID)')
+                        ->from('INV.InventoryReceiptItem')
+                        ->groupBy('ItemRef');
+                })
+                ->pluck('Fee', 'ItemRef')
+                ->all()
+        );
 
         $balance = 0.0;
 

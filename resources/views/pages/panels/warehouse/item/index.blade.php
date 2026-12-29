@@ -107,7 +107,9 @@ new #[Layout('layouts::panels.warehouse')] class extends Component
 
     private function lastPurchaseFeeSubquerySql(): string
     {
-        return '(SELECT TOP 1 ri.[Fee] FROM [INV].[InventoryReceiptItem] AS ri INNER JOIN [INV].[InventoryReceipt] AS rec ON rec.[InventoryReceiptID] = ri.[InventoryReceiptRef] AND rec.[IsReturn] = 0 WHERE ri.[ItemRef] = [INV].[Item].[ItemID] ORDER BY ri.[InventoryReceiptItemID] DESC)';
+        $feeSql = '(SELECT TOP 1 ri.[Fee] FROM [INV].[InventoryReceiptItem] AS ri INNER JOIN [INV].[InventoryReceipt] AS rec ON rec.[InventoryReceiptID] = ri.[InventoryReceiptRef] AND rec.[IsReturn] = 0 WHERE ri.[ItemRef] = [INV].[Item].[ItemID] ORDER BY ri.[InventoryReceiptItemID] DESC)';
+
+        return \App\Support\ItemVat::sqlAmount($feeSql);
     }
 
     private function lastPurchaseDateSubquerySql(): string
@@ -564,7 +566,12 @@ new #[Layout('layouts::panels.warehouse')] class extends Component
                     </flux:table.cell>
 
                     <flux:table.cell class="whitespace-nowrap">{{ $item->Code }}</flux:table.cell>
-                    <flux:table.cell>{{ $item->Title }}</flux:table.cell>
+                    <flux:table.cell>
+                        <div class="flex flex-wrap items-center gap-2">
+                            <span>{{ $item->Title }}</span>
+                            <x-item.vat-badge :item="$item" />
+                        </div>
+                    </flux:table.cell>
                     <flux:table.cell>{{ $item->grouping->Title ?? '-' }}</flux:table.cell>
                     <flux:table.cell>{{ number_format((float) $item->stock_quantity, 2) }}</flux:table.cell>
 
@@ -580,8 +587,8 @@ new #[Layout('layouts::panels.warehouse')] class extends Component
                                     {{ \Morilog\Jalali\Jalalian::fromDateTime(\Carbon\Carbon::parse($purchaseDateRaw))->format('%Y-%m-%d') }}
                                 </div>
                                 <div>
-                                    {{ number_format($feeRial / 10) }}
-                                    <span class="text-zinc-500 dark:text-zinc-400">{{ __('app.toman') }}</span>
+                                    {{ number_format($feeRial) }}
+                                    <span class="text-zinc-500 dark:text-zinc-400">{{ __('app.rial') }}</span>
                                 </div>
                                 <div class="text-zinc-600 dark:text-zinc-300">
                                     <span class="text-zinc-500 dark:text-zinc-400">{{ __('app.warehouse_item_last_purchase_usdt_then') }}:</span>

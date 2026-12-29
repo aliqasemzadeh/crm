@@ -8,9 +8,9 @@
             <flux:table.columns class="bg-white dark:bg-zinc-900">
                 <flux:table.column></flux:table.column>
                 <flux:table.column>{{ __('app.customer') }}</flux:table.column>
-                <flux:table.column>{{ __('app.fee') }}</flux:table.column>
+                <flux:table.column>{{ __('app.fee') }} ({{ __('app.rial') }})</flux:table.column>
                 <flux:table.column>{{ __('app.quantity') }}</flux:table.column>
-                <flux:table.column>{{ __('app.price') }}</flux:table.column>
+                <flux:table.column>{{ __('app.price') }} ({{ __('app.rial') }})</flux:table.column>
                 <flux:table.column>{{ __('app.date') }}</flux:table.column>
             </flux:table.columns>
             <flux:table.rows>
@@ -23,14 +23,14 @@
                             {{ $buy->receipt->dl->Title ?? $buy->receipt->DelivererDLRef ?? "" }}
                         </flux:table.cell>
                         <flux:table.cell>
-                            {{ number_format($buy->Fee) }}
+                            {{ number_format($buy->crmFee()) }}
                         </flux:table.cell>
                         <flux:table.cell>
                             {{ number_format($buy->Quantity) }}
                         </flux:table.cell>
 
                         <flux:table.cell>
-                            {{ number_format($buy->Price) }}
+                            {{ number_format($buy->crmPrice()) }}
                         </flux:table.cell>
 
                         <flux:table.cell>

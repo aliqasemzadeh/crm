@@ -101,7 +101,7 @@ class Fetchers extends Component
         $this->fetcher = $row->fetcher;
         $this->link = $row->link;
         $this->unit = $row->output_unit;
-        $this->floor = $row->floor_toman;
+        $this->floor = $row->floorRial();
     }
 
     public function add()
@@ -118,7 +118,7 @@ class Fetchers extends Component
         $row = $this->editingId ? $this->assignment($this->editingId) : new ItemPriceFetcher;
         $row->fill([
             'output_unit' => $this->unit,
-            'floor_toman' => $this->floor,
+            'floor_toman' => (int) round(\App\Support\Money::rialToToman($this->floor)),
             'last_test' => null,
             'item_id' => $this->itemId,
             'fetcher' => $this->fetcher,

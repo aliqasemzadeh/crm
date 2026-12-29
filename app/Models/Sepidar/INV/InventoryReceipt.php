@@ -4,6 +4,7 @@ namespace App\Models\Sepidar\INV;
 
 use App\Livewire\Panels\Accounting\InventoryReceipt\Index;
 use App\Models\Sepidar\ACC\DL;
+use App\Support\ItemVat;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -74,18 +75,41 @@ class InventoryReceipt extends Model
 
     public function getPriceAttribute()
     {
-        return $this->TotalPrice;
+        return $this->crmTotalPrice();
+    }
+
+    public function crmTotalPrice(): float
+    {
+        $items = $this->relationLoaded('items')
+            ? $this->items
+            : $this->items()->with('item')->get();
+
+        if ($items->isEmpty()) {
+            return (float) ($this->TotalPrice ?? 0);
+        }
+
+        return (float) $items->sum(function (InventoryReceiptItem $item) {
+            $item->loadMissing('item');
+
+            return $item->crmPrice();
+        });
     }
 
     public function getWeightedAveragePriceAttribute()
     {
-        $totalQuantity = $this->items->sum('Quantity');
+        $items = $this->relationLoaded('items')
+            ? $this->items
+            : $this->items()->with('item')->get();
+
+        $totalQuantity = $items->sum('Quantity');
         if ($totalQuantity == 0) {
             return 0;
         }
 
-        $totalValue = $this->items->sum(function ($item) {
-            return $item->Quantity * $item->Fee;
+        $totalValue = $items->sum(function (InventoryReceiptItem $item) {
+            $item->loadMissing('item');
+
+            return $item->Quantity * $item->crmFee();
         });
 
         return $totalValue / $totalQuantity;

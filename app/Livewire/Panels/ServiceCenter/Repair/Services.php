@@ -67,7 +67,7 @@ class Services extends Component
             'technician_user_id' => (string) Auth::id(),
             'description' => $this->description,
             'service_type' => $this->service_type,
-            'price' => (float) preg_replace('/[^0-9.]/', '', $this->price),
+            'price' => \App\Support\Money::rialToToman((float) preg_replace('/[^0-9.]/', '', $this->price)),
         ]);
 
         $this->description = '';

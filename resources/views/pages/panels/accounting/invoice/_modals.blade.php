@@ -55,7 +55,12 @@
                             @endif
 
                             <div class="min-w-0 flex-1">
-                                <div class="truncate font-medium">{{ $item['title'] }}</div>
+                                <div class="flex items-center gap-2 truncate font-medium">
+                                    <span>{{ $item['title'] }}</span>
+                                    @if (! empty($item['has_vat']))
+                                        <flux:badge color="amber" size="sm">{{ __('app.item_vat_badge') }}</flux:badge>
+                                    @endif
+                                </div>
                                 <div class="mt-0.5 flex min-w-0 items-center gap-x-3 overflow-hidden text-xs text-zinc-500">
                                     <span class="shrink-0 tabular-nums">{{ $item['code'] }}</span>
                                     <span class="shrink-0 whitespace-nowrap">
@@ -68,7 +73,7 @@
                                     </span>
                                     <span class="shrink-0 whitespace-nowrap">
                                         <span>{{ __('app.last_purchase_price') }}:</span>
-                                        <span class="font-semibold text-amber-600 dark:text-amber-400">{{ number_format($item['last_purchase_price']) }}</span>
+                                        <span class="font-semibold text-amber-600 dark:text-amber-400">{{ number_format($item['last_purchase_price']) }} {{ __('app.rial') }}</span>
                                     </span>
                                     <span class="shrink-0 whitespace-nowrap">
                                         <span>{{ __('app.site_price') }}:</span>

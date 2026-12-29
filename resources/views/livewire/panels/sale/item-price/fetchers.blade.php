@@ -22,7 +22,10 @@
                 <flux:error name="link" />
             </flux:field>
 
-            <flux:input wire:model="floor" type="number" min="0" label="کف قیمت (تومان)" />
+            <flux:input.group>
+                <flux:input wire:model="floor" type="number" min="0" label="{{ __('app.fetcher_floor_rial') }}" />
+                <flux:input.group.suffix>{{ __('app.rial') }}</flux:input.group.suffix>
+            </flux:input.group>
             <flux:select wire:model="unit" label="واحد خروجی دریافت‌کننده">
                 <flux:select.option value="auto">تشخیص خودکار در صورت وجود شاهد</flux:select.option>
                 <flux:select.option value="rial">ریال</flux:select.option>
@@ -50,15 +53,15 @@
                         <flux:table.cell>{{ $itemFetcher->fetcher }}</flux:table.cell>
                         <flux:table.cell class="whitespace-nowrap">{{ $itemFetcher->base_domain ?: '—' }}</flux:table.cell>
                         <flux:table.cell class="max-w-xs truncate" title="{{ $itemFetcher->link }}">{{ $itemFetcher->link }}</flux:table.cell>
-                        <flux:table.cell>{{ $itemFetcher->price ? number_format($itemFetcher->price) : '-' }}</flux:table.cell>
+                        <flux:table.cell>{{ $itemFetcher->crmPriceRial() !== null ? number_format($itemFetcher->crmPriceRial()).' '.__('app.rial') : '-' }}</flux:table.cell>
                         <flux:table.cell>
-                            <div>کف: {{ number_format($itemFetcher->floor_toman) }} تومان</div>
+                            <div>{{ __('app.fetcher_floor_rial') }}: {{ number_format($itemFetcher->floorRial()) }} {{ __('app.rial') }}</div>
                             @if ($check = $itemFetcher->last_test)
                                 <div>{{ $check['status'] }} · {{ $check['at'] }}</div>
                                 <div>خروجی: {{ $check['amount'] === null ? '—' : number_format($check['amount']) }} {{ ['rial' => 'ریال', 'toman' => 'تومان'][$check['unit'] ?? ''] ?? 'واحد نامشخص' }} ({{ $check['basis'] }})</div>
-                                @if ($check['toman'] !== null) <div>معادل: {{ number_format($check['toman'], fmod($check['toman'], 1) ? 1 : 0) }} تومان</div> @endif
+                                @if ($check['toman'] !== null) <div>{{ __('app.fetcher_rial_equivalent') }}: {{ number_format(\App\Support\Money::tomanToRial($check['toman']), fmod((float) $check['toman'], 1) ? 1 : 0) }} {{ __('app.rial') }}</div> @endif
                                 @if (($check['receipt_toman'] ?? null) !== null)
-                                    <div>ورودی انبار: {{ number_format($check['receipt_toman'], fmod((float) $check['receipt_toman'], 1) ? 1 : 0) }} تومان</div>
+                                    <div>ورودی انبار: {{ number_format(\App\Support\Money::tomanToRial($check['receipt_toman']), fmod((float) $check['receipt_toman'], 1) ? 1 : 0) }} {{ __('app.rial') }}</div>
                                     @if (($check['diff_percent'] ?? null) !== null)
                                         <div>اختلاف: {{ $check['diff_percent'] }}%</div>
                                     @endif
