@@ -50,7 +50,7 @@ class Items extends Component
     {
         return <<<'HTML'
         <div>
-            <flux:icon.loading />
+            <flux:icon.loader-circle />
         </div>
         HTML;
     }
