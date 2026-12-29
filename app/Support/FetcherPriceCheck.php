@@ -91,13 +91,22 @@ final class FetcherPriceCheck
         return $diffPercent !== null && $diffPercent > self::PRICE_GAP_PERCENT;
     }
 
+    public static function isOutOfStock(?string $message, mixed $lastTest): bool
+    {
+        $label = __('app.out_of_stock');
+        $status = is_array($lastTest) ? ($lastTest['status'] ?? null) : null;
+
+        return $message === $label || $status === $label;
+    }
+
     /**
-     * @return array{error: bool, gap: bool, toman: mixed, receipt_rial: ?float, receipt_toman: ?float, diff_percent: ?float, amount: mixed, unit: mixed, status: mixed}
+     * @return array{out_of_stock: bool, error: bool, gap: bool, toman: mixed, receipt_rial: ?float, receipt_toman: ?float, diff_percent: ?float, amount: mixed, unit: mixed, status: mixed}
      */
     public static function issueState(?string $message, mixed $price, mixed $lastTest, ?float $receiptFeeRial): array
     {
         $check = is_array($lastTest) ? $lastTest : [];
         $toman = $check['toman'] ?? null;
+        $outOfStock = self::isOutOfStock($message, $lastTest);
 
         if ($toman === null && ! filled($message) && $price !== null && $price !== '') {
             $toman = (float) $price;
@@ -107,8 +116,9 @@ final class FetcherPriceCheck
         $diffPercent = self::diffPercent($toman, $receiptToman);
 
         return [
-            'error' => filled($message),
-            'gap' => self::hasPriceGap($diffPercent),
+            'out_of_stock' => $outOfStock,
+            'error' => filled($message) && ! $outOfStock,
+            'gap' => ! $outOfStock && self::hasPriceGap($diffPercent),
             'toman' => $toman,
             'receipt_rial' => $receiptFeeRial,
             'receipt_toman' => $receiptToman,
@@ -117,5 +127,21 @@ final class FetcherPriceCheck
             'unit' => $check['unit'] ?? null,
             'status' => $check['status'] ?? null,
         ];
+    }
+
+    /**
+     * @param  array{out_of_stock?: bool, error?: bool, gap?: bool}  $state
+     */
+    public static function listBucket(array $state): string
+    {
+        if ($state['out_of_stock'] ?? false) {
+            return 'out_of_stock';
+        }
+
+        if (($state['error'] ?? false) || ($state['gap'] ?? false)) {
+            return 'error';
+        }
+
+        return 'ok';
     }
 }

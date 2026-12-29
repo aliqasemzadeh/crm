@@ -118,7 +118,9 @@ Route::middleware(['auth', 'local.network'])->group(function () {
     Route::livewire('/panels/sale/assembly/index', 'pages::panels.sale.assembly.index')->name('panels.sale.assembly.index');
     Route::livewire('/panels/sale/item/index', 'pages::panels.sale.item.index')->name('panels.sale.item.index');
     Route::livewire('/panels/sale/item/fetchers', 'pages::panels.sale.item.index')->name('panels.sale.item.fetchers');
+    Route::livewire('/panels/sale/fetcher/index', 'pages::panels.sale.fetcher.index')->name('panels.sale.fetcher.index');
     Route::livewire('/panels/sale/fetcher-error/index', 'pages::panels.sale.fetcher-error.index')->name('panels.sale.fetcher-error.index');
+    Route::livewire('/panels/sale/fetcher-out-of-stock/index', 'pages::panels.sale.fetcher-out-of-stock.index')->name('panels.sale.fetcher-out-of-stock.index');
     Route::livewire('/panels/sale/item/{item}/stats', 'pages::panels.sale.item.stats')->name('panels.sale.item.stats');
     Route::livewire('/panels/sale/item/{item}', 'pages::panels.sale.item.view')->name('panels.sale.item.view');
     Route::livewire('/panels/sale/item-price/index/{groupingId?}', 'pages::panels.sale.item-price.index')->name('panels.sale.item-price.index');

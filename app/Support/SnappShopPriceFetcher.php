@@ -23,6 +23,7 @@ class SnappShopPriceFetcher
                 if ($logger) {
                     $logger->warning("Could not extract product ID from URL: {$url}");
                 }
+
                 return null;
             }
 
@@ -36,6 +37,14 @@ class SnappShopPriceFetcher
 
             if ($response->successful()) {
                 $data = $response->json();
+
+                if (self::isOutOfStock($data)) {
+                    if ($logger) {
+                        $logger->info('SnappShop product is out of stock');
+                    }
+
+                    throw new FetcherOutOfStockException;
+                }
 
                 // Extract price from variants
                 if (isset($data['data']['variants'][0]['vendor'][0]['price'])) {
@@ -56,6 +65,8 @@ class SnappShopPriceFetcher
                     $logger->warning("API request failed with status: {$response->status()}");
                 }
             }
+        } catch (FetcherOutOfStockException $e) {
+            throw $e;
         } catch (\Exception $e) {
             if ($logger) {
                 $logger->warning("SnappShop fetcher exception: {$e->getMessage()}");
@@ -63,5 +74,62 @@ class SnappShopPriceFetcher
         }
 
         return null;
+    }
+
+    private static function isOutOfStock(mixed $data): bool
+    {
+        if (! is_array($data)) {
+            return false;
+        }
+
+        $product = $data['data'] ?? $data;
+        if (! is_array($product)) {
+            return false;
+        }
+
+        if (FetcherSourceAvailability::statusIsOutOfStock($product['status'] ?? null)) {
+            return true;
+        }
+
+        $variants = $product['variants'] ?? null;
+        if (! is_array($variants) || $variants === []) {
+            return false;
+        }
+
+        $hasAvailableVendor = false;
+        $sawVendor = false;
+
+        foreach ($variants as $variant) {
+            if (! is_array($variant)) {
+                continue;
+            }
+
+            if (array_key_exists('is_available', $variant) && $variant['is_available'] === false) {
+                continue;
+            }
+
+            $vendors = $variant['vendor'] ?? $variant['vendors'] ?? [];
+            if (! is_array($vendors)) {
+                continue;
+            }
+
+            foreach ($vendors as $vendor) {
+                if (! is_array($vendor)) {
+                    continue;
+                }
+
+                $sawVendor = true;
+                $stock = $vendor['stock'] ?? $vendor['quantity'] ?? $vendor['inventory'] ?? null;
+                $available = $vendor['is_available'] ?? $vendor['available'] ?? null;
+
+                if ($available === false || (is_numeric($stock) && (int) $stock <= 0)) {
+                    continue;
+                }
+
+                $hasAvailableVendor = true;
+            }
+        }
+
+        return $sawVendor && ! $hasAvailableVendor;
     }
 }

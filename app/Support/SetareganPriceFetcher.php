@@ -17,7 +17,11 @@ class SetareganPriceFetcher
             $logger->info('Trying HTML scraping method...');
         }
 
-        $price = self::tryHtmlScraping($url, $logger);
+        try {
+            $price = self::tryHtmlScraping($url, $logger);
+        } catch (FetcherOutOfStockException $e) {
+            throw $e;
+        }
 
         if ($price) {
             if ($logger) {
@@ -53,6 +57,7 @@ class SetareganPriceFetcher
             }
 
             $html = $response->body();
+            FetcherSourceAvailability::throwIfHtmlOutOfStock($html, $logger, 'Setaregan');
             $candidates = [];
 
             // 1) meta product_price (if they use something similar)
@@ -167,6 +172,8 @@ class SetareganPriceFetcher
             }
 
             return $best['price'];
+        } catch (FetcherOutOfStockException $e) {
+            throw $e;
         } catch (\Exception $e) {
             if ($logger) {
                 $logger->warning("HTML scraping exception: {$e->getMessage()}");

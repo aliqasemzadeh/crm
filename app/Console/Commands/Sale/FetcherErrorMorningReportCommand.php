@@ -30,6 +30,10 @@ class FetcherErrorMorningReportCommand extends Command
                 $fees[(int) $fetcher->item_id] ?? null
             );
 
+            if ($state['out_of_stock'] ?? false) {
+                continue;
+            }
+
             if ($state['error']) {
                 $errorCount++;
             }

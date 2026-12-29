@@ -3,10 +3,19 @@
 namespace App\Livewire\Panels\Accounting\PriceNote;
 
 use App\Models\Accounting\PriceNote\ItemPriceFetcher;
+use App\Services\PriceFetcher\FetcherUpdater;
+use App\Support\DigikalaPriceFetcher;
+use App\Support\FafaitPriceFetcher;
+use App\Support\FaterPriceFetcher;
+use App\Support\HadishPriceFetcher;
+use App\Support\MarkaziPriceFetcher;
+use App\Support\SetareganPriceFetcher;
+use App\Support\SnappShopPriceFetcher;
+use App\Support\TechnolifePriceFetcher;
+use App\Support\WooPriceFetcher;
 use Flux\Flux;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
-use Illuminate\Support\Facades\Log;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Lazy;
 use Livewire\Component;
@@ -17,15 +26,15 @@ class FetcherCard extends Component
     public $itemId;
 
     protected array $supportedFetchers = [
-        'DigikalaPriceFetcher' => \App\Support\DigikalaPriceFetcher::class,
-        'FafaitPriceFetcher' => \App\Support\FafaitPriceFetcher::class,
-        'FaterPriceFetcher' => \App\Support\FaterPriceFetcher::class,
-        'MarkaziPriceFetcher' => \App\Support\MarkaziPriceFetcher::class,
-        'SetareganPriceFetcher' => \App\Support\SetareganPriceFetcher::class,
-        'HadishPriceFetcher' => \App\Support\HadishPriceFetcher::class,
-        'TechnolifePriceFetcher' => \App\Support\TechnolifePriceFetcher::class,
-        'SnappShopPriceFetcher' => \App\Support\SnappShopPriceFetcher::class,
-        'WooCommerce' => \App\Support\WooPriceFetcher::class,
+        'DigikalaPriceFetcher' => DigikalaPriceFetcher::class,
+        'FafaitPriceFetcher' => FafaitPriceFetcher::class,
+        'FaterPriceFetcher' => FaterPriceFetcher::class,
+        'MarkaziPriceFetcher' => MarkaziPriceFetcher::class,
+        'SetareganPriceFetcher' => SetareganPriceFetcher::class,
+        'HadishPriceFetcher' => HadishPriceFetcher::class,
+        'TechnolifePriceFetcher' => TechnolifePriceFetcher::class,
+        'SnappShopPriceFetcher' => SnappShopPriceFetcher::class,
+        'WooCommerce' => WooPriceFetcher::class,
     ];
 
     #[Computed]
@@ -75,32 +84,14 @@ class FetcherCard extends Component
             return;
         }
 
-        $fetcherClass = $this->supportedFetchers[$itemFetcher->fetcher] ?? null;
-
-        if ($fetcherClass) {
-            try {
-                $logger = Log::channel('single');
-                $price = $fetcherClass::fetchPrice($itemFetcher->link, $logger);
-
-                if ($price) {
-                    $itemFetcher->update([
-                        'price' => (string) $price,
-                        'message' => null,
-                    ]);
-                    Flux::toast(__('app.saved_successfully', ['name' => __('app.fetcher')]));
-                } else {
-                    $itemFetcher->update([
-                        'message' => 'Could not fetch price',
-                    ]);
-                    Flux::toast(text: 'Could not fetch price', variant: 'danger');
-                }
-            } catch (\Exception $e) {
-                $itemFetcher->update([
-                    'message' => $e->getMessage(),
-                ]);
-                Flux::toast(text: $e->getMessage(), variant: 'danger');
-            }
-        }
+        $success = app(FetcherUpdater::class)->update($itemFetcher);
+        $itemFetcher->refresh();
+        Flux::toast(
+            $success
+                ? __('app.saved_successfully', ['name' => __('app.fetcher')])
+                : ($itemFetcher->isOutOfStock() ? $itemFetcher->sourceOutOfStockLabel() : __('app.fetcher_fetch_failed')),
+            variant: $success ? 'success' : 'danger'
+        );
 
         $this->bustFetchersCache();
     }

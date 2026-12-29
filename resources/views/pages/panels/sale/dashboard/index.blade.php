@@ -359,12 +359,32 @@ new #[Layout('layouts.panels.sale')] class extends Component
             </flux:card>
         @endcan
 
+        @can('sales_fetcher_index')
+            <flux:card class="space-y-3">
+                <flux:heading size="lg">{{ __('app.sales_fetchers_ok') }}</flux:heading>
+                <flux:text>{{ __('app.sales_fetchers_ok_description') }}</flux:text>
+                <flux:button variant="primary" color="emerald" href="{{ route('panels.sale.fetcher.index') }}" wire:navigate class="w-full">
+                    {{ __('app.sales_fetchers_ok') }}
+                </flux:button>
+            </flux:card>
+        @endcan
+
         @can('sales_fetcher_error_index')
             <flux:card class="space-y-3">
                 <flux:heading size="lg">{{ __('app.sales_fetcher_errors') }}</flux:heading>
                 <flux:text>{{ __('app.sales_fetcher_errors_description') }}</flux:text>
                 <flux:button variant="primary" color="rose" href="{{ route('panels.sale.fetcher-error.index') }}" wire:navigate class="w-full">
                     {{ __('app.sales_fetcher_errors') }}
+                </flux:button>
+            </flux:card>
+        @endcan
+
+        @can('sales_fetcher_out_of_stock_index')
+            <flux:card class="space-y-3">
+                <flux:heading size="lg">{{ __('app.sales_fetchers_out_of_stock') }}</flux:heading>
+                <flux:text>{{ __('app.sales_fetchers_out_of_stock_description') }}</flux:text>
+                <flux:button variant="primary" color="amber" href="{{ route('panels.sale.fetcher-out-of-stock.index') }}" wire:navigate class="w-full">
+                    {{ __('app.sales_fetchers_out_of_stock') }}
                 </flux:button>
             </flux:card>
         @endcan

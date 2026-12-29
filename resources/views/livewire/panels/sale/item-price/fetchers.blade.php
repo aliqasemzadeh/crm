@@ -1,13 +1,44 @@
 <flux:modal name="panels.sale.item-price.fetchers.modal" class="min-w-[80%]" flyout position="right">
     <div class="space-y-6">
-        <div>
-            <flux:heading size="lg">{{ __('app.fetchers') }}</flux:heading>
+        <div class="flex flex-wrap items-start justify-between gap-3">
+            <div>
+                <flux:heading size="lg">{{ __('app.fetcher_manage_item') }}</flux:heading>
+                @if ($this->item)
+                    <flux:text>{{ $this->item->Code }} · {{ $this->item->Title }}</flux:text>
+                @endif
+            </div>
+            <div class="flex flex-wrap items-center gap-1">
+                @if ($this->item?->siteUrl())
+                    <flux:tooltip content="{{ __('app.open_setaregan_site') }}">
+                        <flux:button size="xs" variant="primary" color="rose" icon="external-link" icon:variant="outline" href="{{ $this->item->siteUrl() }}" target="_blank" rel="noopener noreferrer" />
+                    </flux:tooltip>
+                @endif
+                @can('sales_item_site_edit')
+                    @if ($this->itemId)
+                        <flux:tooltip content="{{ __('app.website_edit') }}">
+                            <flux:button size="xs" variant="primary" color="fuchsia" icon="globe-alt" icon:variant="outline" wire:click="$dispatch('panels.sale.item-price.edit-site.assign-data', { id: {{ (int) $this->itemId }} })" />
+                        </flux:tooltip>
+                    @endif
+                @endcan
+            </div>
         </div>
+
+        @if ($this->item?->isSiteExcluded())
+            <flux:callout variant="warning" icon="ban">{{ __('app.item_should_not_go_to_site') }}</flux:callout>
+        @elseif ($this->item && ! $this->item->hasSiteCode())
+            <flux:callout variant="warning" icon="triangle-alert">{{ __('app.irancode_not_set') }}</flux:callout>
+        @endif
+
+        @canany(['sales_item_site_edit', 'sales_item_fee'])
+            @if ($this->itemId)
+                <livewire:panels.sale.item-price.item-fee :itemId="$this->itemId" :key="'fetcher-item-fee-'.$this->itemId" />
+            @endif
+        @endcanany
 
         <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
             <flux:field>
                 <flux:label>{{ __('app.fetcher') }}</flux:label>
-                <flux:select wire:model="fetcher" placeholder="{{ __('app.select_fetcher') }}">
+                <flux:select wire:model="fetcher" placeholder="{{ __('app.select_fetcher') }}" searchable>
                     <flux:select.option></flux:select.option>
                     @foreach($supportedFetchers as $name => $class)
                         <flux:select.option :value="$name">{{ $name }}</flux:select.option>
@@ -30,14 +61,16 @@
                 </flux:input.group>
                 <flux:error name="floor" />
             </flux:field>
-            <flux:select wire:model="unit" label="واحد خروجی دریافت‌کننده">
-                <flux:select.option value="auto">تشخیص خودکار در صورت وجود شاهد</flux:select.option>
-                <flux:select.option value="rial">ریال</flux:select.option>
-                <flux:select.option value="toman">تومان</flux:select.option>
+            <flux:select wire:model="unit" :label="__('app.fetcher_output_unit')" searchable>
+                <flux:select.option value="auto">{{ __('app.fetcher_output_unit_auto') }}</flux:select.option>
+                <flux:select.option value="rial">{{ __('app.fetcher_unit_rial') }}</flux:select.option>
+                <flux:select.option value="toman">{{ __('app.fetcher_unit_toman') }}</flux:select.option>
             </flux:select>
             <div class="flex items-end gap-2">
-                <flux:button wire:click="add" variant="primary">{{ $editingId ? 'ذخیرهٔ تنظیمات' : __('app.add_fetcher') }}</flux:button>
-                @if ($editingId) <flux:button wire:click="resetForm">انصراف</flux:button> @endif
+                <flux:button wire:click="add" variant="primary" color="orange" class="w-full">{{ $editingId ? __('app.save') : __('app.add_fetcher') }}</flux:button>
+                @if ($editingId)
+                    <flux:button wire:click="resetForm" class="w-full">{{ __('app.cancel') }}</flux:button>
+                @endif
             </div>
         </div>
 
@@ -47,7 +80,7 @@
                 <flux:table.column>{{ __('app.base_domain') }}</flux:table.column>
                 <flux:table.column>{{ __('app.link') }}</flux:table.column>
                 <flux:table.column>{{ __('app.last_fetched_price') }}</flux:table.column>
-                <flux:table.column>کف و آخرین تست</flux:table.column>
+                <flux:table.column>{{ __('app.fetcher_last_test') }}</flux:table.column>
                 <flux:table.column>{{ __('app.message') }}</flux:table.column>
                 <flux:table.column>{{ __('app.action') }}</flux:table.column>
             </flux:table.columns>
@@ -62,41 +95,39 @@
                             <div>{{ __('app.fetcher_floor_rial') }}: {{ number_format($itemFetcher->floorRial()) }} {{ __('app.rial') }}</div>
                             @if ($check = $itemFetcher->last_test)
                                 <div>{{ $check['status'] }} · {{ $check['at'] }}</div>
-                                <div>خروجی: {{ $check['amount'] === null ? '—' : number_format($check['amount']) }} {{ ['rial' => 'ریال', 'toman' => 'تومان'][$check['unit'] ?? ''] ?? 'واحد نامشخص' }} ({{ $check['basis'] }})</div>
+                                <div>{{ __('app.fetcher_raw_output') }}: {{ $check['amount'] === null ? '—' : number_format($check['amount']) }} {{ ['rial' => __('app.fetcher_unit_rial'), 'toman' => __('app.fetcher_unit_toman')][$check['unit'] ?? ''] ?? __('app.fetcher_unit_unknown') }} ({{ $check['basis'] }})</div>
                                 @if ($check['toman'] !== null) <div>{{ __('app.fetcher_rial_equivalent') }}: {{ number_format(\App\Support\Money::tomanToRial($check['toman']), fmod((float) $check['toman'], 1) ? 1 : 0) }} {{ __('app.rial') }}</div> @endif
                                 @if (($check['receipt_toman'] ?? null) !== null)
-                                    <div>ورودی انبار: {{ number_format(\App\Support\Money::tomanToRial($check['receipt_toman']), fmod((float) $check['receipt_toman'], 1) ? 1 : 0) }} {{ __('app.rial') }}</div>
+                                    <div>{{ __('app.fetcher_warehouse_toman') }}: {{ number_format(\App\Support\Money::tomanToRial($check['receipt_toman']), fmod((float) $check['receipt_toman'], 1) ? 1 : 0) }} {{ __('app.rial') }}</div>
                                     @if (($check['diff_percent'] ?? null) !== null)
-                                        <div>اختلاف: {{ $check['diff_percent'] }}%</div>
+                                        <div>{{ __('app.fetcher_price_diff') }}: {{ $check['diff_percent'] }}%</div>
                                     @endif
                                 @endif
                             @else
-                                <div>تست نشده</div>
+                                <div>{{ __('app.fetcher_not_tested') }}</div>
                             @endif
                         </flux:table.cell>
                         <flux:table.cell>
-                            @if($itemFetcher->message)
-                                <span class="text-red-500 text-xs">{{ $itemFetcher->message }}</span>
+                            <x-sale.fetcher.status :fetcher="$itemFetcher" />
+                            @if($itemFetcher->updated_at)
+                                <span class="text-xs">{{ \Morilog\Jalali\Jalalian::fromDateTime($itemFetcher->updated_at)->format('Y/m/d H:i:s') }}</span>
                             @endif
-                                @if($itemFetcher->updated_at)
-                                    <span
-                                        class="text-xs">{{ \Morilog\Jalali\Jalalian::fromDateTime($itemFetcher->updated_at)->format('Y/m/d H:i:s') }}</span>
-                                @endif
                         </flux:table.cell>
                         <flux:table.cell>
                             <div class="flex gap-2">
-                                <flux:button size="xs" href="{{ $itemFetcher->link }}" target="_blank" rel="nofollow noopener noreferrer">
-                                    <flux:icon.link class="w-4 h-4" />
-                                </flux:button>
-                                <flux:button size="xs" wire:click="edit({{ $itemFetcher->id }})">تنظیمات</flux:button>
-                                <flux:button size="xs" wire:click="testPrice({{ $itemFetcher->id }})" wire:loading.attr="disabled">تست قیمت</flux:button>
-                                <flux:button size="xs" title="دریافت و ذخیرهٔ قیمت" wire:click="run({{ $itemFetcher->id }})" variant="primary" color="green" wire:loading.attr="disabled">
-                                    <flux:icon.play class="w-4 h-4" />
-                                </flux:button>
-                                <flux:button size="xs" wire:click="delete({{ $itemFetcher->id }})" variant="danger" wire:confirm="{{ __('app.are_you_sure') }}">
-                                    <flux:icon.trash class="w-4 h-4" />
-                                </flux:button>
-
+                                <flux:tooltip content="{{ __('app.fetcher_open_source') }}">
+                                    <flux:button size="xs" variant="primary" color="zinc" icon="link" icon:variant="outline" href="{{ $itemFetcher->link }}" target="_blank" rel="nofollow noopener noreferrer" />
+                                </flux:tooltip>
+                                <flux:tooltip content="{{ __('app.fetcher_set_unit') }}">
+                                    <flux:button size="xs" variant="primary" color="amber" icon="cog" icon:variant="outline" wire:click="edit({{ $itemFetcher->id }})" />
+                                </flux:tooltip>
+                                <flux:button size="xs" wire:click="testPrice({{ $itemFetcher->id }})" wire:loading.attr="disabled">{{ __('app.fetcher_last_test') }}</flux:button>
+                                <flux:tooltip content="{{ __('app.fetcher_retry') }}">
+                                    <flux:button size="xs" variant="primary" color="green" icon="play" icon:variant="outline" wire:click="run({{ $itemFetcher->id }})" wire:loading.attr="disabled" />
+                                </flux:tooltip>
+                                <flux:tooltip content="{{ __('app.delete') }}">
+                                    <flux:button size="xs" variant="primary" color="red" icon="trash" icon:variant="outline" wire:click="delete({{ $itemFetcher->id }})" wire:confirm="{{ __('app.are_you_sure') }}" />
+                                </flux:tooltip>
                             </div>
                         </flux:table.cell>
                     </flux:table.row>

@@ -2,6 +2,7 @@
 
 namespace App\Models\Accounting\PriceNote;
 
+use App\Support\FetcherPriceCheck;
 use App\Support\Money;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Casts\Attribute;
@@ -40,6 +41,18 @@ class ItemPriceFetcher extends Model
         }
 
         return Money::tomanToRial($this->price);
+    }
+
+    public function isOutOfStock(): bool
+    {
+        return FetcherPriceCheck::isOutOfStock($this->message, $this->last_test);
+    }
+
+    public function sourceOutOfStockLabel(): string
+    {
+        return __('app.fetcher_source_out_of_stock', [
+            'domain' => $this->base_domain ?: $this->fetcher,
+        ]);
     }
 
     public function floorRial(): int

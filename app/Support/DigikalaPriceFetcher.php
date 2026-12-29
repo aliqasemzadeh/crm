@@ -24,43 +24,46 @@ class DigikalaPriceFetcher
             $logger->info("Extracted product ID: {$productId}");
         }
 
-        // Try multiple methods to fetch price
-        if ($logger) {
-            $logger->info('Trying API method...');
-        }
-        $price = self::tryApiMethod($productId, $logger);
-        if ($price) {
-            $unit = 'toman';
+        try {
             if ($logger) {
-                $logger->info("Price found via API method: {$price} Toman");
+                $logger->info('Trying API method...');
+            }
+            $price = self::tryApiMethod($productId, $logger);
+            if ($price) {
+                $unit = 'toman';
+                if ($logger) {
+                    $logger->info("Price found via API method: {$price} Toman");
+                }
+
+                return $price;
             }
 
-            return $price;
-        }
-
-        if ($logger) {
-            $logger->info('Trying web API method...');
-        }
-        $price = self::tryWebApiMethod($productId, $logger);
-        if ($price) {
-            $unit = 'toman';
             if ($logger) {
-                $logger->info("Price found via web API method: {$price} Toman");
+                $logger->info('Trying web API method...');
+            }
+            $price = self::tryWebApiMethod($productId, $logger);
+            if ($price) {
+                $unit = 'toman';
+                if ($logger) {
+                    $logger->info("Price found via web API method: {$price} Toman");
+                }
+
+                return $price;
             }
 
-            return $price;
-        }
-
-        if ($logger) {
-            $logger->info('Trying HTML scraping method...');
-        }
-        $price = self::tryHtmlScraping($productId, $logger);
-        if ($price) {
             if ($logger) {
-                $logger->info("Price found via HTML scraping: {$price} Toman");
+                $logger->info('Trying HTML scraping method...');
             }
+            $price = self::tryHtmlScraping($productId, $logger);
+            if ($price) {
+                if ($logger) {
+                    $logger->info("Price found via HTML scraping: {$price} Toman");
+                }
 
-            return $price;
+                return $price;
+            }
+        } catch (FetcherOutOfStockException $e) {
+            throw $e;
         }
 
         if ($logger) {
@@ -83,31 +86,19 @@ class DigikalaPriceFetcher
             if ($response->successful()) {
                 $data = $response->json();
                 if (is_array($data)) {
-                    // Try multiple paths
-                    $paths = [
-                        'data.product.default_variant.price.selling_price',
-                        'data.product.price.selling_price',
-                        'data.product.defaultVariant.price.selling_price',
-                        'product.default_variant.price.selling_price',
-                        'product.price.selling_price',
-                    ];
+                    return self::priceFromApiPayload($data, $logger);
+                }
 
-                    foreach ($paths as $path) {
-                        $price = self::getNestedValue($data, $path);
-                        if ($price && is_numeric($price)) {
-                            return (int) ($price / 10);
-                        }
-                    }
-                } else {
-                    if ($logger) {
-                        $logger->warning('API returned non-array data');
-                    }
+                if ($logger) {
+                    $logger->warning('API returned non-array data');
                 }
             } else {
                 if ($logger) {
                     $logger->warning("API request failed with status: {$response->status()}");
                 }
             }
+        } catch (FetcherOutOfStockException $e) {
+            throw $e;
         } catch (\Exception $e) {
             if ($logger) {
                 $logger->warning("API method exception: {$e->getMessage()}");
@@ -137,19 +128,9 @@ class DigikalaPriceFetcher
                 if ($response->successful()) {
                     $data = $response->json();
                     if (is_array($data)) {
-                        $paths = [
-                            'data.product.default_variant.price.selling_price',
-                            'data.product.price.selling_price',
-                            'data.product.defaultVariant.price.selling_price',
-                            'product.default_variant.price.selling_price',
-                            'product.price.selling_price',
-                        ];
-
-                        foreach ($paths as $path) {
-                            $price = self::getNestedValue($data, $path);
-                            if ($price && is_numeric($price)) {
-                                return (int) ($price / 10);
-                            }
+                        $price = self::priceFromApiPayload($data, $logger);
+                        if ($price) {
+                            return $price;
                         }
                     } else {
                         if ($logger) {
@@ -161,6 +142,8 @@ class DigikalaPriceFetcher
                         $logger->warning("Web API endpoint {$endpoint} failed with status: {$response->status()}");
                     }
                 }
+            } catch (FetcherOutOfStockException $e) {
+                throw $e;
             } catch (\Exception $e) {
                 if ($logger) {
                     $logger->warning("Web API endpoint {$endpoint} exception: {$e->getMessage()}");
@@ -186,11 +169,18 @@ class DigikalaPriceFetcher
 
             if ($response->successful()) {
                 $html = $response->body();
+                FetcherSourceAvailability::throwIfHtmlOutOfStock($html, $logger, 'Digikala');
 
                 // Method 1: Look for __NEXT_DATA__ script tag (Next.js)
                 if (preg_match('/<script[^>]*id=["\']__NEXT_DATA__["\'][^>]*>(.+?)<\/script>/s', $html, $matches)) {
                     $jsonData = json_decode($matches[1], true);
                     if ($jsonData && is_array($jsonData)) {
+                        $status = self::getNestedValue($jsonData, 'props.pageProps.product.status')
+                            ?? self::getNestedValue($jsonData, 'props.pageProps.product.default_variant.status');
+                        if (FetcherSourceAvailability::statusIsOutOfStock($status)) {
+                            throw new FetcherOutOfStockException;
+                        }
+
                         // Try different paths in Next.js data structure
                         $paths = [
                             'props.pageProps.product.default_variant.price.selling_price',
@@ -252,9 +242,46 @@ class DigikalaPriceFetcher
                     $logger->warning("HTML request failed with status: {$response->status()}");
                 }
             }
+        } catch (FetcherOutOfStockException $e) {
+            throw $e;
         } catch (\Exception $e) {
             if ($logger) {
                 $logger->warning("HTML scraping exception: {$e->getMessage()}");
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     */
+    private static function priceFromApiPayload(array $data, $logger = null): ?int
+    {
+        $status = self::getNestedValue($data, 'data.product.status')
+            ?? self::getNestedValue($data, 'data.product.default_variant.status')
+            ?? self::getNestedValue($data, 'product.status');
+
+        if (FetcherSourceAvailability::statusIsOutOfStock($status)) {
+            if ($logger) {
+                $logger->info('Digikala product is out of stock');
+            }
+
+            throw new FetcherOutOfStockException;
+        }
+
+        $paths = [
+            'data.product.default_variant.price.selling_price',
+            'data.product.price.selling_price',
+            'data.product.defaultVariant.price.selling_price',
+            'product.default_variant.price.selling_price',
+            'product.price.selling_price',
+        ];
+
+        foreach ($paths as $path) {
+            $price = self::getNestedValue($data, $path);
+            if ($price && is_numeric($price)) {
+                return (int) ($price / 10);
             }
         }
 

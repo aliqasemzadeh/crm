@@ -66,8 +66,11 @@ class FetcherCard extends Component
         }
 
         $success = app(FetcherUpdater::class)->update($itemFetcher);
+        $itemFetcher->refresh();
         Flux::toast(
-            $success ? __('app.saved_successfully', ['name' => __('app.fetcher')]) : __('app.fetcher_fetch_failed'),
+            $success
+                ? __('app.saved_successfully', ['name' => __('app.fetcher')])
+                : ($itemFetcher->isOutOfStock() ? $itemFetcher->sourceOutOfStockLabel() : __('app.fetcher_fetch_failed')),
             variant: $success ? 'success' : 'danger'
         );
 

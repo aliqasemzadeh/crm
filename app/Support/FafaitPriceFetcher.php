@@ -20,7 +20,12 @@ class FafaitPriceFetcher
             $logger->info('Trying HTML scraping method...');
         }
 
-        $price = self::tryHtmlScraping($url, $logger);
+        try {
+            $price = self::tryHtmlScraping($url, $logger);
+        } catch (FetcherOutOfStockException $e) {
+            throw $e;
+        }
+
         if ($price) {
             if ($logger) {
                 $logger->info("Price found via HTML scraping: {$price}");
@@ -47,7 +52,16 @@ class FafaitPriceFetcher
             ])->timeout(15)->get($url);
 
             if ($response->successful()) {
-                $extracted = self::extractPrice($response->body(), $url);
+                $html = $response->body();
+                if (self::isOutOfStock($html)) {
+                    if ($logger) {
+                        $logger->info('Fafait product is out of stock');
+                    }
+
+                    throw new FetcherOutOfStockException;
+                }
+
+                $extracted = self::extractPrice($html, $url);
                 if ($extracted !== null) {
                     if ($logger) {
                         $logger->info("Selected price: {$extracted['price']} from source: {$extracted['source']}");
@@ -64,6 +78,8 @@ class FafaitPriceFetcher
                     $logger->warning("HTML request failed with status: {$response->status()}");
                 }
             }
+        } catch (FetcherOutOfStockException $e) {
+            throw $e;
         } catch (\Exception $e) {
             if ($logger) {
                 $logger->warning("HTML scraping exception: {$e->getMessage()}");
@@ -71,6 +87,34 @@ class FafaitPriceFetcher
         }
 
         return null;
+    }
+
+    private static function isOutOfStock(string $html): bool
+    {
+        $availability = strtolower((string) (self::metaContent($html, 'product:availability') ?? self::metaContent($html, 'availability') ?? ''));
+        if ($availability !== '' && (str_contains($availability, 'out of stock') || str_contains($availability, 'outofstock'))) {
+            return true;
+        }
+
+        if (preg_match_all('/<script[^>]*type=["\']application\/ld\+json["\'][^>]*>(.+?)<\/script>/s', $html, $scriptMatches)) {
+            foreach ($scriptMatches[1] as $scriptContent) {
+                $jsonData = json_decode($scriptContent, true);
+                if (! is_array($jsonData)) {
+                    continue;
+                }
+
+                foreach (self::productNodes($jsonData) as $product) {
+                    $offers = $product['offers'] ?? null;
+                    $offer = is_array($offers) && array_is_list($offers) ? ($offers[0] ?? null) : $offers;
+                    $offerAvailability = is_array($offer) ? (string) ($offer['availability'] ?? '') : '';
+                    if (str_contains($offerAvailability, 'OutOfStock')) {
+                        return true;
+                    }
+                }
+            }
+        }
+
+        return FetcherSourceAvailability::htmlIsOutOfStock($html);
     }
 
     /**

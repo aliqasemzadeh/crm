@@ -54,16 +54,45 @@
             </flux:sidebar.item>
         @endcan
 
-        @can('sales_fetcher_error_index')
-            <flux:sidebar.item
-                icon="triangle-alert"
-                href="{{ route('panels.sale.fetcher-error.index') }}"
-                :current="request()->routeIs('panels.sale.fetcher-error.*')"
-                wire:navigate
+        @canany(['sales_fetcher_index', 'sales_fetcher_error_index', 'sales_fetcher_out_of_stock_index'])
+            <flux:sidebar.group
+                expandable
+                heading="{{ __('app.sales_fetchers_menu') }}"
+                class="grid"
+                :expanded="request()->routeIs('panels.sale.fetcher.*') || request()->routeIs('panels.sale.fetcher-error.*') || request()->routeIs('panels.sale.fetcher-out-of-stock.*')"
             >
-                {{ __('app.sales_fetcher_errors') }}
-            </flux:sidebar.item>
-        @endcan
+                @can('sales_fetcher_index')
+                    <flux:sidebar.item
+                        icon="circle-check"
+                        href="{{ route('panels.sale.fetcher.index') }}"
+                        :current="request()->routeIs('panels.sale.fetcher.*')"
+                        wire:navigate
+                    >
+                        {{ __('app.sales_fetchers_ok') }}
+                    </flux:sidebar.item>
+                @endcan
+                @can('sales_fetcher_error_index')
+                    <flux:sidebar.item
+                        icon="triangle-alert"
+                        href="{{ route('panels.sale.fetcher-error.index') }}"
+                        :current="request()->routeIs('panels.sale.fetcher-error.*')"
+                        wire:navigate
+                    >
+                        {{ __('app.sales_fetcher_errors') }}
+                    </flux:sidebar.item>
+                @endcan
+                @can('sales_fetcher_out_of_stock_index')
+                    <flux:sidebar.item
+                        icon="package-x"
+                        href="{{ route('panels.sale.fetcher-out-of-stock.index') }}"
+                        :current="request()->routeIs('panels.sale.fetcher-out-of-stock.*')"
+                        wire:navigate
+                    >
+                        {{ __('app.sales_fetchers_out_of_stock') }}
+                    </flux:sidebar.item>
+                @endcan
+            </flux:sidebar.group>
+        @endcanany
 
         @can('sales_item_price_index')
             <flux:sidebar.item

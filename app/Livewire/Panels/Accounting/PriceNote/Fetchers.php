@@ -3,6 +3,7 @@
 namespace App\Livewire\Panels\Accounting\PriceNote;
 
 use App\Models\Accounting\PriceNote\ItemPriceFetcher;
+use App\Services\PriceFetcher\FetcherUpdater;
 use App\Support\DigikalaPriceFetcher;
 use App\Support\FafaitPriceFetcher;
 use App\Support\FaterPriceFetcher;
@@ -14,7 +15,6 @@ use App\Support\TechnolifePriceFetcher;
 use App\Support\WooPriceFetcher;
 use Flux\Flux;
 use Illuminate\Support\Facades\Cache;
-use Illuminate\Support\Facades\Log;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\On;
 use Livewire\Component;
@@ -98,32 +98,14 @@ class Fetchers extends Component
             return;
         }
 
-        $fetcherClass = $this->supportedFetchers[$itemFetcher->fetcher] ?? null;
-
-        if ($fetcherClass) {
-            try {
-                $logger = Log::channel('single');
-                $price = $fetcherClass::fetchPrice($itemFetcher->link, $logger);
-
-                if ($price) {
-                    $itemFetcher->update([
-                        'price' => (string) $price,
-                        'message' => null,
-                    ]);
-                    Flux::toast(__('app.saved_successfully', ['name' => __('app.fetcher')]));
-                } else {
-                    $itemFetcher->update([
-                        'message' => 'Could not fetch price',
-                    ]);
-                    Flux::toast(text: 'Could not fetch price', variant: 'danger');
-                }
-            } catch (\Exception $e) {
-                $itemFetcher->update([
-                    'message' => $e->getMessage(),
-                ]);
-                Flux::toast(text: $e->getMessage(), variant: 'danger');
-            }
-        }
+        $success = app(FetcherUpdater::class)->update($itemFetcher);
+        $itemFetcher->refresh();
+        Flux::toast(
+            $success
+                ? __('app.saved_successfully', ['name' => __('app.fetcher')])
+                : ($itemFetcher->isOutOfStock() ? $itemFetcher->sourceOutOfStockLabel() : __('app.fetcher_fetch_failed')),
+            variant: $success ? 'success' : 'danger'
+        );
 
         $this->bustFetchersCache();
     }

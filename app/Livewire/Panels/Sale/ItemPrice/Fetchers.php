@@ -3,6 +3,7 @@
 namespace App\Livewire\Panels\Sale\ItemPrice;
 
 use App\Models\Accounting\PriceNote\ItemPriceFetcher;
+use App\Models\Sepidar\INV\Item;
 use App\Services\PriceFetcher\FetcherUpdater;
 use App\Support\DigikalaPriceFetcher;
 use App\Support\FafaitPriceFetcher;
@@ -62,8 +63,14 @@ class Fetchers extends Component
 
         $this->itemId = $id;
         $this->resetForm();
-        unset($this->fetchers);
+        unset($this->fetchers, $this->item);
         $this->js('$flux.modal(\'panels.sale.item-price.fetchers.modal\').show()');
+    }
+
+    #[On('panels.sale.item-price.items.refresh')]
+    public function refreshItem(): void
+    {
+        unset($this->fetchers, $this->item);
     }
 
     #[Computed]
@@ -74,6 +81,20 @@ class Fetchers extends Component
         }
 
         return ItemPriceFetcher::where('item_id', $this->itemId)->get();
+    }
+
+    #[Computed]
+    public function item(): ?Item
+    {
+        if (! $this->itemId) {
+            return null;
+        }
+
+        try {
+            return Item::query()->find($this->itemId);
+        } catch (\Throwable) {
+            return null;
+        }
     }
 
     protected function bustFetchersCache(): void

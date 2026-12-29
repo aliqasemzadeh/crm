@@ -44,9 +44,7 @@
                         <flux:table.cell class="max-w-xs truncate" title="{{ $itemFetcher->link }}">{{ $itemFetcher->link }}</flux:table.cell>
                         <flux:table.cell>{{ $itemFetcher->crmPriceRial() !== null ? number_format($itemFetcher->crmPriceRial()).' '.__('app.rial') : '-' }}</flux:table.cell>
                         <flux:table.cell>
-                            @if($itemFetcher->message)
-                                <span class="text-red-500 text-xs">{{ $itemFetcher->message }}</span>
-                            @endif
+                            <x-sale.fetcher.status :fetcher="$itemFetcher" />
                                 @if($itemFetcher->updated_at)
                                     <span
                                         class="text-xs">{{ \Morilog\Jalali\Jalalian::fromDateTime($itemFetcher->updated_at)->format('Y/m/d H:i:s') }}</span>

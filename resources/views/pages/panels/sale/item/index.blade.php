@@ -606,6 +606,7 @@ new #[Layout('layouts.panels.sale')] class extends Component
                                 <flux:table.cell>
                                     @forelse ($this->pageFetchers->get($item->ItemID, []) as $assignment)
                                         <div>{{ $assignment->fetcher }} · {{ $assignment->base_domain ?: '—' }} · {{ $assignment->crmPriceRial() !== null ? number_format($assignment->crmPriceRial()).' '.__('app.rial') : '—' }} · {{ $assignment->last_test['status'] ?? __('app.fetcher_not_tested') }}</div>
+                                        <x-sale.fetcher.status :fetcher="$assignment" />
                                     @empty
                                         بدون دریافت‌کننده
                                     @endforelse

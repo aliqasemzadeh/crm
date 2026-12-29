@@ -22,6 +22,7 @@ class WooPriceFetcher
 
             if ($response->successful()) {
                 $html = $response->body();
+                FetcherSourceAvailability::throwIfHtmlOutOfStock($html, $logger, 'WooCommerce');
 
                 // Method 1: Extract from <meta name="twitter:data1" content="2,268,000&nbsp;تومان - 3,250,000&nbsp;تومان" />
                 if (preg_match('/<meta[^>]*name=["\']twitter:data1["\'][^>]*content=["\']([^"\']+)["\']/', $html, $matches)) {
@@ -38,6 +39,7 @@ class WooPriceFetcher
                     if ($price) {
                         $label = html_entity_decode($priceText);
                         $unit = str_contains($label, 'تومان') ? 'toman' : (str_contains($label, 'ریال') ? 'rial' : null);
+
                         return $price;
                     }
                 }
@@ -49,6 +51,7 @@ class WooPriceFetcher
                         if (preg_match('/<meta[^>]*property=["\']product:price:currency["\'][^>]*content=["\'](IRR|IRT)["\']/i', $html, $currency)) {
                             $unit = strtoupper($currency[1]) === 'IRR' ? 'rial' : 'toman';
                         }
+
                         return $price;
                     }
                 }
@@ -61,6 +64,8 @@ class WooPriceFetcher
                     $logger->warning("HTML request failed with status: {$response->status()}");
                 }
             }
+        } catch (FetcherOutOfStockException $e) {
+            throw $e;
         } catch (\Exception $e) {
             if ($logger) {
                 $logger->warning("WooPriceFetcher exception: {$e->getMessage()}");
@@ -83,7 +88,7 @@ class WooPriceFetcher
         // Remove commas and non-numeric characters (except the price itself)
         $normalized = preg_replace('/[^\d]/', '', $normalized);
 
-        if (is_numeric($normalized) && !empty($normalized)) {
+        if (is_numeric($normalized) && ! empty($normalized)) {
             return (int) $normalized;
         }
 

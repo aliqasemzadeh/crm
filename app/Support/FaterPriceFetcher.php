@@ -16,7 +16,12 @@ class FaterPriceFetcher
         if ($logger) {
             $logger->info('Trying HTML scraping method...');
         }
-        $price = self::tryHtmlScraping($url, $logger);
+        try {
+            $price = self::tryHtmlScraping($url, $logger);
+        } catch (FetcherOutOfStockException $e) {
+            throw $e;
+        }
+
         if ($price) {
             if ($logger) {
                 $logger->info("Price found via HTML scraping: {$price}");
@@ -44,6 +49,7 @@ class FaterPriceFetcher
 
             if ($response->successful()) {
                 $html = $response->body();
+                FetcherSourceAvailability::throwIfHtmlOutOfStock($html, $logger, 'Fater');
                 $candidates = [];
 
                 // Method 1: Look for price in meta tags (highest priority)
@@ -186,6 +192,8 @@ class FaterPriceFetcher
                     $logger->warning("HTML request failed with status: {$response->status()}");
                 }
             }
+        } catch (FetcherOutOfStockException $e) {
+            throw $e;
         } catch (\Exception $e) {
             if ($logger) {
                 $logger->warning("HTML scraping exception: {$e->getMessage()}");
