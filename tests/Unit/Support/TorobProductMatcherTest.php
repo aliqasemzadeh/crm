@@ -31,6 +31,15 @@ class TorobProductMatcherTest extends TestCase
         ));
     }
 
+    public function test_original_cartridge_labeled_as_original_design_is_accepted(): void
+    {
+        $this->assertTrue(TorobProductMatcher::matches(
+            '49A HP CARTRIDGE',
+            'کارتریج تونر مشکی طرح اصلی HP مدل 49A',
+            'کارتریج تونر لیزری اچ پی مدل HP 49A',
+        ));
+    }
+
     public function test_notebook_and_desktop_ram_are_not_mixed(): void
     {
         $this->assertFalse(TorobProductMatcher::matches(

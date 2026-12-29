@@ -156,6 +156,8 @@ final class TorobProductMatcher
 
     private static function isCompatible(string $normalized): bool
     {
+        $normalized = str_replace(self::normalize('طرح اصلی'), ' ', $normalized);
+
         foreach (['طرح', 'سازگار', 'compatible', 'ctech', 'فناپا', 'آویژه', 'gold aria', 'گلد آریا'] as $marker) {
             if (str_contains($normalized, self::normalize($marker))) {
                 return true;
