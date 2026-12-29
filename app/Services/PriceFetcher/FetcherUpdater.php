@@ -93,6 +93,60 @@ class FetcherUpdater
         }
     }
 
+    public function applyUnitToSameSource(ItemPriceFetcher $row, string $unit): int
+    {
+        $count = $row->applyOutputUnitToSameSource($unit);
+        $rows = $row->sameSourceRows();
+        $fees = FetcherReceiptPrice::lastFeesRial($rows->pluck('item_id')->all());
+
+        foreach ($rows as $same) {
+            $this->reevaluateStoredOutput($same, $fees[(int) $same->item_id] ?? null);
+        }
+
+        return $count;
+    }
+
+    public function reevaluateStoredOutput(ItemPriceFetcher $fetcher, ?float $receiptFeeRial = null): void
+    {
+        $lastTest = $fetcher->last_test;
+
+        if (! is_array($lastTest) || ($lastTest['amount'] ?? null) === null || $lastTest['amount'] === '') {
+            return;
+        }
+
+        $detected = ($lastTest['basis'] ?? null) === 'خروجی مشخص دریافت‌کننده'
+            ? ($lastTest['unit'] ?? null)
+            : null;
+        $detected = in_array($detected, ['rial', 'toman'], true) ? $detected : null;
+        $old = $fetcher->price;
+        $check = FetcherPriceCheck::evaluate(
+            (int) $lastTest['amount'],
+            $detected,
+            $fetcher->output_unit ?? 'auto',
+            (int) ($fetcher->floor_toman ?? 0),
+            $receiptFeeRial ?? FetcherReceiptPrice::lastFeeRial((int) $fetcher->item_id)
+        );
+        $accepted = $check['status'] === 'قبول';
+        $savedPrice = $accepted ? $this->tomanPrice($check['toman']) : $old;
+
+        $fetcher->forceFill([
+            'price' => $savedPrice,
+            'message' => $accepted ? null : ($fetcher->message ?: 'Price rejected: '.$check['status']),
+            'last_price_change_at' => $accepted && ($old === null || (string) $old !== (string) $savedPrice)
+                ? now()
+                : $fetcher->last_price_change_at,
+            'last_test' => $check + [
+                'at' => now()->toDateTimeString(),
+                'previous_price' => $old,
+                'change' => $accepted && $old !== null
+                    ? (int) round((float) $check['toman']) - (int) $old
+                    : null,
+            ],
+        ])->save();
+
+        Cache::forget('item-fetchers-'.$fetcher->item_id);
+    }
+
     private function tomanPrice(mixed $toman): string
     {
         $value = (float) $toman;

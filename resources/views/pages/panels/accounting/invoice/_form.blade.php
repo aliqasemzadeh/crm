@@ -174,6 +174,18 @@
                 </flux:accordion.item>
             </flux:accordion>
 
+            @php
+                $invoiceHasPurchaseVat = collect($this->selectedItems)->contains(fn ($selected) => $selected->hasPurchaseVat());
+            @endphp
+            @if ($invoiceHasPurchaseVat)
+                <flux:callout variant="warning" icon="triangle-alert" class="mb-4">
+                    <flux:callout.heading>{{ __('app.item_vat_badge') }}</flux:callout.heading>
+                    <flux:callout.text>
+                        {{ __('app.item_vat_warning', ['percent' => rtrim(rtrim(number_format(\App\Support\ItemVat::percent(), 2), '0'), '.')]) }}
+                    </flux:callout.text>
+                </flux:callout>
+            @endif
+
             <div
                 wire:ignore
                 wire:key="invoice-form-calc-{{ $this->form_revision }}-{{ $this->tax_percent }}-{{ $this->price_mode }}"
@@ -188,17 +200,6 @@
                 })"
             >
                 <form x-on:submit.prevent="prepareSave($event)" class="space-y-6">
-                @php
-                    $invoiceHasPurchaseVat = collect($this->selectedItems)->contains(fn ($selected) => $selected->hasPurchaseVat());
-                @endphp
-                @if ($invoiceHasPurchaseVat)
-                    <flux:callout variant="warning" icon="triangle-alert">
-                        <flux:callout.heading>{{ __('app.item_vat_badge') }}</flux:callout.heading>
-                        <flux:callout.text>
-                            {{ __('app.item_vat_warning', ['percent' => rtrim(rtrim(number_format(\App\Support\ItemVat::percent(), 2), '0'), '.')]) }}
-                        </flux:callout.text>
-                    </flux:callout>
-                @endif
                 <div class="overflow-x-auto rounded-lg border border-zinc-200 dark:border-zinc-700">
                 <table class="w-full min-w-[960px] text-sm">
                     <thead class="bg-zinc-100 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-200">

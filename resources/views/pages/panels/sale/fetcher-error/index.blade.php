@@ -7,7 +7,6 @@ use App\Support\FetcherPriceCheck;
 use App\Support\FetcherReceiptPrice;
 use Flux\Flux;
 use Illuminate\Pagination\LengthAwarePaginator;
-use Illuminate\Support\Facades\Cache;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Url;
@@ -110,6 +109,22 @@ new #[Layout('layouts.panels.sale')] class extends Component
         Flux::modal('panels.sale.fetcher-error.unit.modal')->show();
     }
 
+    #[Computed]
+    public function editingSource(): ?ItemPriceFetcher
+    {
+        if (! $this->editingId) {
+            return null;
+        }
+
+        return ItemPriceFetcher::query()->find($this->editingId);
+    }
+
+    #[Computed]
+    public function editingSourceCount(): int
+    {
+        return $this->editingSource?->sameSourceRows()->count() ?? 0;
+    }
+
     public function saveUnit(): void
     {
         $this->authorize('sales_fetcher_error_index');
@@ -120,13 +135,12 @@ new #[Layout('layouts.panels.sale')] class extends Component
         ]);
 
         $row = $this->issueFetcher($this->editingId);
-        $row->update(['output_unit' => $this->unit]);
-        Cache::forget('item-fetchers-'.$row->item_id);
+        $count = app(FetcherUpdater::class)->applyUnitToSameSource($row, $this->unit);
 
         $this->editingId = null;
         $this->forgetIssueLists();
         Flux::modal('panels.sale.fetcher-error.unit.modal')->close();
-        Flux::toast(__('app.fetcher_unit_saved'));
+        Flux::toast(__('app.fetcher_unit_saved', ['count' => $count]));
     }
 
     public function retry(int $id): void
@@ -181,7 +195,7 @@ new #[Layout('layouts.panels.sale')] class extends Component
 
     private function forgetIssueLists(): void
     {
-        unset($this->fetchers, $this->itemsById);
+        unset($this->fetchers, $this->itemsById, $this->editingSource, $this->editingSourceCount);
     }
 
     private function issueFetcher(int $id): ItemPriceFetcher
@@ -409,6 +423,15 @@ new #[Layout('layouts.panels.sale')] class extends Component
     <flux:modal name="panels.sale.fetcher-error.unit.modal" flyout position="right" class="md:w-96">
         <div class="space-y-6">
             <flux:heading size="lg">{{ __('app.fetcher_set_unit') }}</flux:heading>
+            @if ($this->editingSource)
+                <flux:text>
+                    {{ __('app.fetcher_unit_applies_to_source', [
+                        'fetcher' => $this->editingSource->fetcher,
+                        'domain' => $this->editingSource->base_domain ?: '—',
+                        'count' => $this->editingSourceCount,
+                    ]) }}
+                </flux:text>
+            @endif
             <flux:select wire:model="unit" :label="__('app.fetcher_output_unit')" searchable>
                 <flux:select.option value="auto">{{ __('app.fetcher_output_unit_auto') }}</flux:select.option>
                 <flux:select.option value="rial">{{ __('app.fetcher_unit_rial') }}</flux:select.option>

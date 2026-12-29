@@ -3,6 +3,15 @@
 namespace App\Livewire\Panels\Accounting\PriceNote;
 
 use App\Models\Accounting\PriceNote\ItemPriceFetcher;
+use App\Support\DigikalaPriceFetcher;
+use App\Support\FafaitPriceFetcher;
+use App\Support\FaterPriceFetcher;
+use App\Support\HadishPriceFetcher;
+use App\Support\MarkaziPriceFetcher;
+use App\Support\SetareganPriceFetcher;
+use App\Support\SnappShopPriceFetcher;
+use App\Support\TechnolifePriceFetcher;
+use App\Support\WooPriceFetcher;
 use Flux\Flux;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
@@ -13,19 +22,21 @@ use Livewire\Component;
 class Fetchers extends Component
 {
     public $itemId;
+
     public $fetcher;
+
     public $link;
 
     public array $supportedFetchers = [
-        'DigikalaPriceFetcher' => \App\Support\DigikalaPriceFetcher::class,
-        'FafaitPriceFetcher' => \App\Support\FafaitPriceFetcher::class,
-        'FaterPriceFetcher' => \App\Support\FaterPriceFetcher::class,
-        'MarkaziPriceFetcher' => \App\Support\MarkaziPriceFetcher::class,
-        'SetareganPriceFetcher' => \App\Support\SetareganPriceFetcher::class,
-        'HadishPriceFetcher' => \App\Support\HadishPriceFetcher::class,
-        'TechnolifePriceFetcher' => \App\Support\TechnolifePriceFetcher::class,
-        'SnappShopPriceFetcher' => \App\Support\SnappShopPriceFetcher::class,
-        'WooCommerce' => \App\Support\WooPriceFetcher::class,
+        'DigikalaPriceFetcher' => DigikalaPriceFetcher::class,
+        'FafaitPriceFetcher' => FafaitPriceFetcher::class,
+        'FaterPriceFetcher' => FaterPriceFetcher::class,
+        'MarkaziPriceFetcher' => MarkaziPriceFetcher::class,
+        'SetareganPriceFetcher' => SetareganPriceFetcher::class,
+        'HadishPriceFetcher' => HadishPriceFetcher::class,
+        'TechnolifePriceFetcher' => TechnolifePriceFetcher::class,
+        'SnappShopPriceFetcher' => SnappShopPriceFetcher::class,
+        'WooCommerce' => WooPriceFetcher::class,
     ];
 
     #[On('panels.accounting.price-note.fetchers.assign-data')]
@@ -64,6 +75,7 @@ class Fetchers extends Component
             'item_id' => $this->itemId,
             'fetcher' => $this->fetcher,
             'link' => $this->link,
+            'output_unit' => ItemPriceFetcher::inheritedOutputUnit($this->fetcher, $this->link),
         ]);
 
         $this->bustFetchersCache();

@@ -2,11 +2,14 @@
 
 namespace App\Models\Accounting\PriceNote;
 
+use App\Support\Money;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Cache;
 
 class ItemPriceFetcher extends Model
 {
@@ -36,12 +39,76 @@ class ItemPriceFetcher extends Model
             return null;
         }
 
-        return \App\Support\Money::tomanToRial($this->price);
+        return Money::tomanToRial($this->price);
     }
 
     public function floorRial(): int
     {
-        return (int) round(\App\Support\Money::tomanToRial($this->floor_toman ?? 0));
+        return (int) round(Money::tomanToRial($this->floor_toman ?? 0));
+    }
+
+    /**
+     * @return Collection<int, self>
+     */
+    public function sameSourceRows(): Collection
+    {
+        $rows = static::query()
+            ->where('fetcher', $this->fetcher)
+            ->orderBy('id')
+            ->get();
+
+        $domain = $this->base_domain;
+
+        if ($domain === null) {
+            return $rows->where('id', $this->id)->values();
+        }
+
+        return $rows
+            ->filter(fn (self $row): bool => $row->base_domain === $domain)
+            ->values();
+    }
+
+    public function applyOutputUnitToSameSource(string $unit): int
+    {
+        $rows = $this->sameSourceRows();
+        $ids = $rows->modelKeys();
+
+        if ($ids === []) {
+            return 0;
+        }
+
+        static::query()->whereIn('id', $ids)->update([
+            'output_unit' => $unit,
+            'updated_at' => now(),
+        ]);
+
+        foreach ($rows->pluck('item_id')->unique()->filter() as $itemId) {
+            Cache::forget('item-fetchers-'.$itemId);
+        }
+
+        $this->output_unit = $unit;
+
+        return count($ids);
+    }
+
+    public static function inheritedOutputUnit(?string $fetcher, ?string $link): string
+    {
+        if (! filled($fetcher) || ! filled($link)) {
+            return 'auto';
+        }
+
+        $unit = (new self([
+            'fetcher' => $fetcher,
+            'link' => $link,
+        ]))->sameSourceRows()
+            ->pluck('output_unit')
+            ->filter(fn ($value): bool => in_array($value, ['rial', 'toman'], true))
+            ->countBy()
+            ->sortDesc()
+            ->keys()
+            ->first();
+
+        return is_string($unit) ? $unit : 'auto';
     }
 
     protected function baseDomain(): Attribute
