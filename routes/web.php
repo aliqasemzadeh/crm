@@ -123,7 +123,7 @@ Route::middleware(['auth', 'local.network'])->group(function () {
     Route::livewire('/panels/sale/fetcher-out-of-stock/index', 'pages::panels.sale.fetcher-out-of-stock.index')->name('panels.sale.fetcher-out-of-stock.index');
     Route::livewire('/panels/sale/item/{item}/stats', 'pages::panels.sale.item.stats')->name('panels.sale.item.stats');
     Route::livewire('/panels/sale/item/{item}', 'pages::panels.sale.item.view')->name('panels.sale.item.view');
-    Route::livewire('/panels/sale/item-price/index/{groupingId?}', 'pages::panels.sale.item-price.index')->name('panels.sale.item-price.index');
+    Route::livewire('/panels/sale/item-price/index/{groupingId?}', 'pages::panels.sale.item-price.index')->whereNumber('groupingId')->name('panels.sale.item-price.index');
     Route::livewire('/panels/sale/item-cluster/index', 'pages::panels.sale.item-cluster.index')->name('panels.sale.item-cluster.index');
     Route::livewire('/panels/sale/item-cluster/create', 'pages::panels.sale.item-cluster.create')->name('panels.sale.item-cluster.create');
     Route::livewire('/panels/sale/item-cluster/{cluster}/edit', 'pages::panels.sale.item-cluster.edit')->name('panels.sale.item-cluster.edit');

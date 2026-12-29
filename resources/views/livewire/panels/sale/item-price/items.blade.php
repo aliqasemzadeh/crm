@@ -1,32 +1,57 @@
 <div>
+    @if ($showGroupTools)
+        <flux:card class="mb-4">
+            <flux:input
+                wire:model.live.debounce.300ms="search"
+                placeholder="{{ __('app.item_price_search_placeholder') }}"
+                icon="magnifying-glass"
+            />
+        </flux:card>
+    @endif
+
     <flux:table>
-        <flux:table.columns sticky class="bg-white dark:bg-zinc-900">
-            <flux:table.column colspan="8" class="bg-white dark:bg-zinc-900">
-                    <flux:input
-                        size="sm"
-                        class="m-3"
-                        placeholder="{{ __('app.search_placeholder') }}"
-                        wire:model.live="search"
-                    />
-            </flux:table.column>
-        </flux:table.columns>
+        @unless ($showGroupTools)
+            <flux:table.columns sticky class="bg-white dark:bg-zinc-900">
+                <flux:table.column colspan="8" class="bg-white dark:bg-zinc-900">
+                        <flux:input
+                            size="sm"
+                            class="m-3"
+                            placeholder="{{ __('app.search_placeholder') }}"
+                            wire:model.live="search"
+                        />
+                </flux:table.column>
+            </flux:table.columns>
+        @endunless
         <flux:table.columns sticky>
             @can('sales_item_cluster_create')
                 <flux:table.column class="w-10"></flux:table.column>
             @endcan
             <flux:table.column>{{ __('app.image') }}</flux:table.column>
             <flux:table.column>{{ __('app.action') }}</flux:table.column>
-            <flux:table.column>{{ __('app.name') }}</flux:table.column>
-            <flux:table.column>{{ __('app.balance') }}</flux:table.column>
-            <flux:table.column>{{ __('app.last_purchase_price') }} ({{ __('app.rial') }})</flux:table.column>
-            <flux:table.column>{{ __('app.last_sale_price') }} ({{ __('app.rial') }})</flux:table.column>
-            <flux:table.column>{{ __('app.fee') }}</flux:table.column>
+            @if ($showGroupTools)
+                <flux:table.column sortable :sorted="$sortBy === 'Title'" :direction="$sortDirection" wire:click="sort('Title')">{{ __('app.name') }}</flux:table.column>
+                <flux:table.column sortable :sorted="$sortBy === 'stock_quantity'" :direction="$sortDirection" wire:click="sort('stock_quantity')">{{ __('app.balance') }}</flux:table.column>
+                <flux:table.column sortable :sorted="$sortBy === 'last_purchase_price'" :direction="$sortDirection" wire:click="sort('last_purchase_price')">{{ __('app.last_purchase_price') }} ({{ __('app.rial') }})</flux:table.column>
+                <flux:table.column sortable :sorted="$sortBy === 'last_sale_price'" :direction="$sortDirection" wire:click="sort('last_sale_price')">{{ __('app.last_sale_price') }} ({{ __('app.rial') }})</flux:table.column>
+                <flux:table.column sortable :sorted="$sortBy === 'fee'" :direction="$sortDirection" wire:click="sort('fee')">{{ __('app.fee') }}</flux:table.column>
+            @else
+                <flux:table.column>{{ __('app.name') }}</flux:table.column>
+                <flux:table.column>{{ __('app.balance') }}</flux:table.column>
+                <flux:table.column>{{ __('app.last_purchase_price') }} ({{ __('app.rial') }})</flux:table.column>
+                <flux:table.column>{{ __('app.last_sale_price') }} ({{ __('app.rial') }})</flux:table.column>
+                <flux:table.column>{{ __('app.fee') }}</flux:table.column>
+            @endif
         </flux:table.columns>
         <flux:table.rows>
             @foreach($this->items as $item)
                 @continue(! $item instanceof \App\Models\Sepidar\INV\Item)
-                @if($lastStockSummary = \App\Models\Sepidar\INV\ItemStockSummary::where('ItemRef', $item->ItemID)->where('FiscalYearRef', config('sepidar.FiscalYearRef'))->first())
-
+                @php
+                    $stockQuantity = $showGroupTools
+                        ? (float) ($item->stock_quantity ?? 0)
+                        : optional(\App\Models\Sepidar\INV\ItemStockSummary::where('ItemRef', $item->ItemID)->where('FiscalYearRef', config('sepidar.FiscalYearRef'))->first())->Quantity;
+                    $canShowRow = $showGroupTools || $stockQuantity !== null;
+                @endphp
+                @if($canShowRow)
                         <flux:table.row class="odd:bg-zinc-50 even:bg-white dark:odd:bg-zinc-800/50 dark:even:bg-zinc-900 hover:bg-zinc-100 dark:hover:bg-zinc-800">
                             @can('sales_item_cluster_create')
                                 <flux:table.cell>
@@ -76,7 +101,7 @@
                             </flux:table.cell>
                             <flux:table.cell>
                                 @can('sales_item_stock_summary')
-                                {{ number_format($lastStockSummary->Quantity) }}
+                                {{ number_format((float) $stockQuantity) }}
                                 @endcan
                             </flux:table.cell>
                             <flux:table.cell>
