@@ -4,7 +4,7 @@ namespace App\Support;
 
 final class FetcherPriceCheck
 {
-    public const UNIT_MATCH_RATIO = 0.50;
+    public const UNIT_MATCH_RATIO = 0.30;
 
     public const PRICE_GAP_PERCENT = 10.0;
 

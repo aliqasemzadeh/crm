@@ -55,8 +55,14 @@
                             <div>کف: {{ number_format($itemFetcher->floor_toman) }} تومان</div>
                             @if ($check = $itemFetcher->last_test)
                                 <div>{{ $check['status'] }} · {{ $check['at'] }}</div>
-                                <div>خروجی: {{ $check['amount'] === null ? '—' : number_format($check['amount']) }} {{ ['rial' => 'ریال', 'toman' => 'تومان'][$check['unit']] ?? 'واحد نامشخص' }} ({{ $check['basis'] }})</div>
+                                <div>خروجی: {{ $check['amount'] === null ? '—' : number_format($check['amount']) }} {{ ['rial' => 'ریال', 'toman' => 'تومان'][$check['unit'] ?? ''] ?? 'واحد نامشخص' }} ({{ $check['basis'] }})</div>
                                 @if ($check['toman'] !== null) <div>معادل: {{ number_format($check['toman'], fmod($check['toman'], 1) ? 1 : 0) }} تومان</div> @endif
+                                @if (($check['receipt_toman'] ?? null) !== null)
+                                    <div>ورودی انبار: {{ number_format($check['receipt_toman'], fmod((float) $check['receipt_toman'], 1) ? 1 : 0) }} تومان</div>
+                                    @if (($check['diff_percent'] ?? null) !== null)
+                                        <div>اختلاف: {{ $check['diff_percent'] }}%</div>
+                                    @endif
+                                @endif
                             @else
                                 <div>تست نشده</div>
                             @endif

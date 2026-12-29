@@ -42,6 +42,10 @@ final class FetcherReceiptPrice
             return $fees;
         }
 
+        if (Cache::get('fetcher-receipt-sqlsrv-down')) {
+            return $fees;
+        }
+
         try {
             $latestIds = InventoryReceiptItem::query()
                 ->selectRaw('MAX([InventoryReceiptItemID]) as id')
@@ -70,6 +74,8 @@ final class FetcherReceiptPrice
                 }
             }
         } catch (\Throwable) {
+            Cache::put('fetcher-receipt-sqlsrv-down', true, now()->addMinute());
+
             return $fees;
         }
 
