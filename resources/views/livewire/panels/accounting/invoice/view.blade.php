@@ -144,7 +144,10 @@
                                             />
                                         </flux:tooltip>
                                     </div>
-                                    {{ $item->item->Title }}
+                                    <span class="inline-flex flex-wrap items-center gap-2">
+                                        <span>{{ $item->item->Title }}</span>
+                                        <x-item.vat-badge :item="$item->item" />
+                                    </span>
                                 </flux:table.cell>
 
                                 <flux:table.cell>

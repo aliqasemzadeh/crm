@@ -25,6 +25,16 @@ class ItemVatTest extends TestCase
         $this->assertSame(100.0, ItemVat::apply(100, ['TaxExemptPurchase' => 1]));
     }
 
+    public function test_stdclass_item_with_zero_exempt_flag_is_taxable(): void
+    {
+        config(['sepidar.TaxPercent' => 10]);
+
+        $item = (object) ['TaxExemptPurchase' => 0];
+
+        $this->assertTrue(ItemVat::isPurchaseTaxable($item));
+        $this->assertSame(110.0, ItemVat::apply(100, $item));
+    }
+
     public function test_sql_amount_applies_vat_only_when_item_is_not_purchase_exempt(): void
     {
         config(['sepidar.TaxPercent' => 10]);

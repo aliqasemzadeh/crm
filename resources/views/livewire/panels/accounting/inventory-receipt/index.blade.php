@@ -55,7 +55,7 @@
             <flux:table.column class="w-1 whitespace-nowrap">{{ __('app.options') }}</flux:table.column>
             <flux:table.column>{{ __('app.number') }}</flux:table.column>
             <flux:table.column>{{ __('app.name') }}</flux:table.column>
-            <flux:table.column>{{ __('app.price') }}</flux:table.column>
+            <flux:table.column>{{ __('app.price') }} ({{ __('app.rial') }})</flux:table.column>
             @can('accounting_profit_index')
                 <flux:table.column>{{ __('app.price') }} (تتر)</flux:table.column>
                 <flux:table.column>{{ __('app.usdt_rate') }}</flux:table.column>
