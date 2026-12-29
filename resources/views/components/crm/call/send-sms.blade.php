@@ -278,7 +278,7 @@ new class extends Component
             />
 
             <div class="flex gap-2">
-                <flux:button variant="primary" color="blue" class="w-full" wire:click="send" wire:confirm="{{ __('app.are_you_sure_to_send_sms') }}">
+                <flux:button variant="primary" color="teal" icon="send" class="w-full" wire:click="send" wire:confirm="{{ __('app.are_you_sure_to_send_sms') }}">
                     {{ __('app.send_sms') }}
                 </flux:button>
             </div>

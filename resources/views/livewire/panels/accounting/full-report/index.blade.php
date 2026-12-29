@@ -3,7 +3,7 @@
         <flux:heading size="xl">{{ __('app.full_account_report') }}</flux:heading>
         <div class="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-end">
             <div class="w-full sm:w-56">
-                <flux:input wire:model.live="search" icon="calculator" placeholder="{{ __('app.search_placeholder') }}" />
+                <flux:input wire:model.live="search" icon="search" placeholder="{{ __('app.search_placeholder') }}" />
             </div>
             <div class="w-full sm:w-52">
                 <flux:select wire:model.live="sortColumn" label="{{ __('app.sort_by') }}" searchable>
