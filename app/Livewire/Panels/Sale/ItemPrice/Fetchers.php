@@ -5,6 +5,7 @@ namespace App\Livewire\Panels\Sale\ItemPrice;
 use App\Models\Accounting\PriceNote\ItemPriceFetcher;
 use App\Models\Sepidar\INV\Item;
 use App\Services\PriceFetcher\FetcherUpdater;
+use App\Services\Sale\SaleItemPriceStockSnapshot;
 use App\Support\DigikalaPriceFetcher;
 use App\Support\FafaitPriceFetcher;
 use App\Support\FaterPriceFetcher;
@@ -100,6 +101,7 @@ class Fetchers extends Component
     protected function bustFetchersCache(): void
     {
         Cache::forget('item-fetchers-'.$this->itemId);
+        app(SaleItemPriceStockSnapshot::class)->forgetFetcherItemIds();
         unset($this->fetchers);
         $this->dispatch('panels.sale.item-price.items.refresh');
     }

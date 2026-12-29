@@ -2,6 +2,9 @@
 
 use App\Models\Sepidar\GNR\Grouping;
 use App\Models\Sepidar\INV\Item;
+use App\Models\Sepidar\Local\INV\ItemSiteExclusion;
+use App\Services\Sale\SaleItemPriceStockSnapshot;
+use Flux\Flux;
 use Illuminate\Support\Facades\Cache;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Layout;
@@ -11,6 +14,10 @@ use Livewire\Component;
 new #[Layout('layouts.panels.sale')] class extends Component
 {
     public $groupingId;
+
+    public string $stockFilter = 'in_stock';
+
+    public string $listFilter = '';
 
     /** @var array<int, int> */
     public array $selectedItemIds = [];
@@ -40,12 +47,36 @@ new #[Layout('layouts.panels.sale')] class extends Component
     public function selectGrouping(int $groupingId): void
     {
         $this->groupingId = $groupingId;
+        $this->stockFilter = 'in_stock';
+        $this->listFilter = '';
 
         $this->js(
             'history.pushState({}, "", '.json_encode(
                 route('panels.sale.item-price.index', ['groupingId' => $groupingId])
             ).')'
         );
+    }
+
+    public function filterByStat(string $key): void
+    {
+        if ($key === 'out_of_stock') {
+            $this->stockFilter = 'out_of_stock';
+            $this->listFilter = '';
+
+            return;
+        }
+
+        $this->stockFilter = 'in_stock';
+        $this->listFilter = in_array($key, ['without_fetcher', 'exceptions', 'without_site'], true) ? $key : '';
+    }
+
+    public function refreshStock(SaleItemPriceStockSnapshot $snapshot): void
+    {
+        $changed = $snapshot->refresh();
+        unset($this->groupStats);
+        $this->dispatch('panels.sale.item-price.items.refresh');
+
+        Flux::toast($changed ? __('app.item_price_stock_refreshed') : __('app.item_price_stock_unchanged'));
     }
 
     #[On('panels.sale.item-price.selection.toggle')]
@@ -200,27 +231,115 @@ new #[Layout('layouts.panels.sale')] class extends Component
     }
 
     /**
-     * @return array{items_count: int, in_stock_count: int}
+     * @return list<array{key: string, label: string, value: int, icon: string, frame: string, icon_bg: string, icon_text: string}>
      */
     #[Computed]
     public function groupStats(): array
     {
+        $snapshot = app(SaleItemPriceStockSnapshot::class);
         $groupingId = (int) $this->groupingId;
-        $fiscalYearRef = (string) config('sepidar.FiscalYearRef');
+        $version = $snapshot->cacheVersion();
 
-        return Cache::remember(
-            'sale_item_price_group_stats_v1_'.$groupingId.'_'.$fiscalYearRef,
+        return $snapshot->remember(
+            'sale_item_price_group_stats_v2_'.$groupingId.'_'.$version,
             now()->addMinutes(10),
-            function () use ($fiscalYearRef) {
+            function () use ($snapshot) {
                 $groupingIds = $this->hasDirectItems
                     ? [(int) $this->groupingId]
                     : ($this->currentGrouping?->getAllChildrenIds() ?? [(int) $this->groupingId]);
 
-                $baseQuery = Item::query()->whereIn('CodingGroupRef', $groupingIds);
+                $quantities = $snapshot->quantities();
+                $excluded = array_flip(ItemSiteExclusion::cachedItemRefs());
+                $fetchers = array_flip($snapshot->fetcherItemIds());
+                $items = Item::query()
+                    ->whereIn('CodingGroupRef', $groupingIds)
+                    ->get(['ItemID', 'IranCode']);
+
+                $inStock = 0;
+                $outOfStock = 0;
+                $withoutFetcher = 0;
+                $exceptions = 0;
+                $withoutSite = 0;
+
+                foreach ($items as $item) {
+                    $itemId = (int) $item->ItemID;
+                    $isInStock = ((float) ($quantities[$itemId] ?? 0)) > 0;
+                    $hasSiteCode = filled(trim((string) ($item->IranCode ?? '')));
+                    $isExcluded = isset($excluded[$itemId]);
+
+                    if ($isInStock) {
+                        $inStock++;
+                    } else {
+                        $outOfStock++;
+                    }
+
+                    if (! $isInStock) {
+                        continue;
+                    }
+
+                    if ($isExcluded) {
+                        $exceptions++;
+
+                        continue;
+                    }
+
+                    if (! $hasSiteCode) {
+                        $withoutSite++;
+
+                        continue;
+                    }
+
+                    if (! isset($fetchers[$itemId])) {
+                        $withoutFetcher++;
+                    }
+                }
 
                 return [
-                    'items_count' => (clone $baseQuery)->count(),
-                    'in_stock_count' => (clone $baseQuery)->whereInStock($fiscalYearRef)->count(),
+                    [
+                        'key' => 'in_stock',
+                        'label' => __('app.item_price_group_in_stock_count'),
+                        'value' => $inStock,
+                        'icon' => 'boxes',
+                        'frame' => 'border-emerald-200 dark:border-emerald-800 hover:border-emerald-400',
+                        'icon_bg' => 'bg-emerald-100 dark:bg-emerald-900/30',
+                        'icon_text' => 'text-emerald-700 dark:text-emerald-400',
+                    ],
+                    [
+                        'key' => 'out_of_stock',
+                        'label' => __('app.item_price_group_out_of_stock_count'),
+                        'value' => $outOfStock,
+                        'icon' => 'package-x',
+                        'frame' => 'border-zinc-200 dark:border-zinc-700 hover:border-zinc-400',
+                        'icon_bg' => 'bg-zinc-100 dark:bg-zinc-900/30',
+                        'icon_text' => 'text-zinc-600 dark:text-zinc-400',
+                    ],
+                    [
+                        'key' => 'without_fetcher',
+                        'label' => __('app.sales_items_with_site_code_without_fetcher'),
+                        'value' => $withoutFetcher,
+                        'icon' => 'arrow-down-tray',
+                        'frame' => 'border-sky-200 dark:border-sky-800 hover:border-sky-400',
+                        'icon_bg' => 'bg-sky-100 dark:bg-sky-900/30',
+                        'icon_text' => 'text-sky-700 dark:text-sky-400',
+                    ],
+                    [
+                        'key' => 'exceptions',
+                        'label' => __('app.sales_items_site_exclusions'),
+                        'value' => $exceptions,
+                        'icon' => 'ban',
+                        'frame' => 'border-amber-200 dark:border-amber-800 hover:border-amber-400',
+                        'icon_bg' => 'bg-amber-100 dark:bg-amber-900/30',
+                        'icon_text' => 'text-amber-700 dark:text-amber-400',
+                    ],
+                    [
+                        'key' => 'without_site',
+                        'label' => __('app.sales_items_without_site_code_excepted'),
+                        'value' => $withoutSite,
+                        'icon' => 'shield-alert',
+                        'frame' => 'border-rose-200 dark:border-rose-800 hover:border-rose-400',
+                        'icon_bg' => 'bg-rose-100 dark:bg-rose-900/30',
+                        'icon_text' => 'text-rose-700 dark:text-rose-400',
+                    ],
                 ];
             }
         );
@@ -325,26 +444,43 @@ new #[Layout('layouts.panels.sale')] class extends Component
         @endforeach
     </div>
 
-    @if ($this->isDedicatedGroupPage)
-        <div class="mt-4 grid grid-cols-1 gap-4 md:grid-cols-2">
-            <div class="rounded-xl border border-sky-200 bg-sky-50 p-4 dark:border-sky-800 dark:bg-sky-950/40">
-                <flux:subheading size="sm">{{ __('app.item_price_group_items_count') }}</flux:subheading>
-                <flux:heading size="xl" class="mt-2 tabular-nums">{{ number_format($this->groupStats['items_count']) }}</flux:heading>
-            </div>
-            <div class="rounded-xl border border-emerald-200 bg-emerald-50 p-4 dark:border-emerald-800 dark:bg-emerald-950/40">
-                <flux:subheading size="sm">{{ __('app.item_price_group_in_stock_count') }}</flux:subheading>
-                <flux:heading size="xl" class="mt-2 tabular-nums">{{ number_format($this->groupStats['in_stock_count']) }}</flux:heading>
-            </div>
+    <div class="mt-4 flex flex-wrap items-center justify-between gap-3">
+        <div class="grid flex-1 grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-5">
+            @foreach ($this->groupStats as $stat)
+                @php
+                    $isActive = ($stat['key'] === 'out_of_stock' && $stockFilter === 'out_of_stock' && $listFilter === '')
+                        || ($stat['key'] === 'in_stock' && $stockFilter === 'in_stock' && $listFilter === '')
+                        || ($stat['key'] === $listFilter);
+                @endphp
+                <button
+                    type="button"
+                    wire:click="filterByStat('{{ $stat['key'] }}')"
+                    class="relative w-full cursor-pointer rounded-xl border bg-white p-4 text-start shadow-sm transition-colors dark:bg-zinc-800 {{ $stat['frame'] }} {{ $isActive ? 'ring-2 ring-emerald-400' : '' }}"
+                >
+                    <flux:subheading size="sm">{{ $stat['label'] }}</flux:subheading>
+                    <div class="mt-2 flex items-end justify-between">
+                        <flux:heading size="xl" class="leading-none tabular-nums">{{ number_format($stat['value']) }}</flux:heading>
+                        <div class="rounded-lg p-2 {{ $stat['icon_bg'] }}">
+                            <flux:icon icon="{{ $stat['icon'] }}" variant="micro" class="{{ $stat['icon_text'] }}" />
+                        </div>
+                    </div>
+                </button>
+            @endforeach
         </div>
-    @endif
+        <flux:tooltip content="{{ __('app.item_price_refresh_stock') }}">
+            <flux:button variant="primary" color="emerald" icon="refresh-cw" icon:variant="outline" wire:click="refreshStock" />
+        </flux:tooltip>
+    </div>
 
-    <div class="mt-4" wire:key="sale-item-price-content-{{ $groupingId }}">
+    <div class="mt-4" wire:key="sale-item-price-content-{{ $groupingId }}-{{ $stockFilter }}-{{ $listFilter }}">
         @if($this->hasDirectItems)
             <livewire:panels.sale.item-price.items
                 :grouping-id="$groupingId"
                 :selected-item-ids="$selectedItemIds"
-                :show-group-tools="$this->isDedicatedGroupPage"
-                :key="'sale-items-'.$groupingId.'-'.($this->isDedicatedGroupPage ? 'tools' : 'plain')"
+                :show-group-tools="true"
+                :stock-filter="$stockFilter"
+                :list-filter="$listFilter"
+                :key="'sale-items-'.$groupingId.'-'.$stockFilter.'-'.$listFilter"
                 lazy
             />
         @else
@@ -360,7 +496,9 @@ new #[Layout('layouts.panels.sale')] class extends Component
                                     <livewire:panels.sale.item-price.items
                                         :grouping-id="$sub_grouping['GroupingID']"
                                         :selected-item-ids="$selectedItemIds"
-                                        :key="'sale-items-'.$sub_grouping['GroupingID']"
+                                        :stock-filter="$stockFilter"
+                                        :list-filter="$listFilter"
+                                        :key="'sale-items-'.$sub_grouping['GroupingID'].'-'.$stockFilter.'-'.$listFilter"
                                         lazy
                                     />
                                 </flux:accordion.content>

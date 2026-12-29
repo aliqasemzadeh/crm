@@ -3,10 +3,11 @@
 namespace App\Livewire\Panels\Sale\ItemPrice;
 
 use App\Models\Sepidar\INV\Item;
+use App\Models\Sepidar\Local\INV\ItemSiteExclusion;
+use App\Services\Sale\SaleItemPriceStockSnapshot;
 use App\Support\ItemVat;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
-use Illuminate\Support\Facades\Cache;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Lazy;
 use Livewire\Attributes\On;
@@ -26,6 +27,12 @@ class Items extends Component
 
     public string $sortDirection = 'asc';
 
+    #[Reactive]
+    public string $stockFilter = 'in_stock';
+
+    #[Reactive]
+    public string $listFilter = '';
+
     /** @var array<int, int> */
     #[Reactive]
     public array $selectedItemIds = [];
@@ -33,7 +40,6 @@ class Items extends Component
     #[On('panels.sale.item-price.items.refresh')]
     public function refresh(): void
     {
-        Cache::forget($this->cacheKey());
         unset($this->items);
     }
 
@@ -68,32 +74,18 @@ class Items extends Component
     #[Computed]
     public function items(): Collection
     {
-        $groupingId = (int) $this->groupingId;
+        $snapshot = app(SaleItemPriceStockSnapshot::class);
+        $quantities = $snapshot->quantities();
+        $excluded = array_flip(ItemSiteExclusion::cachedItemRefs());
+        $fetchers = array_flip($snapshot->fetcherItemIds());
+        $items = $this->itemsQuery((int) $this->groupingId)
+            ->get()
+            ->each(function (Item $item) use ($quantities): void {
+                $item->setAttribute('stock_quantity', (float) ($quantities[(int) $item->ItemID] ?? 0));
+            })
+            ->filter(fn (Item $item) => $this->matchesFilters($item, $quantities, $excluded, $fetchers));
 
-        if (! $this->showGroupTools && blank($this->search) && $this->sortBy === 'Title' && $this->sortDirection === 'asc') {
-            $itemIds = Cache::remember($this->cacheKey(), now()->addMinutes(8000), function () use ($groupingId) {
-                return Item::query()
-                    ->where('CodingGroupRef', $groupingId)
-                    ->orderBy('Title')
-                    ->pluck('ItemID')
-                    ->map(fn ($id) => (int) $id)
-                    ->values()
-                    ->all();
-            });
-
-            if (! is_array($itemIds) || $itemIds === []) {
-                return collect();
-            }
-
-            $itemIds = array_values(array_filter(array_map('intval', $itemIds)));
-
-            return $this->itemsQuery($groupingId)
-                ->whereIn('ItemID', $itemIds)
-                ->orderBy('Title')
-                ->get();
-        }
-
-        return $this->itemsQuery($groupingId)->get();
+        return $this->sortItems($items)->values();
     }
 
     public function placeholder()
@@ -123,17 +115,54 @@ class Items extends Component
                 $query->where('Title', 'like', '%'.$this->search.'%');
             });
 
-        if ($this->showGroupTools) {
-            $query->withSum([
-                'stockSummaries as stock_quantity' => function ($stockQuery) use ($fiscalYearRef): void {
-                    $stockQuery->where('FiscalYearRef', $fiscalYearRef);
-                },
-            ], 'Quantity');
-        }
-
         $this->applySort($query, $fiscalYearRef);
 
         return $query;
+    }
+
+    /**
+     * @param  array<int, float>  $quantities
+     * @param  array<int, int>  $excluded
+     * @param  array<int, int>  $fetchers
+     */
+    private function matchesFilters(Item $item, array $quantities, array $excluded, array $fetchers): bool
+    {
+        $itemId = (int) $item->ItemID;
+        $quantity = (float) ($quantities[$itemId] ?? 0);
+        $inStock = $quantity > 0;
+
+        if ($this->stockFilter === 'out_of_stock') {
+            if ($inStock) {
+                return false;
+            }
+        } elseif (! $inStock) {
+            return false;
+        }
+
+        $isExcluded = isset($excluded[$itemId]);
+        $hasSiteCode = $item->hasSiteCode();
+
+        return match ($this->listFilter) {
+            'exceptions' => $isExcluded,
+            'without_site' => ! $isExcluded && ! $hasSiteCode,
+            'without_fetcher' => ! $isExcluded && $hasSiteCode && ! isset($fetchers[$itemId]),
+            default => true,
+        };
+    }
+
+    /**
+     * @param  Collection<int, Item>  $items
+     * @return Collection<int, Item>
+     */
+    private function sortItems(Collection $items): Collection
+    {
+        if (! $this->showGroupTools || $this->sortBy !== 'stock_quantity') {
+            return $items;
+        }
+
+        return $this->sortDirection === 'desc'
+            ? $items->sortByDesc(fn (Item $item) => (float) $item->stock_quantity)
+            : $items->sortBy(fn (Item $item) => (float) $item->stock_quantity);
     }
 
     /**
@@ -144,7 +173,7 @@ class Items extends Component
         $direction = $this->sortDirection === 'desc' ? 'desc' : 'asc';
 
         match ($this->showGroupTools ? $this->sortBy : 'Title') {
-            'stock_quantity' => $query->orderByRaw($this->stockQuantitySubquerySql().' '.$direction, [$fiscalYearRef]),
+            'stock_quantity' => $query->orderBy('Title'),
             'last_purchase_price' => $query->orderByRaw($this->lastPurchasePriceSubquerySql().' '.$direction),
             'last_sale_price' => $query->orderByRaw($this->lastSalePriceSubquerySql().' '.$direction),
             'fee' => $query->orderByRaw($this->feeSubquerySql().' '.$direction),
@@ -152,11 +181,6 @@ class Items extends Component
         };
 
         $query->orderBy('ItemID');
-    }
-
-    private function stockQuantitySubquerySql(): string
-    {
-        return '(SELECT COALESCE(SUM(CAST(s.[Quantity] AS DECIMAL(18,4))), 0) FROM [INV].[ItemStockSummary] s WHERE s.[ItemRef] = [INV].[Item].[ItemID] AND s.[FiscalYearRef] = ?)';
     }
 
     private function lastPurchasePriceSubquerySql(): string
@@ -174,10 +198,5 @@ class Items extends Component
     private function feeSubquerySql(): string
     {
         return 'COALESCE((SELECT TOP 1 p.[Fee] FROM [SLS].[PriceNoteItem] AS p WHERE p.[ItemRef] = [INV].[Item].[ItemID] ORDER BY p.[PriceNoteItemID] DESC), 0)';
-    }
-
-    private function cacheKey(): string
-    {
-        return 'sale_items_by_grouping_v3_'.(int) $this->groupingId;
     }
 }
