@@ -35,28 +35,26 @@
                     <span class="min-w-0 break-words">{{ $price['color'] ?: '—' }} — {{ $price['guarantee'] ?: '—' }}</span>
                 </div>
 
-                <div class="grid grid-cols-1 gap-3 sm:grid-cols-4">
-                    <flux:field class="sm:col-span-3">
-                        <flux:label>{{ __('app.site_price') }}</flux:label>
-                        <flux:description>{{ __('app.site_price_rial_hint') }}</flux:description>
-                        <flux:input.group>
-                            <flux:input
-                                wire:model="prices.{{ $index }}.fee"
-                                mask:dynamic="$money($input, '.', ',', 0)"
-                                :icon-trailing="$price['saved'] ? 'check' : ''"
-                                :class="$price['saved'] ? '!border-green-500' : ''"
-                            />
-                            <flux:input.group.suffix>{{ __('app.rial') }}</flux:input.group.suffix>
-                        </flux:input.group>
-                        <flux:error name="prices.{{ $index }}.fee" />
-                    </flux:field>
+                <flux:field>
+                    <flux:label>{{ __('app.site_price') }}</flux:label>
+                    <flux:description>{{ __('app.site_price_rial_hint') }}</flux:description>
+                    <flux:input.group>
+                        <flux:input
+                            wire:model="prices.{{ $index }}.fee"
+                            mask:dynamic="$money($input, '.', ',', 0)"
+                            :icon-trailing="$price['saved'] ? 'check' : ''"
+                            :class="$price['saved'] ? '!border-green-500' : ''"
+                        />
+                        <flux:input.group.suffix>{{ __('app.rial') }}</flux:input.group.suffix>
+                    </flux:input.group>
+                    <flux:error name="prices.{{ $index }}.fee" />
+                </flux:field>
 
-                    <flux:field>
-                        <flux:label>{{ __('app.site_stock') }}</flux:label>
-                        <flux:input wire:model="prices.{{ $index }}.stock" type="number" min="0" />
-                        <flux:error name="prices.{{ $index }}.stock" />
-                    </flux:field>
-                </div>
+                <flux:field>
+                    <flux:label>{{ __('app.site_stock') }}</flux:label>
+                    <flux:input wire:model="prices.{{ $index }}.stock" type="number" min="0" />
+                    <flux:error name="prices.{{ $index }}.stock" />
+                </flux:field>
 
                 <flux:button type="submit" variant="primary" color="orange" class="w-full">
                     {{ __('app.save') }}
