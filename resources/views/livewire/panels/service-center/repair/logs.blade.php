@@ -73,14 +73,7 @@
                                         </div>
                                     </div>
                                     <div class="flex items-center gap-4">
-                                        <flux:button
-                                            size="xs"
-                                            variant="danger"
-                                            wire:click="deleteLog({{ $log->id }})"
-                                            wire:confirm="{{ __('app.are_you_sure') }}"
-                                        >
-                                            {{ __('app.delete') }}
-                                        </flux:button>
+                                        <x-ui.action-delete wire:click="deleteLog({{ $log->id }})" />
                                     </div>
                                 </div>
                             @endforeach

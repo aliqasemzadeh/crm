@@ -131,7 +131,7 @@
         <flux:input wire:model="newPartyLastName" label="{{ __('app.last_name') }}" />
         <flux:input wire:model="newPartyMobile" label="{{ __('app.mobile') }}" required />
 
-        <flux:button type="button" variant="primary" color="orange" class="w-full" icon="save" wire:click="createParty" wire:loading.attr="disabled" wire:target="createParty">
+        <flux:button type="button" variant="primary" color="orange" class="w-full" wire:click="createParty" wire:loading.attr="disabled" wire:target="createParty">
             {{ __('app.save') }}
         </flux:button>
     </div>

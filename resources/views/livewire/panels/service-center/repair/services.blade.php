@@ -87,14 +87,7 @@
                                         <flux:text class="font-semibold">
                                             {{ number_format(\App\Support\Money::tomanToRial($service->price), 0) }} {{ __('app.rial') }}
                                         </flux:text>
-                                        <flux:button
-                                            size="xs"
-                                            variant="danger"
-                                            wire:click="deleteService({{ $service->id }})"
-                                            wire:confirm="{{ __('app.are_you_sure') }}"
-                                        >
-                                            {{ __('app.delete') }}
-                                        </flux:button>
+                                        <x-ui.action-delete wire:click="deleteService({{ $service->id }})" />
                                     </div>
                                 </div>
                             @endforeach

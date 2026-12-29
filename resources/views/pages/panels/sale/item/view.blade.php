@@ -510,16 +510,7 @@ new #[Layout('layouts.panels.sale')] class extends Component
         <flux:card class="space-y-4 p-3 sm:p-4">
             <div class="flex flex-wrap items-center justify-between gap-2">
                 <flux:heading size="lg" class="text-base sm:text-lg">{{ __('app.fetchers') }}</flux:heading>
-                <flux:tooltip content="{{ __('app.get_price') }}">
-                    <flux:button
-                        size="xs"
-                        variant="primary"
-                        color="yellow"
-                        icon="list"
-                        icon:variant="outline"
-                        wire:click="$dispatch('panels.sale.item-price.fetchers.assign-data', { id: {{ $item->ItemID }} })"
-                    />
-                </flux:tooltip>
+                <x-ui.action-fetchers wire:click="$dispatch('panels.sale.item-price.fetchers.assign-data', { id: {{ $item->ItemID }} })" />
             </div>
             <livewire:panels.sale.item-price.fetcher-card :itemId="$item->ItemID" :key="'item-fetchers-'.$item->ItemID" />
         </flux:card>

@@ -46,15 +46,17 @@
                     </div>
 
                     <div class="flex gap-2">
-                        <flux:button wire:click="$dispatch('instruction-files-modal', { id: {{ $instruction->id }} })" icon="paperclip" variant="ghost" size="sm">
-                            {{ __('app.files') }}
-                        </flux:button>
+                        <flux:tooltip content="{{ __('app.files') }}">
+                            <flux:button wire:click="$dispatch('instruction-files-modal', { id: {{ $instruction->id }} })" icon="paperclip" icon:variant="outline" variant="primary" color="zinc" size="xs" />
+                        </flux:tooltip>
 
                         @if($instruction->user_id === auth()->id() || auth()->user()->can('administrator_workspace_instruction_manage'))
-                            <flux:button wire:click="$dispatch('instruction-edit-modal', { id: {{ $instruction->id }} })" icon="pencil" variant="ghost" size="sm" />
+                            <x-ui.action-edit wire:click="$dispatch('instruction-edit-modal', { id: {{ $instruction->id }} })" />
 
                             <flux:modal.trigger name="delete-instruction-{{ $instruction->id }}">
-                                <flux:button icon="trash" variant="ghost" size="sm" color="red" />
+                                <flux:tooltip content="{{ __('app.delete') }}">
+                                    <flux:button icon="trash" icon:variant="outline" variant="primary" color="red" size="xs" />
+                                </flux:tooltip>
                             </flux:modal.trigger>
 
                             <flux:modal name="delete-instruction-{{ $instruction->id }}" class="min-w-[22rem]">

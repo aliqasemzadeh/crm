@@ -14,15 +14,13 @@
                 <x-sale.fetcher.status :fetcher="$itemFetcher" />
             </div>
             <div class="flex gap-1 shrink-0">
-                <flux:button size="xs" variant="ghost" href="{{ $itemFetcher->link }}" target="_blank" rel="nofollow noopener noreferrer" class="!p-1">
-                    <flux:icon.link class="w-3 h-3" />
-                </flux:button>
-                <flux:button size="xs" variant="ghost" wire:click="run({{ $itemFetcher->id }})" wire:loading.attr="disabled" class="!p-1">
-                    <flux:icon.play class="w-3 h-3 text-green-600" />
-                </flux:button>
-                <flux:button size="xs" variant="ghost" wire:click="delete({{ $itemFetcher->id }})" wire:confirm="{{ __('app.are_you_sure') }}" class="!p-1">
-                    <flux:icon.trash class="w-3 h-3 text-red-600" />
-                </flux:button>
+                <flux:tooltip content="{{ __('app.fetcher_open_source') }}">
+                    <flux:button size="xs" variant="primary" color="zinc" icon="link" icon:variant="outline" href="{{ $itemFetcher->link }}" target="_blank" rel="nofollow noopener noreferrer" />
+                </flux:tooltip>
+                <flux:tooltip content="{{ __('app.fetcher_retry') }}">
+                    <flux:button size="xs" variant="primary" color="green" icon="play" icon:variant="outline" wire:click="run({{ $itemFetcher->id }})" wire:loading.attr="disabled" />
+                </flux:tooltip>
+                <x-ui.action-delete wire:click="delete({{ $itemFetcher->id }})" />
             </div>
         </div>
     @endforeach

@@ -64,7 +64,7 @@
                                     </div>
                                 </div>
                             </div>
-                            <flux:button icon="trash" size="sm" variant="ghost" color="red" wire:click="delete({{ $user->id }}, '{{ $user->pivot->role }}')" wire:confirm="{{ __('app.are_you_sure') }}" />
+                            <x-ui.action-delete wire:click="delete({{ $user->id }}, '{{ $user->pivot->role }}')" />
                         </div>
                     @empty
                         <div class="p-8 text-center text-zinc-500">

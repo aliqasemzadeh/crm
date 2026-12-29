@@ -38,7 +38,7 @@ new #[Layout('layouts.print')] class extends Component {
                 <flux:button variant="primary" color="teal" icon="download" icon:variant="outline" href="{{ route('panels.service-center.repair.pdf', $repair) }}" />
             </flux:tooltip>
             <flux:tooltip content="{{ __('app.print') }}">
-                <flux:button variant="primary" color="sky" icon="printer" icon:variant="outline" x-on:click="window.print()" />
+                <flux:button variant="primary" color="zinc" icon="printer" icon:variant="outline" x-on:click="window.print()" />
             </flux:tooltip>
         </div>
     </div>

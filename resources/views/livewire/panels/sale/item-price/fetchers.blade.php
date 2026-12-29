@@ -121,7 +121,9 @@
                                 <flux:tooltip content="{{ __('app.fetcher_set_unit') }}">
                                     <flux:button size="xs" variant="primary" color="orange" icon="settings" icon:variant="outline" wire:click="edit({{ $itemFetcher->id }})" />
                                 </flux:tooltip>
-                                <flux:button size="xs" wire:click="testPrice({{ $itemFetcher->id }})" wire:loading.attr="disabled">{{ __('app.fetcher_last_test') }}</flux:button>
+                                <flux:tooltip content="{{ __('app.fetcher_last_test') }}">
+                                    <flux:button size="xs" variant="primary" color="sky" icon="scan-search" icon:variant="outline" wire:click="testPrice({{ $itemFetcher->id }})" wire:loading.attr="disabled" />
+                                </flux:tooltip>
                                 <flux:tooltip content="{{ __('app.fetcher_retry') }}">
                                     <flux:button size="xs" variant="primary" color="green" icon="play" icon:variant="outline" wire:click="run({{ $itemFetcher->id }})" wire:loading.attr="disabled" />
                                 </flux:tooltip>

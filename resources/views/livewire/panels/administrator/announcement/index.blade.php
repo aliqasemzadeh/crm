@@ -92,7 +92,9 @@
                         @endcan
                         @can('administrator_announcement_delete')
                              <flux:modal.trigger name="delete-announcement-{{ $announcement->id }}">
-                                <flux:button size="xs" variant="primary" color="red" icon="trash" icon:variant="outline" />
+                                <flux:tooltip content="{{ __('app.delete') }}">
+                                    <flux:button size="xs" variant="primary" color="red" icon="trash" icon:variant="outline" />
+                                </flux:tooltip>
                              </flux:modal.trigger>
                              <flux:modal name="delete-announcement-{{ $announcement->id }}" class="min-w-[22rem]">
                                 <form wire:submit="delete({{ $announcement->id }})" class="space-y-6">

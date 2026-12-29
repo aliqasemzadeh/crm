@@ -22,7 +22,7 @@
                 </flux:field>
             </div>
             <flux:button type="submit" class="w-full" variant="primary" color="orange">
-                {{ __('common.update') }}
+                {{ __('app.update') }}
             </flux:button>
         </form>
     </div>

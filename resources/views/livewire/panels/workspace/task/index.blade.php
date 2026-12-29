@@ -36,13 +36,17 @@
                         :show-activity-action="false"
                         :show-delete-action="false"
                     >
-                        <flux:button href="{{ route('panels.workspace.task.assigns', $task) }}" icon="user-plus" variant="ghost" size="sm" wire:navigate />
+                        <flux:tooltip content="{{ __('app.task.assign_users') }}">
+                            <flux:button href="{{ route('panels.workspace.task.assigns', $task) }}" icon="user-plus" icon:variant="outline" variant="primary" color="violet" size="xs" wire:navigate />
+                        </flux:tooltip>
                         @if($task->approval_status !== 'approved')
-                            <flux:button href="{{ route('panels.workspace.task.edit', $task) }}" icon="pencil" variant="ghost" size="sm" wire:navigate />
+                            <x-ui.action-edit href="{{ route('panels.workspace.task.edit', $task) }}" wire:navigate />
                         @endif
                         @if($task->status !== 'done' && $task->approval_status !== 'approved')
                             <flux:modal.trigger name="delete-task-{{ $task->id }}">
-                                <flux:button icon="trash" variant="ghost" size="sm" color="red" />
+                                <flux:tooltip content="{{ __('app.delete') }}">
+                                    <flux:button icon="trash" icon:variant="outline" variant="primary" size="xs" color="red" />
+                                </flux:tooltip>
                             </flux:modal.trigger>
 
                             <flux:modal name="delete-task-{{ $task->id }}" flyout position="right" class="min-w-[22rem]">

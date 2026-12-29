@@ -100,9 +100,10 @@
                                 <flux:tooltip content="{{ __('app.website') }}">
                                     <flux:button
                                         size="xs"
-                                        variant="filled"
+                                        variant="primary"
                                         color="rose"
                                         icon="external-link"
+                                        icon:variant="outline"
                                         href="{{ $result['site_url'] }}"
                                         target="_blank"
                                         rel="noopener noreferrer"

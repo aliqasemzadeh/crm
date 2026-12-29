@@ -54,7 +54,7 @@
                         </div>
                         <div class="flex gap-1">
                             @if($file->user_id === auth()->id() || auth()->user()->can('administrator_workspace_instruction_manage'))
-                                <flux:button wire:click="deleteFile({{ $file->id }})" wire:confirm="{{ __('app.are_you_sure') }}" icon="trash" variant="ghost" size="xs" color="red" />
+                                <x-ui.action-delete wire:click="deleteFile({{ $file->id }})" />
                             @endif
                         </div>
                     </div>

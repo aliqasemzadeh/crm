@@ -250,9 +250,9 @@ new #[Layout('layouts.panels.accounting')] class extends Component
             <div class="flex items-center justify-between gap-2">
                 <flux:heading size="lg">{{ __('app.website') }}</flux:heading>
                 @if ($item->siteUrl())
-                    <flux:button size="xs" variant="primary" color="rose" icon="external-link" href="{{ $item->siteUrl() }}" target="_blank" rel="noopener noreferrer">
-                        {{ __('app.site_link') }}
-                    </flux:button>
+                    <flux:tooltip content="{{ __('app.site_link') }}">
+                        <flux:button size="xs" variant="primary" color="rose" icon="external-link" icon:variant="outline" href="{{ $item->siteUrl() }}" target="_blank" rel="noopener noreferrer" />
+                    </flux:tooltip>
                 @endif
             </div>
 
@@ -329,16 +329,7 @@ new #[Layout('layouts.panels.accounting')] class extends Component
         <flux:card class="space-y-4 p-4">
             <div class="flex flex-wrap items-center justify-between gap-2">
                 <flux:heading size="lg">{{ __('app.fetchers') }}</flux:heading>
-                <flux:tooltip content="{{ __('app.get_price') }}">
-                    <flux:button
-                        size="xs"
-                        variant="primary"
-                        color="yellow"
-                        icon="list"
-                        icon:variant="outline"
-                        wire:click="$dispatch('panels.accounting.price-note.fetchers.assign-data', { id: {{ $item->ItemID }} })"
-                    />
-                </flux:tooltip>
+                <x-ui.action-fetchers wire:click="$dispatch('panels.accounting.price-note.fetchers.assign-data', { id: {{ $item->ItemID }} })" />
             </div>
             <livewire:panels.accounting.price-note.fetcher-card :itemId="$item->ItemID" :key="'item-fetchers-'.$item->ItemID" />
         </flux:card>

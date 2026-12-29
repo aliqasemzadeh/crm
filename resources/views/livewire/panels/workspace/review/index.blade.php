@@ -81,12 +81,11 @@
 
             <flux:textarea wire:model="review_note" :label="__('app.task.review.review_note')" :placeholder="__('app.task.review.review_note_placeholder')" />
 
-            <div class="flex items-center justify-end gap-2">
+            <div class="space-y-2">
+                <flux:button type="submit" variant="primary" color="orange" class="w-full">{{ __('app.task.review.submit_review') }}</flux:button>
                 <flux:modal.close>
-                    <flux:button variant="filled" size="sm">{{ __('app.cancel') }}</flux:button>
+                    <flux:button variant="ghost" class="w-full">{{ __('app.cancel') }}</flux:button>
                 </flux:modal.close>
-
-                <flux:button type="submit" variant="primary" size="sm">{{ __('app.task.review.submit_review') }}</flux:button>
             </div>
         </form>
     </flux:modal>

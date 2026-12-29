@@ -12,13 +12,13 @@
     <flux:sidebar.nav>
         <flux:sidebar.item icon="layout-dashboard" href="{{ route('panels.administrator.dashboard.index') }}" wire:navigate>{{ __('app.dashboard') }}</flux:sidebar.item>
         <flux:sidebar.group expandable heading="{{ __('app.user_management') }}" class="grid" :expanded="request()->routeIs('panels.administrator.user-management.*')">
-            <flux:sidebar.item href="{{ route('panels.administrator.user-management.user.index') }}" wire:navigate>{{ __('app.users') }}</flux:sidebar.item>
-            <flux:sidebar.item href="{{ route('panels.administrator.user-management.role.index') }}" wire:navigate>{{ __('app.roles') }}</flux:sidebar.item>
-            <flux:sidebar.item href="{{ route('panels.administrator.user-management.permission.index') }}" wire:navigate>{{ __('app.permissions') }}</flux:sidebar.item>
-            <flux:sidebar.item href="{{ route('panels.administrator.user-management.device.index') }}" wire:navigate>{{ __('app.devices') }}</flux:sidebar.item>
-            <flux:sidebar.item href="{{ route('panels.administrator.user-management.record.index') }}" wire:navigate>{{ __('app.attendance_records') }}</flux:sidebar.item>
-            <flux:sidebar.item href="{{ route('panels.administrator.user-management.days.index') }}" wire:navigate>{{ __('app.hr_day_records_manage') }}</flux:sidebar.item>
-            <flux:sidebar.item href="{{ route('panels.administrator.user-management.hr.index') }}" wire:navigate>{{ __('app.hr_report') }}</flux:sidebar.item>
+            <flux:sidebar.item icon="users" href="{{ route('panels.administrator.user-management.user.index') }}" wire:navigate>{{ __('app.users') }}</flux:sidebar.item>
+            <flux:sidebar.item icon="shield" href="{{ route('panels.administrator.user-management.role.index') }}" wire:navigate>{{ __('app.roles') }}</flux:sidebar.item>
+            <flux:sidebar.item icon="key" href="{{ route('panels.administrator.user-management.permission.index') }}" wire:navigate>{{ __('app.permissions') }}</flux:sidebar.item>
+            <flux:sidebar.item icon="monitor" href="{{ route('panels.administrator.user-management.device.index') }}" wire:navigate>{{ __('app.devices') }}</flux:sidebar.item>
+            <flux:sidebar.item icon="clock" href="{{ route('panels.administrator.user-management.record.index') }}" wire:navigate>{{ __('app.attendance_records') }}</flux:sidebar.item>
+            <flux:sidebar.item icon="calendar-days" href="{{ route('panels.administrator.user-management.days.index') }}" wire:navigate>{{ __('app.hr_day_records_manage') }}</flux:sidebar.item>
+            <flux:sidebar.item icon="file-text" href="{{ route('panels.administrator.user-management.hr.index') }}" wire:navigate>{{ __('app.hr_report') }}</flux:sidebar.item>
         </flux:sidebar.group>
         <flux:sidebar.item icon="megaphone" href="{{ route('panels.administrator.announcement.index') }}" wire:navigate>{{ __('app.announcements') }}</flux:sidebar.item>
         @can('administrator_calender_index')
@@ -36,8 +36,8 @@
             </flux:sidebar.group>
         @endcan
         <flux:sidebar.group expandable heading="{{ __('app.setting_management') }}" class="grid" :expanded="request()->routeIs('panels.administrator.setting-management.*')">
-            <flux:sidebar.item href="{{ route('panels.administrator.setting-management.function.index') }}" wire:navigate>{{ __('app.functions') }}</flux:sidebar.item>
-            <flux:sidebar.item href="{{ route('panels.administrator.setting-management.option.index') }}" wire:navigate>{{ __('app.options') }}</flux:sidebar.item>
+            <flux:sidebar.item icon="settings" href="{{ route('panels.administrator.setting-management.function.index') }}" wire:navigate>{{ __('app.functions') }}</flux:sidebar.item>
+            <flux:sidebar.item icon="sliders-horizontal" href="{{ route('panels.administrator.setting-management.option.index') }}" wire:navigate>{{ __('app.options') }}</flux:sidebar.item>
         </flux:sidebar.group>
     </flux:sidebar.nav>
 

@@ -76,7 +76,7 @@
                 </div>
                 <div class="flex items-center gap-2">
                     <flux:button type="button" size="xs" variant="filled" @click="clearBoard()">{{ __('app.clear') }}</flux:button>
-                    <flux:button type="button" size="xs" variant="primary" @click="saveBoard()">{{ __('app.save') }}</flux:button>
+                    <flux:button type="button" size="xs" variant="primary" color="orange" @click="saveBoard()">{{ __('app.save') }}</flux:button>
                     <flux:button type="button" size="xs" variant="ghost" @click="closeBoard()">{{ __('app.close') }}</flux:button>
                 </div>
             </div>

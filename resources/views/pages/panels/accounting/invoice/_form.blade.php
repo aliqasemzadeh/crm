@@ -465,7 +465,7 @@
                     <flux:button type="button" variant="primary" color="sky" icon="eye" x-on:click="preparePreview()">
                         {{ __('app.preview') }}
                     </flux:button>
-                    <flux:button type="submit" variant="primary" color="orange" class="w-full sm:w-auto" icon="save" wire:loading.attr="disabled" wire:target="save,commitClientRows">
+                    <flux:button type="submit" variant="primary" color="orange" class="w-full" wire:loading.attr="disabled" wire:target="save,commitClientRows">
                         {{ __('app.save') }}
                     </flux:button>
                 </div>

@@ -212,7 +212,7 @@ new #[Layout('layouts.panels.administrator')] class extends Component
                                 </flux:tooltip>
                             @else
                                 <flux:tooltip content="{{ __('app.reject') }}">
-                                    <flux:button size="xs" variant="primary" color="orange" icon="x" icon:variant="outline" wire:click="reject({{ $device->id }})" />
+                                    <flux:button size="xs" variant="primary" color="red" icon="x" icon:variant="outline" wire:click="reject({{ $device->id }})" />
                                 </flux:tooltip>
                             @endif
                             <flux:tooltip content="{{ __('app.delete') }}">

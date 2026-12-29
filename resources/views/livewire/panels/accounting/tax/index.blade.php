@@ -23,7 +23,7 @@
             </flux:select>
 
             <div class="flex justify-end">
-                <flux:button icon="file-down" wire:click="export" variant="primary">
+                <flux:button icon="file-down" icon:variant="outline" color="sky" wire:click="export" variant="primary">
                     {{ __('app.export_excel') }}
                 </flux:button>
             </div>
