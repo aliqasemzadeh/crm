@@ -128,7 +128,7 @@
             @endcan
 
             @can('accounting_account_index')
-                <flux:sidebar.item icon="book-open"
+                <flux:sidebar.item icon="library"
                                    href="{{ route('panels.accounting.account.index') }}"
                                    :current="request()->routeIs('panels.accounting.account.*')"
                                    wire:navigate>

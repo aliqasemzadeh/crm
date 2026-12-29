@@ -58,8 +58,7 @@ final class FetcherReceiptPrice
                 ? collect()
                 : InventoryReceiptItem::query()
                     ->whereIn('InventoryReceiptItemID', $latestIds)
-                    ->with('item')
-                    ->get(['InventoryReceiptItemID', 'ItemRef', 'Fee'])
+                    ->get(['InventoryReceiptItemID', 'ItemRef', 'Fee', 'Price', 'Quantity', 'Tax'])
                     ->mapWithKeys(function (InventoryReceiptItem $row): array {
                         $fee = $row->crmFee();
 

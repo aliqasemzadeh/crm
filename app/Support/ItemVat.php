@@ -2,6 +2,7 @@
 
 namespace App\Support;
 
+use App\Models\Sepidar\INV\InventoryReceiptItem;
 use App\Models\Sepidar\INV\Item;
 use Illuminate\Support\Facades\Cache;
 
@@ -21,27 +22,9 @@ final class ItemVat
 
     public static function isPurchaseTaxable(mixed $item): bool
     {
-        if ($item instanceof Item) {
-            if (array_key_exists('TaxExemptPurchase', $item->getAttributes()) || isset($item->TaxExemptPurchase)) {
-                return ! self::isExempt($item->TaxExemptPurchase);
-            }
+        $line = self::resolveReceiptLine($item);
 
-            return self::isPurchaseTaxableById((int) $item->ItemID);
-        }
-
-        if (is_array($item) && array_key_exists('TaxExemptPurchase', $item)) {
-            return ! self::isExempt($item['TaxExemptPurchase']);
-        }
-
-        if (is_object($item) && array_key_exists('TaxExemptPurchase', get_object_vars($item))) {
-            return ! self::isExempt($item->TaxExemptPurchase);
-        }
-
-        if (is_numeric($item)) {
-            return self::isPurchaseTaxableById((int) $item);
-        }
-
-        return false;
+        return $line !== null && self::lineHasVat($line);
     }
 
     public static function isPurchaseTaxableById(?int $itemId): bool
@@ -50,26 +33,14 @@ final class ItemVat
             return false;
         }
 
-        return (bool) Cache::remember(
-            self::cacheKey($itemId),
-            now()->addMinutes(self::CACHE_TTL_MINUTES),
-            function () use ($itemId): bool {
-                $exempt = Item::query()->where('ItemID', $itemId)->value('TaxExemptPurchase');
-
-                return $exempt !== null && ! self::isExempt($exempt);
-            }
-        );
+        return self::isPurchaseTaxable($itemId);
     }
 
     public static function apply(float|int|string|null $amount, mixed $item): float
     {
-        $value = (float) ($amount ?? 0);
+        $breakdown = self::breakdown($amount, $item);
 
-        if ($value == 0.0 || ! self::isPurchaseTaxable($item)) {
-            return $value;
-        }
-
-        return round($value * self::multiplier(), 4);
+        return $breakdown['total'];
     }
 
     public static function applyForItemId(float|int|string|null $amount, ?int $itemId): float
@@ -88,14 +59,36 @@ final class ItemVat
     public static function breakdown(float|int|string|null $amount, mixed $item): array
     {
         $base = (float) ($amount ?? 0);
-        $total = self::apply($base, $item);
+        $line = self::resolveReceiptLine($item);
+        $taxable = $line !== null && self::lineHasVat($line);
+        $tax = ($base == 0.0 || ! $taxable) ? 0.0 : self::taxForAmount($base, $line);
 
         return [
             'base' => $base,
-            'tax' => round($total - $base, 4),
-            'total' => $total,
-            'taxable' => self::isPurchaseTaxable($item),
+            'tax' => $tax,
+            'total' => round($base + $tax, 4),
+            'taxable' => $taxable,
         ];
+    }
+
+    public static function receiptCrmFee(mixed $line): float
+    {
+        return self::apply(self::numeric($line, 'Fee'), $line);
+    }
+
+    public static function receiptCrmPrice(mixed $line): float
+    {
+        return self::apply(self::numeric($line, 'Price'), $line);
+    }
+
+    public static function receiptFeeTax(mixed $line): float
+    {
+        return self::taxAmount(self::numeric($line, 'Fee'), $line);
+    }
+
+    public static function receiptPriceTax(mixed $line): float
+    {
+        return self::taxAmount(self::numeric($line, 'Price'), $line);
     }
 
     /**
@@ -104,6 +97,14 @@ final class ItemVat
      */
     public static function applyMap(array $feesByItemId): array
     {
+        $itemIds = [];
+
+        foreach (array_keys($feesByItemId) as $itemId) {
+            $itemIds[] = (int) $itemId;
+        }
+
+        self::prefetchLastReceiptLines($itemIds);
+
         $result = [];
 
         foreach ($feesByItemId as $itemId => $fee) {
@@ -113,11 +114,38 @@ final class ItemVat
         return $result;
     }
 
-    public static function sqlAmount(string $amountExpression, string $exemptColumn = '[INV].[Item].[TaxExemptPurchase]'): string
-    {
-        $multiplier = self::multiplier();
+    public static function sqlAmount(
+        string $amountExpression,
+        string $taxColumn = 'ri.[Tax]',
+        string $quantityColumn = 'ri.[Quantity]',
+        string $priceColumn = 'ri.[Price]',
+        string $feeColumn = 'ri.[Fee]',
+    ): string {
+        return '(CASE'
+            .' WHEN ISNULL('.$taxColumn.', 0) <= 0 THEN ('.$amountExpression.')'
+            .' WHEN ISNULL('.$quantityColumn.', 0) > 0 AND ABS(('.$amountExpression.') - ISNULL('.$feeColumn.', 0)) < 0.0001'
+            .' THEN ('.$amountExpression.') + (ISNULL('.$taxColumn.', 0) / '.$quantityColumn.')'
+            .' WHEN ISNULL('.$priceColumn.', 0) > 0 AND ABS(('.$amountExpression.') - ISNULL('.$priceColumn.', 0)) < 0.0001'
+            .' THEN ('.$amountExpression.') + ISNULL('.$taxColumn.', 0)'
+            .' WHEN ISNULL('.$priceColumn.', 0) > 0'
+            .' THEN ('.$amountExpression.') * (1 + (ISNULL('.$taxColumn.', 0) / '.$priceColumn.'))'
+            .' ELSE ('.$amountExpression.')'
+            .' END)';
+    }
 
-        return "(CASE WHEN ISNULL({$exemptColumn}, 0) = 0 THEN ({$amountExpression}) * {$multiplier} ELSE ({$amountExpression}) END)";
+    public static function sqlLastPurchaseCrmFee(string $itemIdExpression = '[INV].[Item].[ItemID]', bool $excludeReturns = true): string
+    {
+        $returnJoin = $excludeReturns
+            ? ' INNER JOIN [INV].[InventoryReceipt] AS rec ON rec.[InventoryReceiptID] = ri.[InventoryReceiptRef] AND rec.[IsReturn] = 0'
+            : '';
+
+        $crmFee = self::sqlAmount('ri.[Fee]');
+
+        return '(SELECT TOP 1 '.$crmFee
+            .' FROM [INV].[InventoryReceiptItem] AS ri'
+            .$returnJoin
+            .' WHERE ri.[ItemRef] = '.$itemIdExpression
+            .' ORDER BY ri.[InventoryReceiptItemID] DESC)';
     }
 
     public static function forget(?int $itemId = null): void
@@ -127,13 +155,184 @@ final class ItemVat
         }
     }
 
-    private static function isExempt(mixed $value): bool
+    public static function lineHasVat(mixed $line): bool
     {
-        return filter_var($value, FILTER_VALIDATE_BOOLEAN);
+        return self::numeric($line, 'Tax') > 0;
+    }
+
+    /**
+     * @param  list<int>  $itemIds
+     */
+    public static function prefetchLastReceiptLines(array $itemIds): void
+    {
+        $missing = [];
+
+        foreach (array_unique(array_filter($itemIds, fn (int $id): bool => $id > 0)) as $itemId) {
+            if (! Cache::has(self::cacheKey($itemId))) {
+                $missing[] = $itemId;
+            }
+        }
+
+        if ($missing === []) {
+            return;
+        }
+
+        $latestIds = InventoryReceiptItem::query()
+            ->selectRaw('MAX([InventoryReceiptItemID]) as id')
+            ->whereIn('ItemRef', $missing)
+            ->whereHas('receipt')
+            ->groupBy('ItemRef')
+            ->pluck('id');
+
+        $lines = $latestIds->isEmpty()
+            ? collect()
+            : InventoryReceiptItem::query()
+                ->whereIn('InventoryReceiptItemID', $latestIds)
+                ->get(['InventoryReceiptItemID', 'ItemRef', 'Fee', 'Price', 'Quantity', 'Tax'])
+                ->keyBy(fn (InventoryReceiptItem $line): int => (int) $line->ItemRef);
+
+        foreach ($missing as $itemId) {
+            $line = $lines->get($itemId);
+            Cache::put(
+                self::cacheKey($itemId),
+                $line === null ? self::emptyLine() : self::lineToArray($line),
+                now()->addMinutes(self::CACHE_TTL_MINUTES)
+            );
+        }
+    }
+
+    private static function resolveReceiptLine(mixed $item): mixed
+    {
+        if ($item instanceof InventoryReceiptItem) {
+            return $item;
+        }
+
+        if (is_array($item) && array_key_exists('Tax', $item)) {
+            return $item;
+        }
+
+        if (is_object($item) && ! $item instanceof Item && array_key_exists('Tax', get_object_vars($item))) {
+            return $item;
+        }
+
+        $itemId = null;
+
+        if ($item instanceof Item) {
+            $itemId = (int) $item->ItemID;
+        } elseif (is_numeric($item)) {
+            $itemId = (int) $item;
+        } elseif (is_array($item) && isset($item['ItemID'])) {
+            $itemId = (int) $item['ItemID'];
+        } elseif (is_object($item) && isset($item->ItemID)) {
+            $itemId = (int) $item->ItemID;
+        }
+
+        if ($itemId === null || $itemId <= 0) {
+            return null;
+        }
+
+        return self::lastReceiptLine($itemId);
+    }
+
+    /**
+     * @return array{Fee: float, Price: float, Quantity: float, Tax: float}|null
+     */
+    private static function lastReceiptLine(int $itemId): ?array
+    {
+        $cached = Cache::remember(
+            self::cacheKey($itemId),
+            now()->addMinutes(self::CACHE_TTL_MINUTES),
+            function () use ($itemId): array {
+                $line = InventoryReceiptItem::query()
+                    ->where('ItemRef', $itemId)
+                    ->whereHas('receipt')
+                    ->latest('InventoryReceiptItemID')
+                    ->first(['InventoryReceiptItemID', 'ItemRef', 'Fee', 'Price', 'Quantity', 'Tax']);
+
+                return $line === null ? self::emptyLine() : self::lineToArray($line);
+            }
+        );
+
+        if (! is_array($cached) || ($cached['missing'] ?? false) === true) {
+            return null;
+        }
+
+        return $cached;
+    }
+
+    private static function taxForAmount(float $amount, mixed $line): float
+    {
+        $tax = self::numeric($line, 'Tax');
+        $quantity = self::numeric($line, 'Quantity');
+        $fee = self::numeric($line, 'Fee');
+        $price = self::numeric($line, 'Price');
+
+        if ($tax <= 0) {
+            return 0.0;
+        }
+
+        if ($quantity > 0 && abs($amount - $fee) < 0.0001) {
+            return round($tax / $quantity, 4);
+        }
+
+        if ($price > 0 && abs($amount - $price) < 0.0001) {
+            return round($tax, 4);
+        }
+
+        if ($price > 0) {
+            return round($amount * ($tax / $price), 4);
+        }
+
+        if ($fee > 0 && $quantity > 0) {
+            return round($amount * ($tax / ($fee * $quantity)), 4);
+        }
+
+        return round($amount * (self::percent() / 100), 4);
+    }
+
+    private static function numeric(mixed $line, string $key): float
+    {
+        if (is_array($line)) {
+            return (float) ($line[$key] ?? 0);
+        }
+
+        if (is_object($line)) {
+            return (float) ($line->{$key} ?? 0);
+        }
+
+        return 0.0;
+    }
+
+    /**
+     * @return array{Fee: float, Price: float, Quantity: float, Tax: float}
+     */
+    private static function lineToArray(InventoryReceiptItem $line): array
+    {
+        return [
+            'Fee' => (float) ($line->Fee ?? 0),
+            'Price' => (float) ($line->Price ?? 0),
+            'Quantity' => (float) ($line->Quantity ?? 0),
+            'Tax' => (float) ($line->Tax ?? 0),
+            'missing' => false,
+        ];
+    }
+
+    /**
+     * @return array{Fee: float, Price: float, Quantity: float, Tax: float, missing: true}
+     */
+    private static function emptyLine(): array
+    {
+        return [
+            'Fee' => 0.0,
+            'Price' => 0.0,
+            'Quantity' => 0.0,
+            'Tax' => 0.0,
+            'missing' => true,
+        ];
     }
 
     private static function cacheKey(int $itemId): string
     {
-        return 'item-purchase-vat-'.$itemId;
+        return 'item-purchase-vat-receipt-'.$itemId;
     }
 }

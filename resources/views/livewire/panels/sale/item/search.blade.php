@@ -3,6 +3,7 @@
 use App\Models\Sepidar\INV\Item;
 use App\Models\Sepidar\INV\ItemStockSummary;
 use App\Services\Sale\SaleTemporaryInvoice;
+use App\Support\ItemVat;
 use Flux\Flux;
 use Livewire\Attributes\Computed;
 use Livewire\Component;
@@ -79,6 +80,8 @@ new class extends Component
             ->selectRaw('ItemRef, SUM(CAST(Quantity AS DECIMAL(18,4))) as total_quantity')
             ->groupBy('ItemRef')
             ->pluck('total_quantity', 'ItemRef');
+
+        ItemVat::prefetchLastReceiptLines($items->pluck('ItemID')->map(fn ($id): int => (int) $id)->all());
 
         return $items->map(function (Item $item) use ($stocks) {
             return [

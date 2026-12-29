@@ -3,6 +3,7 @@
 namespace App\Livewire\Panels\Accounting\PriceNote;
 
 use App\Models\Sepidar\INV\Item;
+use App\Support\ItemVat;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\On;
 use Livewire\Component;
@@ -32,18 +33,26 @@ class Items extends Component
         $groupingId = $this->groupingId;
 
         if (!blank($this->search)) {
-            return Item::query()
+            $items = Item::query()
                 ->where('CodingGroupRef', $groupingId)
                 ->where('Title', 'like', '%' . $this->search . '%')
                 ->get();
+
+            ItemVat::prefetchLastReceiptLines($items->pluck('ItemID')->map(fn ($id): int => (int) $id)->all());
+
+            return $items;
         }
 
         $cacheKey = "items_by_grouping_v2_{$groupingId}";
-        return Cache::remember($cacheKey, now()->addMinutes(8000), function () use ($groupingId) {
+        $items = Cache::remember($cacheKey, now()->addMinutes(8000), function () use ($groupingId) {
             return Item::query()
                 ->where('CodingGroupRef', $groupingId)
                 ->get();
         });
+
+        ItemVat::prefetchLastReceiptLines($items->pluck('ItemID')->map(fn ($id): int => (int) $id)->all());
+
+        return $items;
     }
 
     public function placeholder()

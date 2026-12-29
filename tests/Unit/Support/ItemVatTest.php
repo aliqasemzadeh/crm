@@ -7,68 +7,64 @@ use Tests\TestCase;
 
 class ItemVatTest extends TestCase
 {
-    public function test_taxable_item_gets_configured_purchase_vat(): void
+    public function test_receipt_line_with_tax_adds_recorded_vat(): void
     {
-        config(['sepidar.TaxPercent' => 10]);
+        $line = ['Fee' => 100, 'Price' => 200, 'Quantity' => 2, 'Tax' => 20];
 
-        $this->assertTrue(ItemVat::isPurchaseTaxable(['TaxExemptPurchase' => 0]));
-        $this->assertSame(110.0, ItemVat::apply(100, ['TaxExemptPurchase' => 0]));
-        $this->assertSame(110.0, ItemVat::apply(100, ['TaxExemptPurchase' => false]));
+        $this->assertTrue(ItemVat::isPurchaseTaxable($line));
+        $this->assertSame(110.0, ItemVat::apply(100, $line));
+        $this->assertSame(220.0, ItemVat::apply(200, $line));
     }
 
-    public function test_tax_exempt_purchase_item_keeps_sepidar_fee(): void
+    public function test_receipt_line_without_tax_keeps_sepidar_fee(): void
     {
-        config(['sepidar.TaxPercent' => 10]);
-
-        $this->assertFalse(ItemVat::isPurchaseTaxable(['TaxExemptPurchase' => 1]));
-        $this->assertFalse(ItemVat::isPurchaseTaxable(['TaxExemptPurchase' => true]));
-        $this->assertSame(100.0, ItemVat::apply(100, ['TaxExemptPurchase' => 1]));
+        $this->assertFalse(ItemVat::isPurchaseTaxable(['Fee' => 100, 'Price' => 100, 'Quantity' => 1, 'Tax' => 0]));
+        $this->assertFalse(ItemVat::isPurchaseTaxable(['Fee' => 100, 'Price' => 100, 'Quantity' => 1, 'Tax' => null]));
+        $this->assertSame(100.0, ItemVat::apply(100, ['Fee' => 100, 'Price' => 100, 'Quantity' => 1, 'Tax' => 0]));
+        $this->assertSame(100.0, ItemVat::apply(100, ['Fee' => 100, 'Price' => 100, 'Quantity' => 1, 'Tax' => null]));
     }
 
-    public function test_stdclass_item_with_zero_exempt_flag_is_taxable(): void
+    public function test_item_flag_does_not_make_receipt_taxable(): void
     {
-        config(['sepidar.TaxPercent' => 10]);
-
-        $item = (object) ['TaxExemptPurchase' => 0];
-
-        $this->assertTrue(ItemVat::isPurchaseTaxable($item));
-        $this->assertSame(110.0, ItemVat::apply(100, $item));
+        $this->assertFalse(ItemVat::isPurchaseTaxable(['TaxExemptPurchase' => 0]));
+        $this->assertSame(100.0, ItemVat::apply(100, ['TaxExemptPurchase' => 0]));
     }
 
-    public function test_sql_amount_applies_vat_only_when_item_is_not_purchase_exempt(): void
+    public function test_sql_amount_applies_vat_only_when_receipt_tax_is_recorded(): void
     {
-        config(['sepidar.TaxPercent' => 10]);
+        $sql = ItemVat::sqlAmount('ri.Fee');
 
-        $sql = ItemVat::sqlAmount('ri.Fee', 'it.TaxExemptPurchase');
-
-        $this->assertStringContainsString('ISNULL(it.TaxExemptPurchase, 0) = 0', $sql);
-        $this->assertStringContainsString('(ri.Fee) * 1.1', $sql);
-        $this->assertStringContainsString('ELSE (ri.Fee)', $sql);
+        $this->assertStringContainsString('ISNULL(ri.[Tax], 0) <= 0', $sql);
+        $this->assertStringContainsString('ISNULL(ri.[Tax], 0) / ri.[Quantity]', $sql);
+        $this->assertStringNotContainsString('TaxExemptPurchase', $sql);
     }
 
-    public function test_breakdown_splits_tax_for_taxable_item(): void
+    public function test_breakdown_splits_recorded_receipt_tax(): void
     {
-        config(['sepidar.TaxPercent' => 10]);
-
-        $breakdown = ItemVat::breakdown(100, ['TaxExemptPurchase' => 0]);
+        $breakdown = ItemVat::breakdown(100, ['Fee' => 100, 'Price' => 100, 'Quantity' => 1, 'Tax' => 9]);
 
         $this->assertSame(100.0, $breakdown['base']);
-        $this->assertSame(10.0, $breakdown['tax']);
-        $this->assertSame(110.0, $breakdown['total']);
+        $this->assertSame(9.0, $breakdown['tax']);
+        $this->assertSame(109.0, $breakdown['total']);
         $this->assertTrue($breakdown['taxable']);
-        $this->assertSame(10.0, ItemVat::taxAmount(100, ['TaxExemptPurchase' => 0]));
+        $this->assertSame(9.0, ItemVat::taxAmount(100, ['Fee' => 100, 'Price' => 100, 'Quantity' => 1, 'Tax' => 9]));
     }
 
-    public function test_breakdown_keeps_zero_tax_for_exempt_item(): void
+    public function test_breakdown_keeps_zero_tax_for_untaxed_receipt(): void
     {
-        config(['sepidar.TaxPercent' => 10]);
-
-        $breakdown = ItemVat::breakdown(100, ['TaxExemptPurchase' => 1]);
+        $breakdown = ItemVat::breakdown(100, ['Fee' => 100, 'Price' => 100, 'Quantity' => 1, 'Tax' => 0]);
 
         $this->assertSame(100.0, $breakdown['base']);
         $this->assertSame(0.0, $breakdown['tax']);
         $this->assertSame(100.0, $breakdown['total']);
         $this->assertFalse($breakdown['taxable']);
-        $this->assertSame(0.0, ItemVat::taxAmount(100, ['TaxExemptPurchase' => 1]));
+        $this->assertSame(0.0, ItemVat::taxAmount(100, ['Fee' => 100, 'Price' => 100, 'Quantity' => 1, 'Tax' => 0]));
+    }
+
+    public function test_site_amount_uses_last_receipt_tax_ratio(): void
+    {
+        $line = ['Fee' => 100, 'Price' => 200, 'Quantity' => 2, 'Tax' => 20];
+
+        $this->assertSame(165.0, ItemVat::apply(150, $line));
     }
 }

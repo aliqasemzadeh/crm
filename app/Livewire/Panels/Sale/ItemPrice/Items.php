@@ -101,6 +101,8 @@ class Items extends Component
             $item->setAttribute('stock_quantity', (float) ($quantities[(int) $item->ItemID] ?? 0));
         });
 
+        ItemVat::prefetchLastReceiptLines($items->pluck('ItemID')->map(fn ($id): int => (int) $id)->all());
+
         return $this->sortItems($items)->values();
     }
 
@@ -209,9 +211,7 @@ class Items extends Component
 
     private function lastPurchasePriceSubquerySql(): string
     {
-        $feeSql = '(SELECT TOP 1 ri.[Fee] FROM [INV].[InventoryReceiptItem] AS ri WHERE ri.[ItemRef] = [INV].[Item].[ItemID] ORDER BY ri.[InventoryReceiptItemID] DESC)';
-
-        return 'COALESCE('.ItemVat::sqlAmount($feeSql).', 0)';
+        return 'COALESCE('.ItemVat::sqlLastPurchaseCrmFee('[INV].[Item].[ItemID]').', 0)';
     }
 
     private function lastSalePriceSubquerySql(): string

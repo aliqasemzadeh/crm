@@ -25,7 +25,19 @@ new #[Layout('layouts.panels.sale')] class extends Component
     {
         $this->authorize('sales_item_view');
 
-        $this->item = $item->load(['image', 'grouping', 'product', 'creator']);
+        $this->item = $item->load($this->itemRelations());
+    }
+
+    /**
+     * @return array<int|string, mixed>
+     */
+    private function itemRelations(): array
+    {
+        return [
+            'image' => fn ($query) => $query->select(['ItemImageID', 'ItemRef', 'Version']),
+            'grouping',
+            'creator',
+        ];
     }
 
     public function sendToTemporaryInvoice(SaleTemporaryInvoice $draft): void
@@ -41,21 +53,22 @@ new #[Layout('layouts.panels.sale')] class extends Component
     #[On('panels.sale.item.view.site-price-updated')]
     public function refreshSitePrice(): void
     {
-        $this->item->load('product');
-        unset($this->sitePrice);
+        $this->item->forgetCachedSiteProduct();
+        unset($this->sitePrice, $this->siteProduct);
     }
 
     #[On('panels.sale.item.upload-image.saved')]
     public function refreshAfterImageUpload(): void
     {
-        $this->item->load('image');
+        $this->item->load(['image' => fn ($query) => $query->select(['ItemImageID', 'ItemRef', 'Version'])]);
     }
 
     #[On('panels.sale.item-price.items.refresh')]
     public function refreshAfterSiteCodeUpdate(): void
     {
-        $this->item->refresh()->load(['image', 'grouping', 'product', 'creator']);
-        unset($this->sitePrice);
+        $this->item->forgetCachedSiteProduct();
+        $this->item->refresh()->load($this->itemRelations());
+        unset($this->sitePrice, $this->siteProduct);
     }
 
     public function reload(): void
@@ -63,13 +76,15 @@ new #[Layout('layouts.panels.sale')] class extends Component
         $this->authorize('sales_item_view');
 
         ItemViewStatsService::clearCache((int) $this->item->ItemID);
-        $this->item->refresh()->load(['image', 'grouping', 'product', 'creator']);
+        $this->item->forgetCachedSiteProduct();
+        $this->item->refresh()->load($this->itemRelations());
         unset(
             $this->stock,
             $this->lastPurchaseFee,
             $this->lastPurchasePrice,
             $this->lastSalePrice,
             $this->sitePrice,
+            $this->siteProduct,
             $this->mainGrouping,
             $this->receipts,
             $this->invoices,
@@ -84,7 +99,7 @@ new #[Layout('layouts.panels.sale')] class extends Component
         Flux::toast(__('app.item_view_reloaded'));
     }
 
-    #[Computed]
+    #[Computed(persist: true, seconds: 900)]
     public function stock(): float
     {
         return app(ItemViewStatsService::class)->stock(
@@ -93,31 +108,37 @@ new #[Layout('layouts.panels.sale')] class extends Component
         );
     }
 
-    #[Computed]
+    #[Computed(persist: true, seconds: 900)]
     public function lastPurchaseFee(): float
     {
         return (float) $this->item->getLastPurchaseFee();
     }
 
-    #[Computed]
+    #[Computed(persist: true, seconds: 900)]
     public function lastPurchasePrice(): float
     {
         return (float) $this->item->getLastPurchasePrice();
     }
 
-    #[Computed]
+    #[Computed(persist: true, seconds: 900)]
     public function lastSalePrice(): float
     {
         return (float) $this->item->getLastSalePrice();
     }
 
-    #[Computed]
+    #[Computed(persist: true, seconds: 900)]
     public function sitePrice(): ?int
     {
         return $this->item->siteMinPriceRial();
     }
 
     #[Computed]
+    public function siteProduct(): ?object
+    {
+        return $this->item->cachedSiteProduct();
+    }
+
+    #[Computed(persist: true, seconds: 900)]
     public function mainGrouping(): ?string
     {
         return $this->item->mainGroupingTitle();
@@ -143,25 +164,25 @@ new #[Layout('layouts.panels.sale')] class extends Component
             ->paginate(10, pageName: 'invoicesPage');
     }
 
-    #[Computed]
+    #[Computed(persist: true, seconds: 900)]
     public function totalPurchasesQuantity(): float
     {
         return app(ItemViewStatsService::class)->totalPurchasesQuantity((int) $this->item->ItemID);
     }
 
-    #[Computed]
+    #[Computed(persist: true, seconds: 900)]
     public function totalPurchasesCount(): int
     {
         return app(ItemViewStatsService::class)->totalPurchasesCount((int) $this->item->ItemID);
     }
 
-    #[Computed]
+    #[Computed(persist: true, seconds: 900)]
     public function totalSalesQuantity(): float
     {
         return app(ItemViewStatsService::class)->totalSalesQuantity((int) $this->item->ItemID);
     }
 
-    #[Computed]
+    #[Computed(persist: true, seconds: 900)]
     public function totalSalesCount(): int
     {
         return app(ItemViewStatsService::class)->totalSalesCount((int) $this->item->ItemID);
@@ -190,13 +211,7 @@ new #[Layout('layouts.panels.sale')] class extends Component
     <div class="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
         <div class="flex min-w-0 gap-3 sm:gap-4">
             <div class="shrink-0">
-                @if ($item->image?->Thumbnail)
-                    <img
-                        src="data:image/jpeg;base64,{{ base64_encode($item->image->Thumbnail) }}"
-                        alt="{{ $item->Title }}"
-                        class="size-16 rounded-xl object-cover shadow-md sm:size-24"
-                    >
-                @elseif ($item->image)
+                @if ($item->image)
                     <img
                         src="{{ route('item.image', $item->ItemID) }}"
                         alt="{{ $item->Title }}"
@@ -370,6 +385,13 @@ new #[Layout('layouts.panels.sale')] class extends Component
     </div>
 
     {{-- Details + site --}}
+    @island(name: 'site-details', defer: true, always: true)
+        @placeholder
+            <div class="grid grid-cols-1 gap-6 lg:grid-cols-2">
+                <div class="h-64 animate-pulse rounded-xl bg-zinc-100 dark:bg-zinc-800"></div>
+                <div class="h-64 animate-pulse rounded-xl bg-zinc-100 dark:bg-zinc-800"></div>
+            </div>
+        @endplaceholder
     <div class="grid grid-cols-1 gap-6 lg:grid-cols-2">
         <flux:card class="space-y-4 p-3 sm:p-4">
             <flux:heading size="lg" class="text-base sm:text-lg">{{ __('app.item_details') }}</flux:heading>
@@ -402,7 +424,7 @@ new #[Layout('layouts.panels.sale')] class extends Component
                 </div>
                 <div>
                     <dt class="text-zinc-500">{{ __('app.weight') }}</dt>
-                    <dd class="font-medium">{{ $item->product?->Weight !== null ? number_format($item->product->Weight, 2) : '—' }}</dd>
+                    <dd class="font-medium">{{ $this->siteProduct?->Weight !== null ? number_format($this->siteProduct->Weight, 2) : '—' }}</dd>
                 </div>
                 <div>
                     <dt class="text-zinc-500">{{ __('app.creator') }}</dt>
@@ -414,10 +436,10 @@ new #[Layout('layouts.panels.sale')] class extends Component
                         <dd class="font-medium">{{ Jalalian::fromDateTime($item->CreationDate)->format('%Y/%m/%d') }}</dd>
                     </div>
                 @endif
-                @if ($item->product?->PageLink)
+                @if ($this->siteProduct?->PageLink)
                     <div class="sm:col-span-2">
                         <dt class="text-zinc-500">{{ __('app.site_page_link') }}</dt>
-                        <dd class="font-medium break-all">{{ $item->product->PageLink }}</dd>
+                        <dd class="font-medium break-all">{{ $this->siteProduct->PageLink }}</dd>
                     </div>
                 @endif
             </dl>
@@ -441,7 +463,7 @@ new #[Layout('layouts.panels.sale')] class extends Component
                 <flux:callout variant="warning" icon="triangle-alert">
                     {{ __('app.irancode_not_set') }}
                 </flux:callout>
-            @elseif (! $item->product)
+            @elseif (! $this->siteProduct)
                 <flux:callout variant="secondary" icon="info">
                     {{ __('app.item_site_product_missing') }}
                 </flux:callout>
@@ -460,7 +482,7 @@ new #[Layout('layouts.panels.sale')] class extends Component
                     </div>
                     <div class="rounded-xl bg-zinc-50 p-3 text-end dark:bg-white/5">
                         <dt class="text-xs text-zinc-500">{{ __('app.weight') }}</dt>
-                        <dd class="mt-1 font-medium tabular-nums">{{ $item->product->Weight !== null ? number_format($item->product->Weight, 2) : '—' }}</dd>
+                        <dd class="mt-1 font-medium tabular-nums">{{ $this->siteProduct->Weight !== null ? number_format($this->siteProduct->Weight, 2) : '—' }}</dd>
                     </div>
                 </dl>
 
@@ -504,6 +526,7 @@ new #[Layout('layouts.panels.sale')] class extends Component
             @endif
         </flux:card>
     </div>
+    @endisland
 
     {{-- Price fetchers --}}
     @can('sales_item_fetchers')
@@ -527,6 +550,10 @@ new #[Layout('layouts.panels.sale')] class extends Component
             </div>
         </div>
 
+        @island(name: 'purchases', defer: true, always: true)
+            @placeholder
+                <div class="h-40 animate-pulse rounded-xl bg-zinc-100 dark:bg-zinc-800"></div>
+            @endplaceholder
         <div class="space-y-4">
             {{-- Grouped Purchases by Supplier --}}
             @if ($this->purchasesBySupplier->isNotEmpty())
@@ -595,11 +622,11 @@ new #[Layout('layouts.panels.sale')] class extends Component
                                     </flux:table.cell>
                                     <flux:table.cell>{{ $buy->receipt->dl->Title ?? $buy->receipt->DelivererDLRef ?? '—' }}</flux:table.cell>
                                     <flux:table.cell class="whitespace-nowrap">
-                                        <x-item.price-vat :amount="$buy->Fee" :item="$item" />
+                                        <x-item.price-vat :amount="$buy->Fee" :receipt-item="$buy" />
                                     </flux:table.cell>
                                     <flux:table.cell>{{ number_format($buy->Quantity) }}</flux:table.cell>
                                     <flux:table.cell class="whitespace-nowrap">
-                                        <x-item.price-vat :amount="$buy->Price" :item="$item" />
+                                        <x-item.price-vat :amount="$buy->Price" :receipt-item="$buy" />
                                     </flux:table.cell>
                                     <flux:table.cell class="whitespace-nowrap">
                                         {{ $buy->receipt?->Date ? Jalalian::fromDateTime($buy->receipt->Date)->format('%Y/%m/%d') : '—' }}
@@ -615,6 +642,7 @@ new #[Layout('layouts.panels.sale')] class extends Component
                 </div>
             </flux:card>
         </div>
+        @endisland
     </div>
 
     {{-- Invoices --}}
@@ -627,6 +655,10 @@ new #[Layout('layouts.panels.sale')] class extends Component
             </div>
         </div>
 
+        @island(name: 'sales', defer: true, always: true)
+            @placeholder
+                <div class="h-40 animate-pulse rounded-xl bg-zinc-100 dark:bg-zinc-800"></div>
+            @endplaceholder
         <div class="space-y-4">
             {{-- Grouped Sales by Customer --}}
             @if ($this->salesByCustomer->isNotEmpty())
@@ -711,6 +743,7 @@ new #[Layout('layouts.panels.sale')] class extends Component
                 </div>
             </flux:card>
         </div>
+        @endisland
     </div>
 
     <livewire:panels.accounting.invoice.view />

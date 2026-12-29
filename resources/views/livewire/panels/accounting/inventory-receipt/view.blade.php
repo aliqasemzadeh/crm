@@ -72,7 +72,7 @@
                             <flux:table.cell>
                                 <div class="flex flex-wrap items-center gap-2">
                                     <span>{{ $item->item->Title }}</span>
-                                    <x-item.vat-badge :item="$item->item" />
+                                    <x-item.vat-badge :item="$item" />
                                 </div>
                             </flux:table.cell>
 

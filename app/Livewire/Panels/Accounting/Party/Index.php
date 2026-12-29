@@ -127,19 +127,18 @@ class Index extends Component
             $latestFees = DB::connection('sqlsrv')
                 ->table('INV.InventoryReceiptItem as iri')
                 ->joinSub($latestFeeIds, 'latest', 'latest.InventoryReceiptItemID', '=', 'iri.InventoryReceiptItemID')
-                ->select(['iri.ItemRef', 'iri.Fee']);
+                ->select(['iri.ItemRef', 'iri.Fee', 'iri.Tax', 'iri.Quantity', 'iri.Price']);
 
             $profitAgg = DB::connection('sqlsrv')
                 ->table('SLS.InvoiceItem as ii')
                 ->join('SLS.Invoice as i', 'ii.InvoiceRef', '=', 'i.InvoiceId')
                 ->leftJoinSub($latestFees, 'fee', 'fee.ItemRef', '=', 'ii.ItemRef')
-                ->leftJoin('INV.Item as ii_item', 'ii.ItemRef', '=', 'ii_item.ItemID')
                 ->where('i.State', '<>', 2)
                 ->where('i.FiscalYearRef', $this->fiscalYearRef)
                 ->whereBetween('i.Date', [$start, $end])
                 ->where('ii.Quantity', '>', 0)
                 ->groupBy('i.CustomerPartyRef')
-                ->selectRaw('i.CustomerPartyRef, COUNT(DISTINCT i.InvoiceId) as invoice_count, SUM(ii.NetPrice - '.\App\Support\ItemVat::sqlAmount('ISNULL(fee.Fee, 0)', 'ii_item.TaxExemptPurchase').' * ii.Quantity) as total_profit');
+                ->selectRaw('i.CustomerPartyRef, COUNT(DISTINCT i.InvoiceId) as invoice_count, SUM(ii.NetPrice - '.\App\Support\ItemVat::sqlAmount('ISNULL(fee.Fee, 0)', 'fee.Tax', 'fee.Quantity', 'fee.Price', 'fee.Fee').' * ii.Quantity) as total_profit');
 
             $query
                 ->joinSub($profitAgg, 'agg', 'agg.CustomerPartyRef', '=', 'p.PartyId')

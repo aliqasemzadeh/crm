@@ -223,6 +223,9 @@ class SyncItemUsdtPricesService
                 'InventoryReceiptItemID',
                 'ItemRef',
                 'Fee',
+                'Price',
+                'Quantity',
+                'Tax',
             ])
             ->where('InventoryReceiptRef', $receiptId)
             ->orderBy('InventoryReceiptItemID')
@@ -234,7 +237,7 @@ class SyncItemUsdtPricesService
                 (int) $item->InventoryReceiptItemID,
                 $item->ItemRef !== null ? (int) $item->ItemRef : null,
                 $receipt->Date,
-                ItemVat::applyForItemId($item->Fee ?? 0, $item->ItemRef !== null ? (int) $item->ItemRef : null),
+                ItemVat::receiptCrmFee($item),
                 $reasons,
                 $touchedItemRefs
             )) {
@@ -367,6 +370,9 @@ class SyncItemUsdtPricesService
                     'INV.InventoryReceiptItem.InventoryReceiptItemID',
                     'INV.InventoryReceiptItem.ItemRef',
                     'INV.InventoryReceiptItem.Fee',
+                    'INV.InventoryReceiptItem.Price',
+                    'INV.InventoryReceiptItem.Quantity',
+                    'INV.InventoryReceiptItem.Tax',
                     'INV.InventoryReceipt.Date as document_date',
                 ])
                 ->join(
@@ -392,7 +398,7 @@ class SyncItemUsdtPricesService
                     (int) $item->InventoryReceiptItemID,
                     $item->ItemRef !== null ? (int) $item->ItemRef : null,
                     $item->document_date,
-                    ItemVat::applyForItemId($item->Fee ?? 0, $item->ItemRef !== null ? (int) $item->ItemRef : null),
+                    ItemVat::receiptCrmFee($item),
                     $reasons,
                     $touchedItemRefs
                 )) {
@@ -496,6 +502,9 @@ class SyncItemUsdtPricesService
                     'INV.InventoryReceiptItem.InventoryReceiptItemID',
                     'INV.InventoryReceiptItem.ItemRef',
                     'INV.InventoryReceiptItem.Fee',
+                    'INV.InventoryReceiptItem.Price',
+                    'INV.InventoryReceiptItem.Quantity',
+                    'INV.InventoryReceiptItem.Tax',
                     'INV.InventoryReceipt.Date as document_date',
                 ])
                 ->join(
@@ -520,7 +529,7 @@ class SyncItemUsdtPricesService
                     (int) $item->InventoryReceiptItemID,
                     $item->ItemRef !== null ? (int) $item->ItemRef : null,
                     $item->document_date,
-                    ItemVat::applyForItemId($item->Fee ?? 0, $item->ItemRef !== null ? (int) $item->ItemRef : null),
+                    ItemVat::receiptCrmFee($item),
                     $reasons,
                     $touchedItemRefs
                 )) {
@@ -1035,7 +1044,7 @@ class SyncItemUsdtPricesService
             }
 
             $buyFeeIrr = $buyReceiptItem
-                ? ItemVat::applyForItemId($buyReceiptItem->Fee ?? 0, $itemRef)
+                ? ItemVat::receiptCrmFee($buyReceiptItem)
                 : null;
             $buyPriceIrr = ($buyFeeIrr !== null && $quantity > 0) ? $buyFeeIrr * $quantity : null;
 
@@ -1169,6 +1178,9 @@ class SyncItemUsdtPricesService
                 'INV.InventoryReceiptItem.InventoryReceiptItemID',
                 'INV.InventoryReceiptItem.ItemRef',
                 'INV.InventoryReceiptItem.Fee',
+                'INV.InventoryReceiptItem.Price',
+                'INV.InventoryReceiptItem.Quantity',
+                'INV.InventoryReceiptItem.Tax',
                 'INV.InventoryReceipt.Date as document_date',
             ])
             ->join(
@@ -1188,7 +1200,7 @@ class SyncItemUsdtPricesService
                 (int) $item->InventoryReceiptItemID,
                 $itemId,
                 $item->document_date,
-                ItemVat::applyForItemId($item->Fee ?? 0, $itemId),
+                ItemVat::receiptCrmFee($item),
                 $reasons,
                 $touchedItemRefs
             )) {

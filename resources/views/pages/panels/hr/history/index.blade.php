@@ -233,7 +233,9 @@ new #[Layout('layouts.panels.hr')] class extends Component
                                 <flux:badge color="green" size="sm">{{ __('app.approved') }}</flux:badge>
                             @endif
                             @if($day->day_record->hasAttachment())
-                                <flux:button size="xs" variant="subtle" icon="paperclip" wire:click="downloadAttachment({{ $day->day_record->id }})">{{ __('app.hr_day_record_attachment') }}</flux:button>
+                                <flux:tooltip content="{{ __('app.download') }}">
+                                    <flux:button size="xs" variant="primary" color="teal" icon="download" icon:variant="outline" wire:click="downloadAttachment({{ $day->day_record->id }})" />
+                                </flux:tooltip>
                             @endif
                         @endif
                     </div>

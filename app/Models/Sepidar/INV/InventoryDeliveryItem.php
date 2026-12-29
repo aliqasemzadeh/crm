@@ -64,11 +64,11 @@ class InventoryDeliveryItem extends Model
 
     public function crmFee(): float
     {
-        return ItemVat::apply($this->Fee ?? 0, $this->item ?? $this->ItemRef);
+        return ItemVat::apply($this->Fee ?? 0, $this->ItemRef);
     }
 
     public function crmPrice(): float
     {
-        return ItemVat::apply($this->Price ?? 0, $this->item ?? $this->ItemRef);
+        return ItemVat::apply($this->Price ?? 0, $this->ItemRef);
     }
 }

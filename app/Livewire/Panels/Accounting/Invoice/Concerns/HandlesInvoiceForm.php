@@ -435,7 +435,7 @@ trait HandlesInvoiceForm
 
         $items = Item::query()
             ->with(['image', 'product'])
-            ->select(['ItemID', 'Title', 'Code', 'IranCode', 'TaxExemptPurchase'])
+            ->select(['ItemID', 'Title', 'Code', 'IranCode'])
             ->where(function ($query) use ($term) {
                 $query->where('Title', 'like', '%'.$term.'%')
                     ->orWhere('Code', 'like', '%'.$term.'%')
@@ -499,7 +499,7 @@ trait HandlesInvoiceForm
 
         return Item::query()
             ->with('image')
-            ->select(['ItemID', 'Title', 'Code', 'TaxExemptPurchase'])
+            ->select(['ItemID', 'Title', 'Code'])
             ->whereIn('ItemID', $ids)
             ->get()
             ->keyBy(fn (Item $item) => (int) $item->ItemID)

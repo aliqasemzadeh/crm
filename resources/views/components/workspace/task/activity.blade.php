@@ -86,7 +86,7 @@
                     <div class="flex flex-wrap gap-2">
                         @foreach($files as $file)
                             <div class="flex items-center gap-1 rounded bg-zinc-100 px-2 py-1 text-xs dark:bg-zinc-800">
-                                <flux:icon name="document" variant="micro" />
+                                <flux:icon name="file" variant="micro" />
                                 {{ $file->getClientOriginalName() }}
                             </div>
                         @endforeach

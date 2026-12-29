@@ -107,9 +107,7 @@ new #[Layout('layouts::panels.warehouse')] class extends Component
 
     private function lastPurchaseFeeSubquerySql(): string
     {
-        $feeSql = '(SELECT TOP 1 ri.[Fee] FROM [INV].[InventoryReceiptItem] AS ri INNER JOIN [INV].[InventoryReceipt] AS rec ON rec.[InventoryReceiptID] = ri.[InventoryReceiptRef] AND rec.[IsReturn] = 0 WHERE ri.[ItemRef] = [INV].[Item].[ItemID] ORDER BY ri.[InventoryReceiptItemID] DESC)';
-
-        return \App\Support\ItemVat::sqlAmount($feeSql);
+        return \App\Support\ItemVat::sqlLastPurchaseCrmFee();
     }
 
     private function lastPurchaseDateSubquerySql(): string

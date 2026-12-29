@@ -4,6 +4,7 @@ namespace App\Livewire\Panels\Accounting\Item;
 
 use App\Models\Sepidar\INV\Item;
 use App\Models\Sepidar\INV\ItemStockSummary;
+use App\Support\ItemVat;
 use Livewire\Attributes\Computed;
 use Livewire\Component;
 
@@ -64,6 +65,8 @@ class Search extends Component
             ->selectRaw('ItemRef, SUM(CAST(Quantity AS DECIMAL(18,4))) as total_quantity')
             ->groupBy('ItemRef')
             ->pluck('total_quantity', 'ItemRef');
+
+        ItemVat::prefetchLastReceiptLines($items->pluck('ItemID')->map(fn ($id): int => (int) $id)->all());
 
         return $items->map(function (Item $item) use ($stocks) {
             return [

@@ -5,6 +5,7 @@ use App\Models\Sepidar\GNR\Grouping;
 use App\Models\Sepidar\INV\Item;
 use App\Models\Sepidar\Local\INV\ItemSiteExclusion;
 use App\Services\Sale\SaleTemporaryInvoice;
+use App\Support\ItemVat;
 use Flux\Flux;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
@@ -432,9 +433,15 @@ new #[Layout('layouts.panels.sale')] class extends Component
 
         $this->applySiteListFilter($query, $this->siteCodeFilter);
 
-        return $query
+        $items = $query
             ->tap(fn (Builder $query) => $this->sortBy ? $query->orderBy($this->sortBy, $this->sortDirection) : $query)
             ->paginate(150);
+
+        ItemVat::prefetchLastReceiptLines(
+            $items->getCollection()->pluck('ItemID')->map(fn ($id): int => (int) $id)->all()
+        );
+
+        return $items;
     }
 };
 ?>

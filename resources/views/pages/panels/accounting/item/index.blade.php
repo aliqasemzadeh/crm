@@ -1,6 +1,7 @@
 <?php
 
 use App\Models\Sepidar\INV\Item;
+use App\Support\ItemVat;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 use Livewire\Attributes\Computed;
@@ -98,7 +99,7 @@ new #[Layout('layouts.panels.accounting')] class extends Component
     #[Computed]
     public function items()
     {
-        return $this->itemsBaseQuery()
+        $items = $this->itemsBaseQuery()
             ->when($this->search !== '', function (Builder $query): void {
                 $query->where(function (Builder $inner): void {
                     $inner->where('Code', 'like', '%'.$this->search.'%')
@@ -109,6 +110,12 @@ new #[Layout('layouts.panels.accounting')] class extends Component
             ->when($this->siteCodeFilter === 'without', fn (Builder $query) => $query->notSiteExcluded()->withoutSiteCode())
             ->tap(fn (Builder $query) => $this->sortBy ? $query->orderBy($this->sortBy, $this->sortDirection) : $query)
             ->paginate(50);
+
+        ItemVat::prefetchLastReceiptLines(
+            $items->getCollection()->pluck('ItemID')->map(fn ($id): int => (int) $id)->all()
+        );
+
+        return $items;
     }
 };
 ?>

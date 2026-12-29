@@ -26,21 +26,21 @@ class InventoryReceiptItem extends Model
 
     public function crmFee(): float
     {
-        return ItemVat::apply($this->Fee ?? 0, $this->item ?? $this->ItemRef);
+        return ItemVat::receiptCrmFee($this);
     }
 
     public function crmPrice(): float
     {
-        return ItemVat::apply($this->Price ?? 0, $this->item ?? $this->ItemRef);
+        return ItemVat::receiptCrmPrice($this);
     }
 
     public function crmFeeTax(): float
     {
-        return ItemVat::taxAmount($this->Fee ?? 0, $this->item ?? $this->ItemRef);
+        return ItemVat::receiptFeeTax($this);
     }
 
     public function crmPriceTax(): float
     {
-        return ItemVat::taxAmount($this->Price ?? 0, $this->item ?? $this->ItemRef);
+        return ItemVat::receiptPriceTax($this);
     }
 }

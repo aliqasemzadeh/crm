@@ -91,7 +91,7 @@
                             @elseif (str_starts_with($media->mime_type ?? '', 'audio/'))
                                 <flux:icon name="mic" variant="mini" class="text-violet-600" />
                             @else
-                                <flux:icon name="document" variant="mini" class="text-zinc-500" />
+                                <flux:icon name="file" variant="mini" class="text-zinc-500" />
                             @endif
                             <div class="min-w-0 flex-1">
                                 @if ($isImage)

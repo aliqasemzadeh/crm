@@ -169,14 +169,26 @@ class Item extends Model
     public function getLastPurchaseFee(): float
     {
         return Cache::remember("item_{$this->ItemID}_last_purchase_fee", now()->addHours(1), function () {
-            return (float) ($this->inventoryReceiptItems()->latest('InventoryReceiptItemID')->value('Fee') ?? 0);
+            return (float) ($this->inventoryReceiptItems()
+                ->whereHas('receipt')
+                ->latest('InventoryReceiptItemID')
+                ->value('Fee') ?? 0);
         });
     }
 
     public function getLastPurchasePrice()
     {
         return Cache::remember("item_{$this->ItemID}_last_purchase_price_vat", now()->addHours(1), function () {
-            return ItemVat::apply($this->getLastPurchaseFee(), $this);
+            $line = $this->inventoryReceiptItems()
+                ->whereHas('receipt')
+                ->latest('InventoryReceiptItemID')
+                ->first(['InventoryReceiptItemID', 'ItemRef', 'Fee', 'Price', 'Quantity', 'Tax']);
+
+            if ($line === null) {
+                return 0.0;
+            }
+
+            return ItemVat::receiptCrmFee($line);
         });
     }
 
@@ -211,13 +223,52 @@ class Item extends Model
      */
     public function siteMinPriceRial(): ?int
     {
-        $minPrice = $this->product?->MinPrice;
+        $minPrice = $this->cachedSiteProduct()?->MinPrice;
 
         if ($minPrice === null || $minPrice === '') {
             return null;
         }
 
         return (int) $minPrice * 10;
+    }
+
+    public function cachedSiteProduct(): ?object
+    {
+        $iranCode = trim((string) ($this->IranCode ?? ''));
+
+        if ($iranCode === '') {
+            return null;
+        }
+
+        $data = Cache::remember(
+            "item_{$this->ItemID}_site_product",
+            now()->addMinutes(15),
+            function (): array {
+                $product = $this->product()->first(['Id', 'MinPrice', 'Weight', 'PageLink']);
+
+                if ($product === null) {
+                    return ['missing' => true];
+                }
+
+                return [
+                    'missing' => false,
+                    'MinPrice' => $product->MinPrice,
+                    'Weight' => $product->Weight,
+                    'PageLink' => $product->PageLink,
+                ];
+            }
+        );
+
+        if (! is_array($data) || ($data['missing'] ?? true) === true) {
+            return null;
+        }
+
+        return (object) $data;
+    }
+
+    public function forgetCachedSiteProduct(): void
+    {
+        Cache::forget("item_{$this->ItemID}_site_product");
     }
 
     public function mainGroupingTitle(): ?string

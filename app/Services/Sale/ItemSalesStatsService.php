@@ -445,6 +445,7 @@ class ItemSalesStatsService
                 'INV.InventoryReceiptItem.Quantity as quantity',
                 'INV.InventoryReceiptItem.Fee as fee',
                 'INV.InventoryReceiptItem.Price as price',
+                'INV.InventoryReceiptItem.Tax as tax',
                 'INV.InventoryReceipt.InventoryReceiptID as receipt_id',
                 'INV.InventoryReceipt.Date as receipt_date',
             ]);
@@ -489,8 +490,14 @@ class ItemSalesStatsService
             $jalali = Jalalian::fromDateTime($row->receipt_date);
             $month = (int) $jalali->getMonth();
             $quantity = (float) $row->quantity;
-            $fee = \App\Support\ItemVat::applyForItemId($row->fee, $itemId);
-            $price = \App\Support\ItemVat::applyForItemId($row->price, $itemId);
+            $receiptLine = [
+                'Fee' => $row->fee,
+                'Price' => $row->price,
+                'Quantity' => $row->quantity,
+                'Tax' => $row->tax,
+            ];
+            $fee = \App\Support\ItemVat::apply($row->fee, $receiptLine);
+            $price = \App\Support\ItemVat::apply($row->price, $receiptLine);
             $receiptItemId = (int) $row->receipt_item_id;
             $receiptId = (int) $row->receipt_id;
             $dateString = Carbon::parse($row->receipt_date)->toDateString();

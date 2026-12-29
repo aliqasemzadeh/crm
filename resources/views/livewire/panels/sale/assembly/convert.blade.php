@@ -56,7 +56,7 @@
                 <div class="space-y-3">
                     <div class="flex items-center justify-between gap-2">
                         <flux:heading size="sm">{{ __('app.assembly_bom_parts') }}</flux:heading>
-                        <flux:button type="button" size="sm" variant="filled" color="teal" icon="plus" wire:click="addPart">
+                        <flux:button type="button" size="sm" variant="primary" color="teal" icon="plus" wire:click="addPart">
                             {{ __('app.assembly_add_part') }}
                         </flux:button>
                     </div>

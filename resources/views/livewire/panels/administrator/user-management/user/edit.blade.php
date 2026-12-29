@@ -21,12 +21,12 @@
                             <img src="{{ $user->getAvatarUrl() }}" class="size-full object-cover rounded-full" />
                         @else
                             <!-- Show the default icon if no file is uploaded -->
-                            <flux:icon name="user" variant="solid" class="text-zinc-500 dark:text-zinc-400" />
+                            <flux:icon name="user" class="text-zinc-500 dark:text-zinc-400" />
                         @endif
 
                         <!-- Corner upload icon -->
                         <div class="absolute bottom-0 right-0 bg-white dark:bg-zinc-800 rounded-full">
-                            <flux:icon name="arrow-up-circle" variant="solid" class="text-zinc-500 dark:text-zinc-400" />
+                            <flux:icon name="upload" class="text-zinc-500 dark:text-zinc-400" />
                         </div>
 
                         @if ($photo || $user?->avatar)

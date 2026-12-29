@@ -305,7 +305,7 @@ class WarehouseDashboardService
                 it.IranCode as iran_code,
                 SUM(ii.Quantity) as quantity,
                 SUM(ii.Price) as sales,
-                SUM(ii.NetPrice - '.ItemVat::sqlAmount('ISNULL(fee.Fee, 0)', 'it.TaxExemptPurchase').' * ii.Quantity) as profit
+                SUM(ii.NetPrice - '.ItemVat::sqlAmount('ISNULL(fee.Fee, 0)', 'fee.Tax', 'fee.Quantity', 'fee.Price', 'fee.Fee').' * ii.Quantity) as profit
             ')
             ->get();
 
@@ -485,7 +485,7 @@ class WarehouseDashboardService
                 it.Title as title,
                 SUM(ii.Quantity) as quantity,
                 SUM(ii.Price) as sales,
-                SUM(ii.NetPrice - '.ItemVat::sqlAmount('ISNULL(fee.Fee, 0)', 'it.TaxExemptPurchase').' * ii.Quantity) as profit
+                SUM(ii.NetPrice - '.ItemVat::sqlAmount('ISNULL(fee.Fee, 0)', 'fee.Tax', 'fee.Quantity', 'fee.Price', 'fee.Fee').' * ii.Quantity) as profit
             ')
             ->orderByDesc('quantity')
             ->limit($limit)
@@ -552,7 +552,7 @@ class WarehouseDashboardService
                 it.Title as title,
                 SUM(ii.Quantity) as quantity,
                 SUM(ii.Price) as sales,
-                SUM(ii.NetPrice - '.ItemVat::sqlAmount('ISNULL(fee.Fee, 0)', 'it.TaxExemptPurchase').' * ii.Quantity) as profit
+                SUM(ii.NetPrice - '.ItemVat::sqlAmount('ISNULL(fee.Fee, 0)', 'fee.Tax', 'fee.Quantity', 'fee.Price', 'fee.Fee').' * ii.Quantity) as profit
             ')
             ->orderByDesc('quantity')
             ->limit($limit)

@@ -17,7 +17,7 @@
                         </a>
                     @else
                         <a href="{{ $media->getUrl() }}" target="_blank" class="flex items-center gap-1 text-blue-600 hover:underline">
-                            <flux:icon name="document" variant="micro" />
+                            <flux:icon name="file" variant="micro" />
                             <span class="max-w-28 truncate">{{ $media->file_name }}</span>
                         </a>
                     @endif

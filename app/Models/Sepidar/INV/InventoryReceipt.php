@@ -83,17 +83,13 @@ class InventoryReceipt extends Model
     {
         $items = $this->relationLoaded('items')
             ? $this->items
-            : $this->items()->with('item')->get();
+            : $this->items()->get();
 
         if ($items->isEmpty()) {
             return (float) ($this->TotalPrice ?? 0);
         }
 
-        return (float) $items->sum(function (InventoryReceiptItem $item) {
-            $item->loadMissing('item');
-
-            return $item->crmPrice();
-        });
+        return (float) $items->sum(fn (InventoryReceiptItem $item) => $item->crmPrice());
     }
 
     public function sepidarTotalPrice(): float
@@ -118,7 +114,7 @@ class InventoryReceipt extends Model
     {
         $items = $this->relationLoaded('items')
             ? $this->items
-            : $this->items()->with('item')->get();
+            : $this->items()->get();
 
         $totalQuantity = $items->sum('Quantity');
         if ($totalQuantity == 0) {
@@ -126,8 +122,6 @@ class InventoryReceipt extends Model
         }
 
         $totalValue = $items->sum(function (InventoryReceiptItem $item) {
-            $item->loadMissing('item');
-
             return $item->Quantity * $item->crmFee();
         });
 

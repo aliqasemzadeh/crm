@@ -2,13 +2,14 @@
     'amount' => 0,
     'item' => null,
     'itemId' => null,
+    'receiptItem' => null,
     'primary' => 'total',
     'decimals' => 0,
 ])
 
 @php
-    $vatItem = $item ?? ($itemId !== null ? (int) $itemId : null);
-    $breakdown = \App\Support\ItemVat::breakdown($amount, $vatItem);
+    $vatContext = $receiptItem ?? $item ?? ($itemId !== null ? (int) $itemId : null);
+    $breakdown = \App\Support\ItemVat::breakdown($amount, $vatContext);
 @endphp
 
 <x-item.price-breakdown

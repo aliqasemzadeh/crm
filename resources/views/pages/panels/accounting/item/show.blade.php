@@ -21,14 +21,18 @@ new #[Layout('layouts.panels.accounting')] class extends Component
     {
         $this->authorize('accounting_item_index');
 
-        $this->item = $item->load(['image', 'grouping', 'product', 'creator']);
+        $this->item = $item->load([
+            'image' => fn ($query) => $query->select(['ItemImageID', 'ItemRef', 'Version']),
+            'grouping',
+            'creator',
+        ]);
     }
 
     #[On('panels.accounting.item.show.site-price-updated')]
     public function refreshSitePrice(): void
     {
-        $this->item->load('product');
-        unset($this->sitePrice);
+        $this->item->forgetCachedSiteProduct();
+        unset($this->sitePrice, $this->siteProduct);
     }
 
     #[Computed]
@@ -65,6 +69,12 @@ new #[Layout('layouts.panels.accounting')] class extends Component
     }
 
     #[Computed]
+    public function siteProduct(): ?object
+    {
+        return $this->item->cachedSiteProduct();
+    }
+
+    #[Computed]
     public function mainGrouping(): ?string
     {
         return $this->item->mainGroupingTitle();
@@ -97,13 +107,7 @@ new #[Layout('layouts.panels.accounting')] class extends Component
     <div class="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
         <div class="flex gap-4">
             <div class="shrink-0">
-                @if ($item->image?->Thumbnail)
-                    <img
-                        src="data:image/jpeg;base64,{{ base64_encode($item->image->Thumbnail) }}"
-                        alt="{{ $item->Title }}"
-                        class="size-24 rounded-xl object-cover shadow-md sm:size-28"
-                    >
-                @elseif ($item->image)
+                @if ($item->image)
                     <img
                         src="{{ route('item.image', $item->ItemID) }}"
                         alt="{{ $item->Title }}"
@@ -225,7 +229,7 @@ new #[Layout('layouts.panels.accounting')] class extends Component
                 </div>
                 <div>
                     <dt class="text-zinc-500">{{ __('app.weight') }}</dt>
-                    <dd class="font-medium">{{ $item->product?->Weight !== null ? number_format($item->product->Weight, 2) : '—' }}</dd>
+                    <dd class="font-medium">{{ $this->siteProduct?->Weight !== null ? number_format($this->siteProduct->Weight, 2) : '—' }}</dd>
                 </div>
                 <div>
                     <dt class="text-zinc-500">{{ __('app.creator') }}</dt>
@@ -237,10 +241,10 @@ new #[Layout('layouts.panels.accounting')] class extends Component
                         <dd class="font-medium">{{ Jalalian::fromDateTime($item->CreationDate)->format('%Y/%m/%d') }}</dd>
                     </div>
                 @endif
-                @if ($item->product?->PageLink)
+                @if ($this->siteProduct?->PageLink)
                     <div class="sm:col-span-2">
                         <dt class="text-zinc-500">{{ __('app.site_page_link') }}</dt>
-                        <dd class="font-medium break-all">{{ $item->product->PageLink }}</dd>
+                        <dd class="font-medium break-all">{{ $this->siteProduct->PageLink }}</dd>
                     </div>
                 @endif
             </dl>
@@ -260,7 +264,7 @@ new #[Layout('layouts.panels.accounting')] class extends Component
                 <flux:callout variant="warning" icon="triangle-alert">
                     {{ __('app.irancode_not_set') }}
                 </flux:callout>
-            @elseif (! $item->product)
+            @elseif (! $this->siteProduct)
                 <flux:callout variant="secondary" icon="info">
                     {{ __('app.item_site_product_missing') }}
                 </flux:callout>
@@ -279,7 +283,7 @@ new #[Layout('layouts.panels.accounting')] class extends Component
                     </div>
                     <div>
                         <dt class="text-zinc-500">{{ __('app.weight') }}</dt>
-                        <dd class="font-medium">{{ $item->product->Weight !== null ? number_format($item->product->Weight, 2) : '—' }}</dd>
+                        <dd class="font-medium">{{ $this->siteProduct->Weight !== null ? number_format($this->siteProduct->Weight, 2) : '—' }}</dd>
                     </div>
                 </dl>
 
@@ -368,11 +372,11 @@ new #[Layout('layouts.panels.accounting')] class extends Component
                             </flux:table.cell>
                             <flux:table.cell>{{ $buy->receipt->dl->Title ?? $buy->receipt->DelivererDLRef ?? '—' }}</flux:table.cell>
                             <flux:table.cell class="whitespace-nowrap">
-                                <x-item.price-vat :amount="$buy->Fee" :item="$item" />
+                                <x-item.price-vat :amount="$buy->Fee" :receipt-item="$buy" />
                             </flux:table.cell>
                             <flux:table.cell>{{ number_format($buy->Quantity) }}</flux:table.cell>
                             <flux:table.cell class="whitespace-nowrap">
-                                <x-item.price-vat :amount="$buy->Price" :item="$item" />
+                                <x-item.price-vat :amount="$buy->Price" :receipt-item="$buy" />
                             </flux:table.cell>
                             <flux:table.cell class="whitespace-nowrap">
                                 {{ $buy->receipt?->Date ? Jalalian::fromDateTime($buy->receipt->Date)->format('%Y/%m/%d') : '—' }}
