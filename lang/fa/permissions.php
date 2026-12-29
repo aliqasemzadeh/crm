@@ -323,7 +323,7 @@ return [
         'sales_item_image' => 'آپلود عکس کالا',
         'sales_item_site_edit' => 'ویرایش آدرس سایت کالا',
         'sales_item_fetchers' => 'دریافت‌کننده قیمت کالا',
-        'sales_fetcher_error_index' => 'خطاهای دریافت‌کننده قیمت',
+        'sales_fetcher_error_index' => 'خطا و اختلاف قیمت دریافت‌کننده',
         'sales_item_fee' => 'قیمت‌گذاری کالا',
         'sales_item_sale_price' => 'قیمت فروش کالا',
         'sales_item_purchase_price' => 'قیمت خرید کالا',
