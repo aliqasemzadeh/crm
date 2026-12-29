@@ -1,4 +1,4 @@
-<flux:modal name="panels.accounting.inventory-receipt.view.modal" class="md:w-1/3" flyout position="right">
+<flux:modal name="panels.accounting.inventory-receipt.view.modal" class="md:w-1/2" flyout position="right">
     <div class="space-y-6">
         <div>
             <flux:heading size="lg">{{ __('app.inventory_receipt_items') }}</flux:heading>
@@ -18,6 +18,18 @@
                 <div class="flex flex-col col-span-2">
                     <span class="text-xs text-zinc-500">{{ __('app.customer') }}</span>
                     <span class="font-medium">{{ $receipt->dl->Title ?? $receipt->DelivererDLRef ?? '-' }}</span>
+                </div>
+                <div class="flex flex-col">
+                    <span class="text-xs text-zinc-500">{{ __('app.price_without_vat') }}</span>
+                    <span class="font-medium tabular-nums">{{ number_format($receipt->sepidarTotalPrice()) }} {{ __('app.rial') }}</span>
+                </div>
+                <div class="flex flex-col text-left">
+                    <span class="text-xs text-zinc-500">{{ __('app.vat_amount') }}</span>
+                    <span class="font-medium tabular-nums">{{ number_format($receipt->crmTotalTax()) }} {{ __('app.rial') }}</span>
+                </div>
+                <div class="flex flex-col col-span-2">
+                    <span class="text-xs text-zinc-500">{{ __('app.price_with_vat') }}</span>
+                    <span class="font-medium tabular-nums">{{ number_format($receipt->crmTotalPrice()) }} {{ __('app.rial') }}</span>
                 </div>
             </div>
         @endif
@@ -69,7 +81,11 @@
                             </flux:table.cell>
 
                             <flux:table.cell>
-                                {{ number_format($crmFee) }}
+                                <x-item.price-breakdown
+                                    :base="$item->Fee"
+                                    :tax="$item->crmFeeTax()"
+                                    :total="$crmFee"
+                                />
                             </flux:table.cell>
 
                             @can('accounting_profit_index')
@@ -79,7 +95,11 @@
                             @endcan
 
                             <flux:table.cell>
-                                {{ number_format($crmPrice) }}
+                                <x-item.price-breakdown
+                                    :base="$item->Price"
+                                    :tax="$item->crmPriceTax()"
+                                    :total="$crmPrice"
+                                />
                             </flux:table.cell>
 
                             @can('accounting_profit_index')

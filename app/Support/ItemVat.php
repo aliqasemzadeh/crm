@@ -77,6 +77,27 @@ final class ItemVat
         return self::apply($amount, $itemId);
     }
 
+    public static function taxAmount(float|int|string|null $amount, mixed $item): float
+    {
+        return self::breakdown($amount, $item)['tax'];
+    }
+
+    /**
+     * @return array{base: float, tax: float, total: float, taxable: bool}
+     */
+    public static function breakdown(float|int|string|null $amount, mixed $item): array
+    {
+        $base = (float) ($amount ?? 0);
+        $total = self::apply($base, $item);
+
+        return [
+            'base' => $base,
+            'tax' => round($total - $base, 4),
+            'total' => $total,
+            'taxable' => self::isPurchaseTaxable($item),
+        ];
+    }
+
     /**
      * @param  array<int|string, float|int|string|null>  $feesByItemId
      * @return array<int, float>

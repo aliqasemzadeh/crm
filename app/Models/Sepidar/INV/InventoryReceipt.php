@@ -4,7 +4,6 @@ namespace App\Models\Sepidar\INV;
 
 use App\Livewire\Panels\Accounting\InventoryReceipt\Index;
 use App\Models\Sepidar\ACC\DL;
-use App\Support\ItemVat;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -14,7 +13,9 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
 class InventoryReceipt extends Model
 {
     public $table = 'INV.InventoryReceipt';
+
     public $connection = 'sqlsrv';
+
     public $primaryKey = 'InventoryReceiptID';
 
     protected static function booted()
@@ -58,19 +59,19 @@ class InventoryReceipt extends Model
     public function maxPriceItem(): HasOne
     {
         return $this->hasOne(
-                    InventoryReceiptItem::class,
-                    'InventoryReceiptRef',
-                    'InventoryReceiptID'
-                )->orderByDesc('Fee');
+            InventoryReceiptItem::class,
+            'InventoryReceiptRef',
+            'InventoryReceiptID'
+        )->orderByDesc('Fee');
     }
 
     public function maxFeeItem(): HasOne
     {
         return $this->hasOne(
-                    InventoryReceiptItem::class,
-                    'InventoryReceiptRef',
-                    'InventoryReceiptID'
-                )->orderByDesc('Fee'); // برای رفع تساوی
+            InventoryReceiptItem::class,
+            'InventoryReceiptRef',
+            'InventoryReceiptID'
+        )->orderByDesc('Fee'); // برای رفع تساوی
     }
 
     public function getPriceAttribute()
@@ -93,6 +94,24 @@ class InventoryReceipt extends Model
 
             return $item->crmPrice();
         });
+    }
+
+    public function sepidarTotalPrice(): float
+    {
+        $items = $this->relationLoaded('items')
+            ? $this->items
+            : $this->items()->get();
+
+        if ($items->isEmpty()) {
+            return (float) ($this->TotalPrice ?? 0);
+        }
+
+        return (float) $items->sum(fn (InventoryReceiptItem $item) => (float) ($item->Price ?? 0));
+    }
+
+    public function crmTotalTax(): float
+    {
+        return round($this->crmTotalPrice() - $this->sepidarTotalPrice(), 4);
     }
 
     public function getWeightedAveragePriceAttribute()

@@ -89,6 +89,7 @@ new class extends Component
                 'main_grouping' => $item->mainGroupingTitle(),
                 'grouping' => $item->grouping?->Title,
                 'stock' => (float) ($stocks[$item->ItemID] ?? 0),
+                'last_purchase_fee' => (float) $item->getLastPurchaseFee(),
                 'last_purchase_price' => (float) $item->getLastPurchasePrice(),
                 'last_sale_price' => (float) $item->getLastSalePrice(),
                 'site_price' => $item->siteMinPriceRial(),
@@ -188,12 +189,19 @@ new class extends Component
                                     </div>
                                     <div>
                                         <span class="text-zinc-500">{{ __('app.last_purchase_price') }}:</span>
-                                        <span class="font-semibold text-amber-600 dark:text-amber-400">{{ number_format($result['last_purchase_price']) }} {{ __('app.rial') }}</span>
+                                        <span class="font-semibold text-amber-600 dark:text-amber-400">
+                                            <x-item.price-vat :amount="$result['last_purchase_fee']" :item-id="$result['id']" />
+                                            {{ __('app.rial') }}
+                                        </span>
                                     </div>
                                     <div>
                                         <span class="text-zinc-500">{{ __('app.site_price') }}:</span>
                                         <span class="font-semibold text-rose-600 dark:text-rose-400">
-                                            {{ $result['site_price'] !== null ? number_format($result['site_price']) : '—' }}
+                                            @if ($result['site_price'] !== null)
+                                                <x-item.price-vat :amount="$result['site_price']" :item-id="$result['id']" primary="base" />
+                                            @else
+                                                —
+                                            @endif
                                         </span>
                                     </div>
                                 </div>

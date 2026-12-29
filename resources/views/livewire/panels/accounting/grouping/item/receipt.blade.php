@@ -23,14 +23,22 @@
                             {{ $buy->receipt->dl->Title ?? $buy->receipt->DelivererDLRef ?? "" }}
                         </flux:table.cell>
                         <flux:table.cell>
-                            {{ number_format($buy->crmFee()) }}
+                            <x-item.price-breakdown
+                                :base="$buy->Fee"
+                                :tax="$buy->crmFeeTax()"
+                                :total="$buy->crmFee()"
+                            />
                         </flux:table.cell>
                         <flux:table.cell>
                             {{ number_format($buy->Quantity) }}
                         </flux:table.cell>
 
                         <flux:table.cell>
-                            {{ number_format($buy->crmPrice()) }}
+                            <x-item.price-breakdown
+                                :base="$buy->Price"
+                                :tax="$buy->crmPriceTax()"
+                                :total="$buy->crmPrice()"
+                            />
                         </flux:table.cell>
 
                         <flux:table.cell>

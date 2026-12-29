@@ -40,13 +40,22 @@
                     <flux:description>{{ __('app.site_price_rial_hint') }}</flux:description>
                     <flux:input.group>
                         <flux:input
-                            wire:model="prices.{{ $index }}.fee"
+                            wire:model.live.debounce.400ms="prices.{{ $index }}.fee"
                             mask:dynamic="$money($input, '.', ',', 0)"
                             :icon-trailing="$price['saved'] ? 'check' : ''"
                             :class="$price['saved'] ? '!border-green-500' : ''"
                         />
                         <flux:input.group.suffix>{{ __('app.rial') }}</flux:input.group.suffix>
                     </flux:input.group>
+                    @if ($this->sepidarItem)
+                        <div class="mt-2 text-sm">
+                            <x-item.price-vat
+                                :amount="(float) str_replace(',', '', (string) $price['fee'])"
+                                :item="$this->sepidarItem"
+                                primary="base"
+                            />
+                        </div>
+                    @endif
                     <flux:error name="prices.{{ $index }}.fee" />
                 </flux:field>
 

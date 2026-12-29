@@ -166,12 +166,17 @@ class Item extends Model
         return ItemVat::isPurchaseTaxable($this);
     }
 
+    public function getLastPurchaseFee(): float
+    {
+        return Cache::remember("item_{$this->ItemID}_last_purchase_fee", now()->addHours(1), function () {
+            return (float) ($this->inventoryReceiptItems()->latest('InventoryReceiptItemID')->value('Fee') ?? 0);
+        });
+    }
+
     public function getLastPurchasePrice()
     {
         return Cache::remember("item_{$this->ItemID}_last_purchase_price_vat", now()->addHours(1), function () {
-            $fee = $this->inventoryReceiptItems()->latest('InventoryReceiptItemID')->value('Fee') ?? 0;
-
-            return ItemVat::apply($fee, $this);
+            return ItemVat::apply($this->getLastPurchaseFee(), $this);
         });
     }
 

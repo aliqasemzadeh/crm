@@ -106,7 +106,7 @@
                             </flux:table.cell>
                             <flux:table.cell>
                                 @can('sales_item_purchase_price')
-                                {{ number_format($item->getLastPurchasePrice()) }}
+                                <x-item.price-vat :amount="$item->getLastPurchaseFee()" :item="$item" />
                                 @endcan
                             </flux:table.cell>
                             <flux:table.cell>

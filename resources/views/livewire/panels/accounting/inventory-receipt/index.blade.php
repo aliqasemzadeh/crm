@@ -102,7 +102,11 @@
                     {{ $receipt->dl->Title ?? $receipt->DelivererDLRef }}
                 </flux:table.cell>
                 <flux:table.cell class="whitespace-nowrap">
-                    {{ number_format($receipt->crmTotalPrice()) }}
+                    <x-item.price-breakdown
+                        :base="$receipt->sepidarTotalPrice()"
+                        :tax="$receipt->crmTotalTax()"
+                        :total="$receipt->crmTotalPrice()"
+                    />
                 </flux:table.cell>
                 @can('accounting_profit_index')
                     <flux:table.cell class="whitespace-nowrap">

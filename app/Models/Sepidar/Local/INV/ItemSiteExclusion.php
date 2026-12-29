@@ -63,11 +63,78 @@ class ItemSiteExclusion extends Model
         self::clearCache();
     }
 
+    /**
+     * @param  list<int>  $itemRefs
+     */
+    public static function excludeMany(array $itemRefs, ?int $userId = null): int
+    {
+        $itemRefs = collect($itemRefs)
+            ->map(fn ($id) => (int) $id)
+            ->filter(fn (int $id) => $id > 0)
+            ->unique()
+            ->values();
+
+        if ($itemRefs->isEmpty()) {
+            return 0;
+        }
+
+        $alreadyExcluded = self::query()
+            ->whereIn('item_ref', $itemRefs)
+            ->pluck('item_ref')
+            ->map(fn ($id) => (int) $id);
+
+        $toAdd = $itemRefs->diff($alreadyExcluded)->values();
+
+        if ($toAdd->isEmpty()) {
+            return 0;
+        }
+
+        $now = now();
+
+        self::query()->insert(
+            $toAdd->map(fn (int $itemRef) => [
+                'item_ref' => $itemRef,
+                'created_by' => $userId,
+                'created_at' => $now,
+                'updated_at' => $now,
+            ])->all()
+        );
+
+        self::clearCache();
+
+        return $toAdd->count();
+    }
+
     public static function restoreItem(int $itemRef): void
     {
         self::query()->where('item_ref', $itemRef)->delete();
 
         self::clearCache();
+    }
+
+    /**
+     * @param  list<int>  $itemRefs
+     */
+    public static function restoreMany(array $itemRefs): int
+    {
+        $itemRefs = collect($itemRefs)
+            ->map(fn ($id) => (int) $id)
+            ->filter(fn (int $id) => $id > 0)
+            ->unique()
+            ->values()
+            ->all();
+
+        if ($itemRefs === []) {
+            return 0;
+        }
+
+        $deleted = self::query()->whereIn('item_ref', $itemRefs)->delete();
+
+        if ($deleted > 0) {
+            self::clearCache();
+        }
+
+        return $deleted;
     }
 
     public static function isExcluded(int $itemRef): bool

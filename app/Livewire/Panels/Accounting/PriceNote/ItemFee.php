@@ -15,12 +15,15 @@ use Livewire\Component;
 class ItemFee extends Component
 {
     public $itemId;
+
     public $priceNoteItemId = 0;
+
     public $fee = 0;
 
     public $prices = [];
 
     public $siteSaved = false;
+
     public $feeSaved = false;
 
     public function updated($propertyName)
@@ -70,6 +73,12 @@ class ItemFee extends Component
     public function priceNote()
     {
         return PriceNoteItem::where('ItemRef', $this->itemId)->first();
+    }
+
+    #[Computed]
+    public function sepidarItem(): ?Item
+    {
+        return Item::query()->find($this->itemId);
     }
 
     public function save()

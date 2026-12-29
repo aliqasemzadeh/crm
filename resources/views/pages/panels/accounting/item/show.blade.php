@@ -41,6 +41,12 @@ new #[Layout('layouts.panels.accounting')] class extends Component
     }
 
     #[Computed]
+    public function lastPurchaseFee(): float
+    {
+        return (float) $this->item->getLastPurchaseFee();
+    }
+
+    #[Computed]
     public function lastPurchasePrice(): float
     {
         return (float) $this->item->getLastPurchasePrice();
@@ -168,13 +174,17 @@ new #[Layout('layouts.panels.accounting')] class extends Component
         </flux:card>
         <flux:card class="flex flex-col gap-1 bg-amber-50 p-4 dark:bg-amber-950/20">
             <flux:text class="font-bold text-amber-700 dark:text-amber-400">{{ __('app.last_purchase_price') }}</flux:text>
-            <flux:heading size="lg">{{ number_format($this->lastPurchasePrice) }} <span class="text-sm font-normal">{{ __('app.rial') }}</span></flux:heading>
+            <flux:heading size="lg">
+                <x-item.price-vat :amount="$this->lastPurchaseFee" :item="$item" />
+                <span class="text-sm font-normal">{{ __('app.rial') }}</span>
+            </flux:heading>
         </flux:card>
         <flux:card class="flex flex-col gap-1 bg-rose-50 p-4 dark:bg-rose-950/20">
             <flux:text class="font-bold text-rose-700 dark:text-rose-400">{{ __('app.site_price') }}</flux:text>
             <flux:heading size="lg">
                 @if ($this->sitePrice !== null)
-                    {{ number_format($this->sitePrice) }} <span class="text-sm font-normal">{{ __('app.rial') }}</span>
+                    <x-item.price-vat :amount="$this->sitePrice" :item="$item" primary="base" />
+                    <span class="text-sm font-normal">{{ __('app.rial') }}</span>
                 @else
                     —
                 @endif
@@ -259,7 +269,12 @@ new #[Layout('layouts.panels.accounting')] class extends Component
                     <div>
                         <dt class="text-zinc-500">{{ __('app.site_price') }}</dt>
                         <dd class="font-medium">
-                            {{ $this->sitePrice !== null ? number_format($this->sitePrice).' '.__('app.rial') : '—' }}
+                            @if ($this->sitePrice !== null)
+                                <x-item.price-vat :amount="$this->sitePrice" :item="$item" primary="base" />
+                                <span class="text-xs font-normal text-zinc-500">{{ __('app.rial') }}</span>
+                            @else
+                                —
+                            @endif
                         </dd>
                     </div>
                     <div>
@@ -291,7 +306,9 @@ new #[Layout('layouts.panels.accounting')] class extends Component
                                             </div>
                                         </flux:table.cell>
                                         <flux:table.cell>{{ $price->guarantee?->Title ?? '—' }}</flux:table.cell>
-                                        <flux:table.cell class="whitespace-nowrap">{{ number_format((int) $price->Price * 10) }}</flux:table.cell>
+                                        <flux:table.cell class="whitespace-nowrap">
+                                            <x-item.price-vat :amount="(int) $price->Price * 10" :item="$item" primary="base" />
+                                        </flux:table.cell>
                                         <flux:table.cell>{{ number_format((int) $price->Quantity) }}</flux:table.cell>
                                     </flux:table.row>
                                 @empty
@@ -359,9 +376,13 @@ new #[Layout('layouts.panels.accounting')] class extends Component
                                 @endif
                             </flux:table.cell>
                             <flux:table.cell>{{ $buy->receipt->dl->Title ?? $buy->receipt->DelivererDLRef ?? '—' }}</flux:table.cell>
-                            <flux:table.cell class="whitespace-nowrap">{{ number_format(\App\Support\ItemVat::apply($buy->Fee, $item)) }}</flux:table.cell>
+                            <flux:table.cell class="whitespace-nowrap">
+                                <x-item.price-vat :amount="$buy->Fee" :item="$item" />
+                            </flux:table.cell>
                             <flux:table.cell>{{ number_format($buy->Quantity) }}</flux:table.cell>
-                            <flux:table.cell class="whitespace-nowrap">{{ number_format(\App\Support\ItemVat::apply($buy->Price, $item)) }}</flux:table.cell>
+                            <flux:table.cell class="whitespace-nowrap">
+                                <x-item.price-vat :amount="$buy->Price" :item="$item" />
+                            </flux:table.cell>
                             <flux:table.cell class="whitespace-nowrap">
                                 {{ $buy->receipt?->Date ? Jalalian::fromDateTime($buy->receipt->Date)->format('%Y/%m/%d') : '—' }}
                             </flux:table.cell>
@@ -425,4 +446,5 @@ new #[Layout('layouts.panels.accounting')] class extends Component
     </div>
 
     <livewire:panels.accounting.invoice.view />
+    <livewire:panels.accounting.inventory-receipt.view />
 </div>

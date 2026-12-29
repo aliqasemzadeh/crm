@@ -33,4 +33,14 @@ class InventoryReceiptItem extends Model
     {
         return ItemVat::apply($this->Price ?? 0, $this->item ?? $this->ItemRef);
     }
+
+    public function crmFeeTax(): float
+    {
+        return ItemVat::taxAmount($this->Fee ?? 0, $this->item ?? $this->ItemRef);
+    }
+
+    public function crmPriceTax(): float
+    {
+        return ItemVat::taxAmount($this->Price ?? 0, $this->item ?? $this->ItemRef);
+    }
 }

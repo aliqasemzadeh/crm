@@ -45,4 +45,30 @@ class ItemVatTest extends TestCase
         $this->assertStringContainsString('(ri.Fee) * 1.1', $sql);
         $this->assertStringContainsString('ELSE (ri.Fee)', $sql);
     }
+
+    public function test_breakdown_splits_tax_for_taxable_item(): void
+    {
+        config(['sepidar.TaxPercent' => 10]);
+
+        $breakdown = ItemVat::breakdown(100, ['TaxExemptPurchase' => 0]);
+
+        $this->assertSame(100.0, $breakdown['base']);
+        $this->assertSame(10.0, $breakdown['tax']);
+        $this->assertSame(110.0, $breakdown['total']);
+        $this->assertTrue($breakdown['taxable']);
+        $this->assertSame(10.0, ItemVat::taxAmount(100, ['TaxExemptPurchase' => 0]));
+    }
+
+    public function test_breakdown_keeps_zero_tax_for_exempt_item(): void
+    {
+        config(['sepidar.TaxPercent' => 10]);
+
+        $breakdown = ItemVat::breakdown(100, ['TaxExemptPurchase' => 1]);
+
+        $this->assertSame(100.0, $breakdown['base']);
+        $this->assertSame(0.0, $breakdown['tax']);
+        $this->assertSame(100.0, $breakdown['total']);
+        $this->assertFalse($breakdown['taxable']);
+        $this->assertSame(0.0, ItemVat::taxAmount(100, ['TaxExemptPurchase' => 1]));
+    }
 }

@@ -131,7 +131,13 @@
                     </flux:table.cell>
                     <flux:table.cell class="whitespace-nowrap">{{ $receipt->Number }}</flux:table.cell>
                     <flux:table.cell>{{ $receipt->dl->Title ?? '—' }}</flux:table.cell>
-                    <flux:table.cell>{{ number_format($receipt->crmTotalPrice()) }}</flux:table.cell>
+                    <flux:table.cell>
+                        <x-item.price-breakdown
+                            :base="$receipt->sepidarTotalPrice()"
+                            :tax="$receipt->crmTotalTax()"
+                            :total="$receipt->crmTotalPrice()"
+                        />
+                    </flux:table.cell>
                     <flux:table.cell>
                         {{ $receipt->Date ? \Morilog\Jalali\Jalalian::fromDateTime($receipt->Date)->format('%Y-%m-%d') : '-' }}
                     </flux:table.cell>
@@ -227,6 +233,7 @@
     </div>
 
     <livewire:panels.accounting.invoice.view />
+    <livewire:panels.accounting.inventory-receipt.view />
     <livewire:panels.accounting.receipt-cheque.view />
     <livewire:panels.accounting.payment-cheque.view />
 </div>
