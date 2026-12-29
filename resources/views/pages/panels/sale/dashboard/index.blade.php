@@ -359,6 +359,16 @@ new #[Layout('layouts.panels.sale')] class extends Component
             </flux:card>
         @endcan
 
+        @can('sales_fetcher_error_index')
+            <flux:card class="space-y-3">
+                <flux:heading size="lg">{{ __('app.sales_fetcher_errors') }}</flux:heading>
+                <flux:text>{{ __('app.sales_fetcher_errors_description') }}</flux:text>
+                <flux:button variant="primary" color="rose" href="{{ route('panels.sale.fetcher-error.index') }}" wire:navigate class="w-full">
+                    {{ __('app.sales_fetcher_errors') }}
+                </flux:button>
+            </flux:card>
+        @endcan
+
         @can('sales_item_price_index')
             <flux:card class="space-y-3">
                 <flux:heading size="lg">{{ __('app.price_notes') }}</flux:heading>

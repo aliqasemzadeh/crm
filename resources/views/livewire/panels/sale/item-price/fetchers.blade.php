@@ -37,6 +37,7 @@
         <flux:table>
             <flux:table.columns>
                 <flux:table.column>{{ __('app.fetcher') }}</flux:table.column>
+                <flux:table.column>{{ __('app.base_domain') }}</flux:table.column>
                 <flux:table.column>{{ __('app.link') }}</flux:table.column>
                 <flux:table.column>{{ __('app.last_fetched_price') }}</flux:table.column>
                 <flux:table.column>کف و آخرین تست</flux:table.column>
@@ -47,6 +48,7 @@
                 @foreach($this->fetchers as $itemFetcher)
                     <flux:table.row wire:key="fetcher-row-{{ $itemFetcher->id }}">
                         <flux:table.cell>{{ $itemFetcher->fetcher }}</flux:table.cell>
+                        <flux:table.cell class="whitespace-nowrap">{{ $itemFetcher->base_domain ?: '—' }}</flux:table.cell>
                         <flux:table.cell class="max-w-xs truncate" title="{{ $itemFetcher->link }}">{{ $itemFetcher->link }}</flux:table.cell>
                         <flux:table.cell>{{ $itemFetcher->price ? number_format($itemFetcher->price) : '-' }}</flux:table.cell>
                         <flux:table.cell>

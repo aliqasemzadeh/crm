@@ -602,7 +602,7 @@ new #[Layout('layouts.panels.sale')] class extends Component
                             @can('sales_item_fetchers')
                                 <flux:table.cell>
                                     @forelse ($this->pageFetchers->get($item->ItemID, []) as $assignment)
-                                        <div>{{ $assignment->fetcher }} · {{ $assignment->price ?? '—' }} · {{ $assignment->last_test['status'] ?? 'تست نشده' }}</div>
+                                        <div>{{ $assignment->fetcher }} · {{ $assignment->base_domain ?: '—' }} · {{ $assignment->price ?? '—' }} · {{ $assignment->last_test['status'] ?? __('app.fetcher_not_tested') }}</div>
                                     @empty
                                         بدون دریافت‌کننده
                                     @endforelse

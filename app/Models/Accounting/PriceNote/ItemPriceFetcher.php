@@ -3,6 +3,7 @@
 namespace App\Models\Accounting\PriceNote;
 
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
@@ -29,14 +30,19 @@ class ItemPriceFetcher extends Model
         });
     }
 
-    public function needsStaleAlert(): bool
+    protected function baseDomain(): Attribute
     {
-        $now = now();
-        $baseline = $this->last_success_at ?? $this->created_at;
+        return Attribute::get(function (): ?string {
+            $host = parse_url((string) $this->link, PHP_URL_HOST);
 
-        return $this->message !== null && $baseline !== null
-            && $this->last_attempt_at?->gt($baseline->copy()->addHours(48))
-            && ($this->last_alert_at === null || $this->last_alert_at->lte($now->subHours(24)));
+            if (! is_string($host) || $host === '') {
+                return null;
+            }
+
+            $host = strtolower($host);
+
+            return str_starts_with($host, 'www.') ? substr($host, 4) : $host;
+        })->shouldCache();
     }
 
     protected $casts = [

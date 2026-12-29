@@ -4,35 +4,53 @@ namespace App\Livewire\Panels\Sale\ItemPrice;
 
 use App\Models\Accounting\PriceNote\ItemPriceFetcher;
 use App\Services\PriceFetcher\FetcherUpdater;
+use App\Support\DigikalaPriceFetcher;
+use App\Support\FafaitPriceFetcher;
+use App\Support\FaterPriceFetcher;
+use App\Support\FetcherPriceCheck;
+use App\Support\FetcherReceiptPrice;
+use App\Support\HadishPriceFetcher;
+use App\Support\MarkaziPriceFetcher;
+use App\Support\SetareganPriceFetcher;
+use App\Support\SnappShopPriceFetcher;
+use App\Support\TechnolifePriceFetcher;
+use App\Support\WooPriceFetcher;
 use Flux\Flux;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Validation\Rule;
 use Livewire\Attributes\Computed;
+use Livewire\Attributes\Locked;
 use Livewire\Attributes\On;
 use Livewire\Component;
 
 class Fetchers extends Component
 {
-    #[\Livewire\Attributes\Locked]
+    #[Locked]
     public $itemId;
-    #[\Livewire\Attributes\Locked]
+
+    #[Locked]
     public ?int $editingId = null;
+
     public $floor = 0;
+
     public string $unit = 'auto';
+
     public $fetcher;
+
     public $link;
 
-    #[\Livewire\Attributes\Locked]
+    #[Locked]
     public array $supportedFetchers = [
-        'DigikalaPriceFetcher' => \App\Support\DigikalaPriceFetcher::class,
-        'FafaitPriceFetcher' => \App\Support\FafaitPriceFetcher::class,
-        'FaterPriceFetcher' => \App\Support\FaterPriceFetcher::class,
-        'MarkaziPriceFetcher' => \App\Support\MarkaziPriceFetcher::class,
-        'SetareganPriceFetcher' => \App\Support\SetareganPriceFetcher::class,
-        'HadishPriceFetcher' => \App\Support\HadishPriceFetcher::class,
-        'TechnolifePriceFetcher' => \App\Support\TechnolifePriceFetcher::class,
-        'SnappShopPriceFetcher' => \App\Support\SnappShopPriceFetcher::class,
-        'WooCommerce' => \App\Support\WooPriceFetcher::class,
+        'DigikalaPriceFetcher' => DigikalaPriceFetcher::class,
+        'FafaitPriceFetcher' => FafaitPriceFetcher::class,
+        'FaterPriceFetcher' => FaterPriceFetcher::class,
+        'MarkaziPriceFetcher' => MarkaziPriceFetcher::class,
+        'SetareganPriceFetcher' => SetareganPriceFetcher::class,
+        'HadishPriceFetcher' => HadishPriceFetcher::class,
+        'TechnolifePriceFetcher' => TechnolifePriceFetcher::class,
+        'SnappShopPriceFetcher' => SnappShopPriceFetcher::class,
+        'WooCommerce' => WooPriceFetcher::class,
     ];
 
     #[On('panels.sale.item-price.fetchers.assign-data')]
@@ -72,6 +90,7 @@ class Fetchers extends Component
     private function assignment(int $id): ItemPriceFetcher
     {
         $this->authorize('sales_item_fetchers');
+
         return ItemPriceFetcher::where('item_id', $this->itemId)->findOrFail($id);
     }
 
@@ -90,7 +109,7 @@ class Fetchers extends Component
         $this->authorize('sales_item_fetchers');
         abort_unless($this->itemId, 404);
         $this->validate([
-            'fetcher' => ['required', \Illuminate\Validation\Rule::in(array_keys($this->supportedFetchers))],
+            'fetcher' => ['required', Rule::in(array_keys($this->supportedFetchers))],
             'link' => 'required|url:http,https|max:2048',
             'unit' => 'required|in:auto,rial,toman',
             'floor' => 'required|integer|min:0|max:99999999999999',
@@ -133,7 +152,7 @@ class Fetchers extends Component
         $detected = null;
         $amount = null;
         try {
-            if (in_array($class, [\App\Support\DigikalaPriceFetcher::class, \App\Support\WooPriceFetcher::class], true)) {
+            if (in_array($class, [DigikalaPriceFetcher::class, WooPriceFetcher::class], true)) {
                 $amount = $class::fetchPrice($row->link, Log::channel('single'), $detected);
             } elseif ($class) {
                 $amount = $class::fetchPrice($row->link, Log::channel('single'));
@@ -141,7 +160,13 @@ class Fetchers extends Component
         } catch (\Exception $e) {
             report($e);
         }
-        $row->update(['last_test' => \App\Support\FetcherPriceCheck::evaluate($amount, $detected, $row->output_unit, (int) $row->floor_toman) + ['at' => now()->toDateTimeString()]]);
+        $row->update(['last_test' => FetcherPriceCheck::evaluate(
+            $amount,
+            $detected,
+            $row->output_unit,
+            (int) $row->floor_toman,
+            FetcherReceiptPrice::lastFeeRial((int) $row->item_id)
+        ) + ['at' => now()->toDateTimeString()]]);
         $this->bustFetchersCache();
     }
 
@@ -150,7 +175,7 @@ class Fetchers extends Component
         $itemFetcher = $this->assignment($id);
 
         $success = app(FetcherUpdater::class)->update($itemFetcher);
-        Flux::toast($success ? __('app.saved_successfully', ['name' => __('app.fetcher')]) : 'دریافت ناموفق بود یا قیمت از کف تعیین‌شده کمتر است.', variant: $success ? 'success' : 'danger');
+        Flux::toast($success ? __('app.saved_successfully', ['name' => __('app.fetcher')]) : __('app.fetcher_fetch_failed'), variant: $success ? 'success' : 'danger');
 
         $this->bustFetchersCache();
     }

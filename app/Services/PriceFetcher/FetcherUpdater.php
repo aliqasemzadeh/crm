@@ -2,9 +2,18 @@
 
 namespace App\Services\PriceFetcher;
 
-use App\Jobs\Notification\BaleSendMessageJob;
 use App\Models\Accounting\PriceNote\ItemPriceFetcher;
+use App\Support\DigikalaPriceFetcher;
+use App\Support\FafaitPriceFetcher;
+use App\Support\FaterPriceFetcher;
 use App\Support\FetcherPriceCheck;
+use App\Support\FetcherReceiptPrice;
+use App\Support\HadishPriceFetcher;
+use App\Support\MarkaziPriceFetcher;
+use App\Support\SetareganPriceFetcher;
+use App\Support\SnappShopPriceFetcher;
+use App\Support\TechnolifePriceFetcher;
+use App\Support\WooPriceFetcher;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 use Throwable;
@@ -12,15 +21,15 @@ use Throwable;
 class FetcherUpdater
 {
     public const SUPPORTED_FETCHERS = [
-        'DigikalaPriceFetcher' => \App\Support\DigikalaPriceFetcher::class,
-        'FafaitPriceFetcher' => \App\Support\FafaitPriceFetcher::class,
-        'FaterPriceFetcher' => \App\Support\FaterPriceFetcher::class,
-        'MarkaziPriceFetcher' => \App\Support\MarkaziPriceFetcher::class,
-        'SetareganPriceFetcher' => \App\Support\SetareganPriceFetcher::class,
-        'HadishPriceFetcher' => \App\Support\HadishPriceFetcher::class,
-        'TechnolifePriceFetcher' => \App\Support\TechnolifePriceFetcher::class,
-        'SnappShopPriceFetcher' => \App\Support\SnappShopPriceFetcher::class,
-        'WooCommerce' => \App\Support\WooPriceFetcher::class,
+        'DigikalaPriceFetcher' => DigikalaPriceFetcher::class,
+        'FafaitPriceFetcher' => FafaitPriceFetcher::class,
+        'FaterPriceFetcher' => FaterPriceFetcher::class,
+        'MarkaziPriceFetcher' => MarkaziPriceFetcher::class,
+        'SetareganPriceFetcher' => SetareganPriceFetcher::class,
+        'HadishPriceFetcher' => HadishPriceFetcher::class,
+        'TechnolifePriceFetcher' => TechnolifePriceFetcher::class,
+        'SnappShopPriceFetcher' => SnappShopPriceFetcher::class,
+        'WooCommerce' => WooPriceFetcher::class,
     ];
 
     public function update(ItemPriceFetcher $fetcher): bool
@@ -35,49 +44,59 @@ class FetcherUpdater
                 throw new \RuntimeException('Unsupported fetcher: '.$fetcher->fetcher);
             }
             $logger = Log::channel('single');
-            $amount = in_array($class, [\App\Support\DigikalaPriceFetcher::class, \App\Support\WooPriceFetcher::class], true)
+            $amount = in_array($class, [DigikalaPriceFetcher::class, WooPriceFetcher::class], true)
                 ? $class::fetchPrice($fetcher->link, $logger, $detected)
                 : $class::fetchPrice($fetcher->link, $logger);
             if ($amount === null) {
                 throw new \RuntimeException('Could not fetch price');
             }
-            $check = FetcherPriceCheck::evaluate((int) $amount, $detected, $fetcher->output_unit ?? 'auto', (int) ($fetcher->floor_toman ?? 0));
+            $check = FetcherPriceCheck::evaluate(
+                (int) $amount,
+                $detected,
+                $fetcher->output_unit ?? 'auto',
+                (int) ($fetcher->floor_toman ?? 0),
+                FetcherReceiptPrice::lastFeeRial((int) $fetcher->item_id)
+            );
             if ($check['status'] !== 'قبول') {
                 throw new \RuntimeException('Price rejected: '.$check['status']);
             }
             $old = $fetcher->price;
+            $savedPrice = $this->tomanPrice($check['toman']);
             $fetcher->forceFill([
-                'price' => (string) $amount,
+                'price' => $savedPrice,
                 'message' => null,
                 'last_attempt_at' => $now,
                 'last_success_at' => $now,
-                'last_price_change_at' => ($old === null || (string) $old !== (string) $amount) ? $now : $fetcher->last_price_change_at,
-                'last_alert_at' => null,
-                'last_test' => $check + ['at' => $now->toDateTimeString(), 'previous_price' => $old, 'change' => $old === null ? null : (int) $amount - (int) $old],
+                'last_price_change_at' => ($old === null || (string) $old !== $savedPrice) ? $now : $fetcher->last_price_change_at,
+                'last_test' => $check + ['at' => $now->toDateTimeString(), 'previous_price' => $old, 'change' => $old === null ? null : (int) round((float) $check['toman']) - (int) $old],
             ])->save();
             Cache::forget('item-fetchers-'.$fetcher->item_id);
+
             return true;
         } catch (Throwable $e) {
             $error = $e->getMessage();
             $fetcher->forceFill([
                 'message' => $error,
                 'last_attempt_at' => $now,
-                'last_test' => FetcherPriceCheck::evaluate($amount === null ? null : (int) $amount, $detected, $fetcher->output_unit ?? 'auto', (int) ($fetcher->floor_toman ?? 0)) + ['at' => $now->toDateTimeString(), 'previous_price' => $fetcher->price, 'change' => null],
+                'last_test' => FetcherPriceCheck::evaluate(
+                    $amount === null ? null : (int) $amount,
+                    $detected,
+                    $fetcher->output_unit ?? 'auto',
+                    (int) ($fetcher->floor_toman ?? 0),
+                    FetcherReceiptPrice::lastFeeRial((int) $fetcher->item_id)
+                ) + ['at' => $now->toDateTimeString(), 'previous_price' => $fetcher->price, 'change' => null],
             ])->save();
-            if ($now->diffInHours($fetcher->last_success_at ?? $fetcher->created_at, true) >= 48
-                && (! $fetcher->last_alert_at || $fetcher->last_alert_at->lt($now->subHours(24)))) {
-                $name = $fetcher->item_id;
-                try {
-                    $name = \App\Models\Sepidar\INV\Item::query()->where('ItemID', $fetcher->item_id)->value('Title') ?: $name;
-                } catch (Throwable) {
-                    // Sepidar may be unavailable; the item ID is still actionable.
-                }
-                BaleSendMessageJob::dispatch("هشدار عدم بروزرسانی قیمت\nکالا: {$name} (ID: {$fetcher->item_id})\nمنبع: {$fetcher->fetcher}\nآخرین قیمت معتبر: ".($fetcher->price ?? 'ندارد')."\nآخرین دریافت موفق: ".($fetcher->last_success_at?->toDateTimeString() ?? 'ندارد')."\nعلت: {$error}", 'crm');
-                $fetcher->forceFill(['last_alert_at' => $now])->save();
-            }
             Cache::forget('item-fetchers-'.$fetcher->item_id);
             Log::warning('Price fetch failed', ['fetcher_id' => $fetcher->id, 'error' => $error]);
+
             return false;
         }
+    }
+
+    private function tomanPrice(mixed $toman): string
+    {
+        $value = (float) $toman;
+
+        return fmod($value, 1.0) === 0.0 ? (string) (int) $value : (string) $value;
     }
 }

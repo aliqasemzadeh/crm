@@ -54,6 +54,17 @@
             </flux:sidebar.item>
         @endcan
 
+        @can('sales_fetcher_error_index')
+            <flux:sidebar.item
+                icon="triangle-alert"
+                href="{{ route('panels.sale.fetcher-error.index') }}"
+                :current="request()->routeIs('panels.sale.fetcher-error.*')"
+                wire:navigate
+            >
+                {{ __('app.sales_fetcher_errors') }}
+            </flux:sidebar.item>
+        @endcan
+
         @can('sales_item_price_index')
             <flux:sidebar.item
                 icon="chart-candlestick"

@@ -4,6 +4,7 @@ use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Schedule;
 
 Schedule::command('app:sale:refresh-item-prices')->everyFifteenMinutes()->withoutOverlapping()->runInBackground();
+Schedule::command('app:sale:fetcher-error-morning-report')->dailyAt('08:00')->withoutOverlapping()->runInBackground();
 
 Schedule::command('app:update-currency-rate')->hourly()->runInBackground()->onSuccess(fn () => Log::info('Scheduled app:update-currency-rate executed successfully.'));
 Schedule::command('app:price-text-message-notification-command')->hourly()->runInBackground()->onSuccess(fn () => Log::info('Scheduled app:price-text-message-notification-command executed successfully.'));
