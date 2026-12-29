@@ -64,7 +64,9 @@
                     </flux:table.cell>
                     <flux:table.cell>
                         @if($announcement->link)
-                            <flux:button icon="link" variant="ghost" size="xs" href="{{ $announcement->link }}" target="_blank" />
+                            <flux:tooltip content="{{ __('app.link') }}">
+                                <flux:button icon="link" icon:variant="outline" variant="primary" color="zinc" size="xs" href="{{ $announcement->link }}" target="_blank" />
+                            </flux:tooltip>
                         @else
                             -
                         @endif
