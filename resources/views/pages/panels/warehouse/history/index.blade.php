@@ -455,7 +455,7 @@ new #[Layout('layouts::panels.warehouse')] class extends Component
             <flux:input
                 wire:model.live.debounce.400ms="search"
                 placeholder="{{ __('app.warehouse_history_search_placeholder') }}"
-                icon="magnifying-glass"
+                icon="search"
             />
 
             <flux:select wire:model.live="groupingFilter" searchable placeholder="{{ __('app.grouping') }}">
@@ -536,7 +536,7 @@ new #[Layout('layouts::panels.warehouse')] class extends Component
             wire:loading.delay.shortest
             class="absolute inset-0 z-10 flex flex-col items-center justify-center gap-3 rounded-xl bg-white/80 dark:bg-zinc-900/80 backdrop-blur-sm"
         >
-            <flux:icon icon="loading" class="size-9 text-teal-600 dark:text-teal-400" />
+            <flux:icon icon="loader-circle" class="animate-spin size-9 text-teal-600 dark:text-teal-400" />
             <flux:text class="text-sm font-medium text-zinc-600 dark:text-zinc-300">{{ __('app.loading') }}</flux:text>
         </div>
 
@@ -602,7 +602,7 @@ new #[Layout('layouts::panels.warehouse')] class extends Component
                                                 <flux:button
                                                     size="xs"
                                                     variant="primary"
-                                                    color="sky"
+                                                    color="orange"
                                                     icon="pencil"
                                                     icon:variant="outline"
                                                     type="button"

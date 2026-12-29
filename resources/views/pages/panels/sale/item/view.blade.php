@@ -268,7 +268,7 @@ new #[Layout('layouts.panels.sale')] class extends Component
                     </flux:tooltip>
                     <flux:menu>
                         <flux:menu.item
-                            icon="arrow-path"
+                            icon="refresh-cw"
                             wire:click="reload"
                             wire:loading.attr="disabled"
                         >

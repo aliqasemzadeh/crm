@@ -324,7 +324,7 @@ new #[Layout('layouts.panels.sale')] class extends Component
                         'key' => 'without_fetcher',
                         'label' => __('app.sales_items_with_site_code_without_fetcher'),
                         'value' => $withoutFetcher,
-                        'icon' => 'arrow-down-tray',
+                        'icon' => 'list',
                         'frame' => 'border-sky-200 dark:border-sky-800 hover:border-sky-400',
                         'icon_bg' => 'bg-sky-100 dark:bg-sky-900/30',
                         'icon_text' => 'text-sky-700 dark:text-sky-400',

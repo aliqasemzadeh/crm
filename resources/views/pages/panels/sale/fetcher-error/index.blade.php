@@ -228,7 +228,7 @@ new #[Layout('layouts.panels.sale')] class extends Component
         <div class="grid grid-cols-1 gap-3 md:grid-cols-4">
             <flux:input
                 wire:model.live.debounce.400ms="search"
-                icon="magnifying-glass"
+                icon="search"
                 :label="__('app.search')"
                 placeholder="{{ __('app.search_placeholder') }}"
             />

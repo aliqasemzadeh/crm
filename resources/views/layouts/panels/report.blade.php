@@ -11,13 +11,13 @@
 
     <flux:sidebar.nav>
         @can('report_dashboard_index')
-            <flux:sidebar.item icon="home" href="{{ route('panels.report.dashboard.index') }}" :current="request()->routeIs('panels.report.dashboard.*')" wire:navigate>{{ __('app.dashboard') }}</flux:sidebar.item>
+            <flux:sidebar.item icon="layout-dashboard" href="{{ route('panels.report.dashboard.index') }}" :current="request()->routeIs('panels.report.dashboard.*')" wire:navigate>{{ __('app.dashboard') }}</flux:sidebar.item>
         @endcan
         @can('report_site_index')
-            <flux:sidebar.item icon="globe-alt" href="{{ route('panels.report.site.index') }}" :current="request()->routeIs('panels.report.site.*')" wire:navigate>{{ __('app.website') }}</flux:sidebar.item>
+            <flux:sidebar.item icon="globe" href="{{ route('panels.report.site.index') }}" :current="request()->routeIs('panels.report.site.*')" wire:navigate>{{ __('app.website') }}</flux:sidebar.item>
         @endcan
         @can('report_item_index')
-            <flux:sidebar.item icon="boxes" href="{{ route('panels.report.item.index') }}" :current="request()->routeIs('panels.report.item.*')" wire:navigate>{{ __('app.items') }}</flux:sidebar.item>
+            <flux:sidebar.item icon="package" href="{{ route('panels.report.item.index') }}" :current="request()->routeIs('panels.report.item.*')" wire:navigate>{{ __('app.items') }}</flux:sidebar.item>
         @endcan
     </flux:sidebar.nav>
 

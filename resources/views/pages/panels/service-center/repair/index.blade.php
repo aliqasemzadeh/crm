@@ -188,7 +188,7 @@ new #[Layout('layouts.panels.service-center')] class extends Component {
                 <div class="flex items-end justify-between mt-2">
                     <flux:heading size="xl" class="leading-none">{{ $stat['value'] }}</flux:heading>
                     <div class="p-2 rounded-lg bg-{{ $stat['color'] }}-100 dark:bg-{{ $stat['color'] }}-900/30">
-                        <flux:icon icon="wrench-screwdriver" variant="micro" class="text-{{ $stat['color'] }}-600 dark:text-{{ $stat['color'] }}-400" />
+                        <flux:icon icon="wrench" variant="micro" class="text-{{ $stat['color'] }}-600 dark:text-{{ $stat['color'] }}-400" />
                     </div>
                 </div>
             </div>
@@ -399,7 +399,7 @@ new #[Layout('layouts.panels.service-center')] class extends Component {
                                     <flux:button
                                         size="xs"
                                         variant="primary"
-                                        color="amber"
+                                        color="orange"
                                         icon="pencil"
                                         icon:variant="outline"
                                         wire:click="$dispatch('panels.service-center.repair.edit.assign-data', { id: {{ $repair->id }} })"

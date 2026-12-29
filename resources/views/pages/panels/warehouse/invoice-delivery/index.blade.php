@@ -124,7 +124,7 @@ new #[Layout('layouts::panels.warehouse')] class extends Component
                         size="sm"
                         placeholder="{{ __('app.search_placeholder') }}"
                         wire:model.live.debounce.300ms="search"
-                        icon="magnifying-glass"
+                        icon="search"
                     />
                 </div>
             </flux:table.column>
@@ -156,7 +156,7 @@ new #[Layout('layouts::panels.warehouse')] class extends Component
                                     <flux:button
                                         size="xs"
                                         variant="primary"
-                                        color="teal"
+                                        color="sky"
                                         icon="eye"
                                         icon:variant="outline"
                                         href="{{ route('panels.warehouse.invoice-delivery.view', $review->sepidar_invoice_id) }}"
@@ -173,7 +173,7 @@ new #[Layout('layouts::panels.warehouse')] class extends Component
                                         icon="truck"
                                         icon:variant="outline"
                                         wire:click="deliver({{ $review->id }})"
-                                        wire:confirm="{{ __('common.are_you_sure') }}"
+                                        wire:confirm="{{ __('app.are_you_sure') }}"
                                     />
                                 </flux:tooltip>
                             @endcan

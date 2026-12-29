@@ -82,7 +82,7 @@ new #[Layout('layouts.panels.administrator')] class extends Component
                         <div class="flex gap-2">
                             @can('administrator_user_management_role_edit')
                                 <flux:tooltip content="{{ __('app.edit') }}">
-                                    <flux:button size="xs" variant="primary" icon="pencil" icon:variant="outline" wire:click="$dispatch('panels.administrator.user-management.role.edit.assign-data', { id: '{{ $role->id }}' })" />
+                                    <flux:button color="orange" size="xs" variant="primary" icon="pencil" icon:variant="outline" wire:click="$dispatch('panels.administrator.user-management.role.edit.assign-data', { id: '{{ $role->id }}' })" />
                                 </flux:tooltip>
                             @endcan
                             @can('administrator_user_management_role_users')
@@ -97,7 +97,7 @@ new #[Layout('layouts.panels.administrator')] class extends Component
                             @endcan
                             @can('administrator_user_management_role_delete')
                                 <flux:tooltip content="{{ __('app.delete') }}">
-                                    <flux:button size="xs" variant="primary" color="red" icon="trash" icon:variant="outline" wire:confirm="{{ __('common.are_you_sure') }}" />
+                                    <flux:button size="xs" variant="primary" color="red" icon="trash" icon:variant="outline" wire:confirm="{{ __('app.are_you_sure') }}" />
                                 </flux:tooltip>
                             @endcan
                         </div>

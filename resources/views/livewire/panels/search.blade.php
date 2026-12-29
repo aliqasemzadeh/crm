@@ -30,8 +30,8 @@ new class extends Component
 <div>
     <flux:modal.trigger name="search" shortcut="cmd.k">
         <div class="flex items-center gap-2 px-2 lg:px-6 py-2">
-            <flux:button variant="ghost" icon="magnifying-glass" class="lg:hidden" />
-            <flux:input as="button" placeholder="{{ __('app.search_placeholder') }}" icon="magnifying-glass" kbd="⌘K" class="hidden lg:flex w-full max-w-md" />
+            <flux:button variant="ghost" icon="search" class="lg:hidden" />
+            <flux:input as="button" placeholder="{{ __('app.search_placeholder') }}" icon="search" kbd="⌘K" class="hidden lg:flex w-full max-w-md" />
         </div>
     </flux:modal.trigger>
 
@@ -47,7 +47,7 @@ new class extends Component
                                 <img src="data:image/jpeg;base64,{{ base64_encode($item->image->Thumbnail) }}" class="w-8 h-8 rounded shadow-sm">
                             @else
                                 <div class="w-8 h-8 bg-zinc-100 dark:bg-zinc-800 rounded flex items-center justify-center">
-                                    <flux:icon name="photo" variant="micro" class="text-zinc-400" />
+                                    <flux:icon name="image" variant="micro" class="text-zinc-400" />
                                 </div>
                             @endif
                             <div class="flex flex-col">

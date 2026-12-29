@@ -6,7 +6,7 @@
 >
     <flux:input
         wire:model.live.debounce.300ms="search"
-        icon="magnifying-glass"
+        icon="search"
         :placeholder="__('app.item_search_placeholder')"
         class="w-full"
         autocomplete="off"

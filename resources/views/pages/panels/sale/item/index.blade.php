@@ -394,7 +394,7 @@ new #[Layout('layouts.panels.sale')] class extends Component
                 'key' => 'without_fetcher',
                 'label' => __('app.sales_items_with_site_code_without_fetcher'),
                 'value' => $this->applySiteListFilter(clone $baseQuery, 'without_fetcher')->count(),
-                'icon' => 'arrow-down-tray',
+                'icon' => 'list',
                 'frame' => 'border-zinc-200 dark:border-zinc-700 hover:border-sky-400',
                 'icon_bg' => 'bg-sky-100 dark:bg-sky-900/30',
                 'icon_text' => 'text-sky-700 dark:text-sky-400',
@@ -547,7 +547,7 @@ new #[Layout('layouts.panels.sale')] class extends Component
             <div class="grid grid-cols-1 gap-3 md:grid-cols-3">
                 <flux:input
                     wire:model.live.debounce.400ms="search"
-                    icon="magnifying-glass"
+                    icon="search"
                     placeholder="{{ __('app.search_placeholder') }}"
                 />
                 <flux:select
@@ -613,7 +613,7 @@ new #[Layout('layouts.panels.sale')] class extends Component
                                 <img src="data:image/jpeg;base64,{{ base64_encode($item->image->Thumbnail) }}" class="w-10 h-10 rounded shadow-sm" alt="">
                             @else
                                 <div class="w-10 h-10 bg-zinc-100 dark:bg-zinc-800 rounded flex items-center justify-center">
-                                    <flux:icon name="photo" class="text-zinc-400" />
+                                    <flux:icon name="image" class="text-zinc-400" />
                                 </div>
                             @endif
                         </flux:table.cell>
@@ -636,12 +636,12 @@ new #[Layout('layouts.panels.sale')] class extends Component
                                 @endcan
                                 @can('sales_item_site_edit')
                                     <flux:tooltip content="{{ __('app.website_edit') }}">
-                                        <flux:button size="xs" variant="primary" color="rose" icon="globe-alt" icon:variant="outline" wire:click="$dispatch('panels.sale.item-price.edit-site.assign-data', { id: '{{ $item->ItemID }}' })" />
+                                        <flux:button size="xs" variant="primary" color="fuchsia" icon="globe" icon:variant="outline" wire:click="$dispatch('panels.sale.item-price.edit-site.assign-data', { id: '{{ $item->ItemID }}' })" />
                                     </flux:tooltip>
                                 @endcan
                                 @can('sales_item_fetchers')
                                     <flux:tooltip content="{{ __('app.fetchers') }}">
-                                        <flux:button size="xs" variant="primary" color="amber" icon="arrow-down-tray" icon:variant="outline" wire:click="$dispatch('panels.sale.item-price.fetchers.assign-data', { id: '{{ $item->ItemID }}' })" />
+                                        <x-ui.action-fetchers tooltip="{{ __('app.fetchers') }}" wire:click="$dispatch('panels.sale.item-price.fetchers.assign-data', { id: '{{ $item->ItemID }}' })" />
                                     </flux:tooltip>
                                 @endcan
                                 @if ($siteCodeFilter === 'exceptions')

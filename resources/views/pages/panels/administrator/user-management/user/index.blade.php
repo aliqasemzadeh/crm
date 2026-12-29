@@ -209,7 +209,7 @@ new #[Layout('layouts.panels.administrator')] #[On('panels.administrator.user-ma
                             @endcan
                             @can('administrator_user_management_edit')
                                 <flux:tooltip content="{{ __('app.edit') }}">
-                                    <flux:button size="xs" variant="primary" icon="pencil" icon:variant="outline" wire:click="$dispatch('panels.administrator.user-management.user.edit.assign-data', { id: '{{ $user->id }}' })" />
+                                    <flux:button color="orange" size="xs" variant="primary" icon="pencil" icon:variant="outline" wire:click="$dispatch('panels.administrator.user-management.user.edit.assign-data', { id: '{{ $user->id }}' })" />
                                 </flux:tooltip>
                             @endcan
                             @can('administrator_user_management_roles')
@@ -224,7 +224,7 @@ new #[Layout('layouts.panels.administrator')] #[On('panels.administrator.user-ma
                             @endcan
                             @can('administrator_user_management_delete')
                                 <flux:tooltip content="{{ __('app.delete') }}">
-                                    <flux:button size="xs" variant="primary" color="red" icon="trash" icon:variant="outline" wire:confirm="{{ __('common.are_you_sure') }}" />
+                                    <flux:button size="xs" variant="primary" color="red" icon="trash" icon:variant="outline" wire:confirm="{{ __('app.are_you_sure') }}" />
                                 </flux:tooltip>
                             @endcan
                         </div>

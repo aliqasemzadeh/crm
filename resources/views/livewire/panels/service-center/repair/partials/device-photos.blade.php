@@ -64,7 +64,7 @@
                 <div class="flex w-full max-w-2xl flex-col gap-3 rounded-xl bg-white p-4 shadow-xl dark:bg-zinc-900" @click.stop>
                     <div class="flex items-center justify-between gap-2">
                         <flux:heading size="sm">{{ __('app.repair_camera') }}</flux:heading>
-                        <flux:button type="button" size="xs" variant="ghost" icon="x-mark" :loading="false" @click="close()">
+                        <flux:button type="button" size="xs" variant="ghost" icon="x" :loading="false" @click="close()">
                             {{ __('app.close') }}
                         </flux:button>
                     </div>
@@ -121,11 +121,11 @@
                     <x-slot name="actions">
                         @if ($previewSrc)
                             <flux:tooltip content="{{ __('app.view') }}">
-                                <flux:button
+                                <flux:button color="sky"
                                     type="button"
                                     size="xs"
-                                    variant="subtle"
-                                    icon="eye"
+                                    variant="primary"
+                                    icon="eye" icon:variant="outline"
                                     :loading="false"
                                     @click="openPreview(@js($previewSrc))"
                                 />
@@ -164,7 +164,7 @@
                             wire:click="removeExistingMedia({{ $media->id }})"
                             wire:confirm="{{ __('app.are_you_sure') }}"
                         >
-                            <flux:icon name="x-mark" variant="micro" />
+                            <flux:icon name="x" variant="micro" />
                         </button>
                     </div>
                 @endforeach
@@ -183,7 +183,7 @@
         <div class="relative max-h-[90vh] max-w-4xl overflow-hidden rounded-xl bg-white p-3 shadow-xl dark:bg-zinc-900">
             <div class="mb-2 flex items-center justify-between gap-2">
                 <flux:heading size="sm">{{ __('app.repair_device_photos') }}</flux:heading>
-                <flux:button type="button" size="xs" variant="ghost" icon="x-mark" :loading="false" @click="closePreview()">
+                <flux:button type="button" size="xs" variant="ghost" icon="x" :loading="false" @click="closePreview()">
                     {{ __('app.close') }}
                 </flux:button>
             </div>

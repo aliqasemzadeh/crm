@@ -16,7 +16,7 @@
                 @can('sales_item_site_edit')
                     @if ($this->itemId)
                         <flux:tooltip content="{{ __('app.website_edit') }}">
-                            <flux:button size="xs" variant="primary" color="fuchsia" icon="globe-alt" icon:variant="outline" wire:click="$dispatch('panels.sale.item-price.edit-site.assign-data', { id: {{ (int) $this->itemId }} })" />
+                            <flux:button size="xs" variant="primary" color="fuchsia" icon="globe" icon:variant="outline" wire:click="$dispatch('panels.sale.item-price.edit-site.assign-data', { id: {{ (int) $this->itemId }} })" />
                         </flux:tooltip>
                     @endif
                 @endcan
@@ -119,7 +119,7 @@
                                     <flux:button size="xs" variant="primary" color="zinc" icon="link" icon:variant="outline" href="{{ $itemFetcher->link }}" target="_blank" rel="nofollow noopener noreferrer" />
                                 </flux:tooltip>
                                 <flux:tooltip content="{{ __('app.fetcher_set_unit') }}">
-                                    <flux:button size="xs" variant="primary" color="amber" icon="cog" icon:variant="outline" wire:click="edit({{ $itemFetcher->id }})" />
+                                    <flux:button size="xs" variant="primary" color="amber" icon="settings" icon:variant="outline" wire:click="edit({{ $itemFetcher->id }})" />
                                 </flux:tooltip>
                                 <flux:button size="xs" wire:click="testPrice({{ $itemFetcher->id }})" wire:loading.attr="disabled">{{ __('app.fetcher_last_test') }}</flux:button>
                                 <flux:tooltip content="{{ __('app.fetcher_retry') }}">

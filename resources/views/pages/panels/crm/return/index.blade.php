@@ -158,7 +158,7 @@ return new #[Layout('layouts.panels.crm')] class extends Component
         <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-3 mb-3">
             <flux:input
                 wire:model="form.search"
-                icon="magnifying-glass"
+                icon="search"
                 :label="__('app.search')"
                 placeholder="{{ __('app.customer_search_placeholder') }}"
             />
@@ -211,7 +211,7 @@ return new #[Layout('layouts.panels.crm')] class extends Component
             wire:target="applyFilters,clearFilters,gotoPage,nextPage,previousPage,setPage"
             class="absolute inset-0 z-10 flex flex-col items-center justify-center gap-3 rounded-xl bg-white/80 dark:bg-zinc-900/80 backdrop-blur-sm"
         >
-            <flux:icon icon="loading" class="size-9 text-teal-600 dark:text-teal-400" />
+            <flux:icon icon="loader-circle" class="animate-spin size-9 text-teal-600 dark:text-teal-400" />
             <flux:text class="text-sm font-medium text-zinc-600 dark:text-zinc-300">{{ __('app.loading') }}</flux:text>
         </div>
 

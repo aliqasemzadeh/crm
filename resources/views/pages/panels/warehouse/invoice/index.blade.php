@@ -134,7 +134,7 @@ new #[Layout('layouts::panels.warehouse')] class extends Component
                                 <flux:button
                                     size="xs"
                                     variant="primary"
-                                    color="amber"
+                                    color="orange"
                                     icon="pencil"
                                     icon:variant="outline"
                                     wire:click="$dispatch('panels.warehouse.inventory-delivery.edit.assign-data', { id: {{ $delivery->InventoryDeliveryID }} })"
@@ -150,7 +150,7 @@ new #[Layout('layouts::panels.warehouse')] class extends Component
                                     icon="trash"
                                     icon:variant="outline"
                                     wire:click="delete({{ $delivery->InventoryDeliveryID }})"
-                                    wire:confirm="{{ __('common.are_you_sure') }}"
+                                    wire:confirm="{{ __('app.are_you_sure') }}"
                                 />
                             </flux:tooltip>
                         @endcan

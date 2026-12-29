@@ -206,7 +206,7 @@ new #[Layout('layouts::panels.warehouse')] class extends Component
                             <flux:table.cell>
                                 <div class="flex items-center gap-2">
                                     <flux:tooltip content="{{ __('app.day_check.view_items') }}">
-                                        <flux:button size="xs" variant="primary" color="teal" icon="eye" wire:click="openCheck({{ $check->id }})" />
+                                        <flux:button size="xs" variant="primary" color="sky" icon="eye" icon:variant="outline" wire:click="openCheck({{ $check->id }})" />
                                     </flux:tooltip>
                                 </div>
                             </flux:table.cell>

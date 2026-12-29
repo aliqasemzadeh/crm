@@ -149,7 +149,7 @@ new #[Layout('layouts.panels.accounting')] class extends Component
     <flux:card class="mb-6">
         <flux:input
             wire:model.live.debounce.400ms="search"
-            icon="magnifying-glass"
+            icon="search"
             placeholder="{{ __('app.item_search_placeholder') }}"
         />
     </flux:card>
@@ -185,7 +185,7 @@ new #[Layout('layouts.panels.accounting')] class extends Component
                                 </flux:tooltip>
                             @endcan
                             <flux:tooltip content="{{ __('app.item_details') }}">
-                                <flux:button size="xs" variant="primary" color="indigo" icon="eye" icon:variant="outline" href="{{ route('panels.accounting.item.show', $item->ItemID) }}" wire:navigate />
+                                <flux:button size="xs" variant="primary" color="sky" icon="eye" icon:variant="outline" href="{{ route('panels.accounting.item.show', $item->ItemID) }}" wire:navigate />
                             </flux:tooltip>
                             <flux:tooltip content="{{ __('app.invoices') }}">
                                 <flux:button size="xs" variant="primary" color="sky" icon="file-text" icon:variant="outline" wire:click="$dispatch('panels.accounting.grouping.item.invoice.assign-data', { id: '{{ $item->ItemID }}' })" />
@@ -201,7 +201,7 @@ new #[Layout('layouts.panels.accounting')] class extends Component
                             <img src="data:image/jpeg;base64,{{ base64_encode($item->image->Thumbnail) }}" class="h-10 w-10 rounded shadow-sm" alt="">
                         @else
                             <div class="flex h-10 w-10 items-center justify-center rounded bg-zinc-100 dark:bg-zinc-800">
-                                <flux:icon name="photo" class="text-zinc-400" />
+                                <flux:icon name="image" class="text-zinc-400" />
                             </div>
                         @endif
                     </flux:table.cell>

@@ -4,7 +4,7 @@
             <flux:input
                 wire:model.live.debounce.300ms="search"
                 placeholder="{{ __('app.item_price_search_placeholder') }}"
-                icon="magnifying-glass"
+                icon="search"
             />
         </flux:card>
     @endif
@@ -82,7 +82,7 @@
                                 <flux:button size="xs" variant="primary" color="yellow" wire:click="$dispatch('panels.sale.item-price.fetchers.assign-data', { id: '{{ $item->ItemID }}' })">{{ __('app.get_price') }}</flux:button>
                             @endcan
                             <flux:tooltip content="{{ __('app.item_details') }}">
-                                <flux:button size="xs" variant="primary" color="teal" icon="eye" icon:variant="outline" href="{{ route('panels.sale.item.view', $item->ItemID) }}" wire:navigate />
+                                <flux:button size="xs" variant="primary" color="sky" icon="eye" icon:variant="outline" href="{{ route('panels.sale.item.view', $item->ItemID) }}" wire:navigate />
                             </flux:tooltip>
                         </div>
                     </flux:table.cell>

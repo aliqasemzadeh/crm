@@ -19,7 +19,7 @@
             <div class="space-y-4">
                 <flux:field>
                     <flux:label>{{ __('app.search') }}</flux:label>
-                    <flux:input wire:model.live.debounce.300ms="search" :placeholder="__('app.search_placeholder')" type="text" icon="magnifying-glass" />
+                    <flux:input wire:model.live.debounce.300ms="search" :placeholder="__('app.search_placeholder')" type="text" icon="search" />
                 </flux:field>
 
                 @if(count($users) > 0)
@@ -69,7 +69,7 @@
                                     </div>
                                 </div>
                             </div>
-                            <flux:button icon="trash" size="xs" variant="ghost" color="red" wire:click="delete({{ $user->id }}, '{{ $user->pivot->role }}')" />
+                            <flux:button icon="trash" icon:variant="outline" size="xs" variant="primary" color="red" wire:click="delete({{ $user->id }}, '{{ $user->pivot->role }}')" />
                         </div>
                     @empty
                         <div class="p-8 text-center text-sm text-zinc-500">

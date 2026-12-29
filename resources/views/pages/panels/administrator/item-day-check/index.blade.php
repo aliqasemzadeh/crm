@@ -150,7 +150,7 @@ new #[Layout('layouts::panels.administrator')] class extends Component
                             </flux:table.cell>
                             <flux:table.cell>
                                 <flux:tooltip content="{{ __('app.day_check.admin_check.view_details') }}">
-                                    <flux:button size="xs" variant="primary" color="teal" icon="eye" wire:click="openCheck({{ $check->id }})" />
+                                    <flux:button size="xs" variant="primary" color="sky" icon="eye" icon:variant="outline" wire:click="openCheck({{ $check->id }})" />
                                 </flux:tooltip>
                             </flux:table.cell>
                         </flux:table.row>
@@ -243,10 +243,10 @@ new #[Layout('layouts::panels.administrator')] class extends Component
 
                     @if($this->selectedCheck->status === 'send')
                         <div class="flex gap-4">
-                            <flux:button variant="primary" color="green" class="flex-1" wire:click="approve" icon="check-circle">
+                            <flux:button variant="primary" color="green" class="flex-1" wire:click="approve" icon="circle-check">
                                 {{ __('app.day_check.approve_check') }}
                             </flux:button>
-                            <flux:button variant="primary" color="red" class="flex-1" wire:click="reject" icon="x-circle">
+                            <flux:button variant="primary" color="red" class="flex-1" wire:click="reject" icon="circle-x">
                                 {{ __('app.day_check.reject_check') }}
                             </flux:button>
                         </div>

@@ -197,7 +197,7 @@ new #[Layout('layouts.panels.sale')] class extends Component
         <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-5 gap-3 items-end">
             <flux:input
                 wire:model.live.debounce.500ms="search"
-                icon="magnifying-glass"
+                icon="search"
                 :label="__('app.search')"
                 placeholder="{{ __('app.search_placeholder') }}"
             />
@@ -252,7 +252,7 @@ new #[Layout('layouts.panels.sale')] class extends Component
                                     <flux:button
                                         size="xs"
                                         variant="primary"
-                                        color="teal"
+                                        color="sky"
                                         icon="eye"
                                         icon:variant="outline"
                                         href="{{ route('panels.sale.invoice.view', $invoice->InvoiceId) }}"

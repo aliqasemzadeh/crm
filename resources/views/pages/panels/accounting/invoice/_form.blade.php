@@ -60,7 +60,7 @@
                                         wire:click="showPartyBalance({{ $this->selectedParty->PartyId }})"
                                     />
                                 </flux:tooltip>
-                                <flux:button type="button" size="xs" variant="ghost" color="red" icon="x-mark" wire:click="clearParty" />
+                                <flux:button type="button" size="xs" variant="ghost" color="red" icon="x" wire:click="clearParty" />
                             </div>
                         </div>
                     @else
@@ -132,7 +132,7 @@
                                 type="button"
                                 variant="primary"
                                 color="rose"
-                                icon="arrow-path"
+                                icon="refresh-cw"
                                 class="w-full"
                                 wire:click="applyPriceMode"
                             >
@@ -258,7 +258,7 @@
                                             wire:click="openItemSearch({{ $index }})"
                                             class="flex w-full items-center gap-2 rounded-lg border border-zinc-200 bg-white px-3 py-2 text-start text-sm text-zinc-500 hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-900 dark:hover:bg-zinc-800"
                                         >
-                                            <flux:icon name="magnifying-glass" variant="micro" class="text-zinc-400" />
+                                            <flux:icon name="search" variant="micro" class="text-zinc-400" />
                                             <span>{{ __('app.search_item') }}</span>
                                         </button>
                                     @endif
@@ -390,7 +390,7 @@
                                                     size="xs"
                                                     variant="primary"
                                                     color="sky"
-                                                    icon="arrow-path"
+                                                    icon="refresh-cw"
                                                     icon:variant="outline"
                                                     wire:click="refreshRow({{ $index }})"
                                                     :disabled="! $itemRef"

@@ -54,7 +54,7 @@
                             <div class="mt-3 flex flex-wrap gap-2">
                                 @foreach($report->files as $file)
                                     <a href="{{ asset('storage/' . $file->path) }}" target="_blank" class="flex items-center gap-1 text-xs text-blue-600 hover:underline">
-                                        <flux:icon name="paper-clip" variant="micro" />
+                                        <flux:icon name="paperclip" variant="micro" />
                                         {{ $file->original_name }}
                                     </a>
                                 @endforeach
@@ -74,11 +74,11 @@
                 <flux:composer wire:model="{{ $bodyModel }}" :placeholder="$composerPlaceholder">
                     <x-slot name="actionsLeading">
                         <input type="file" wire:model="{{ $filesModel }}" multiple class="hidden" id="{{ $fileInputId }}">
-                        <flux:button size="sm" variant="subtle" icon="paper-clip" onclick="document.getElementById('{{ $fileInputId }}').click()" />
+                        <flux:button size="sm" variant="subtle" icon="paperclip" onclick="document.getElementById('{{ $fileInputId }}').click()" />
                     </x-slot>
 
                     <x-slot name="actionsTrailing">
-                        <flux:button type="submit" size="sm" variant="primary" icon="paper-airplane" />
+                        <flux:button type="submit" size="sm" variant="primary" icon="send" />
                     </x-slot>
                 </flux:composer>
 
@@ -98,7 +98,7 @@
             </form>
         @elseif($task)
             <div class="rounded-lg border border-zinc-200 bg-zinc-100 p-4 text-center text-sm text-zinc-500 dark:border-zinc-700 dark:bg-zinc-800/50">
-                <flux:icon name="lock-closed" variant="micro" class="mr-1 inline-block" />
+                <flux:icon name="lock" variant="micro" class="mr-1 inline-block" />
                 {{ __('app.task.activity.task_is_locked') }}
             </div>
         @endif
