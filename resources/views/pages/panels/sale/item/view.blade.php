@@ -436,13 +436,13 @@ new #[Layout('layouts.panels.sale')] class extends Component
                 </flux:callout>
             @else
                 <dl class="grid grid-cols-2 gap-3">
-                    <div class="rounded-xl bg-zinc-50 p-3 dark:bg-zinc-800/60">
+                    <div class="rounded-xl bg-zinc-50 p-3 dark:bg-white/5">
                         <dt class="text-xs text-zinc-500">{{ __('app.site_price') }}</dt>
                         <dd class="mt-1 font-medium tabular-nums">
                             {{ $this->sitePrice !== null ? number_format($this->sitePrice).' '.__('app.rial') : '—' }}
                         </dd>
                     </div>
-                    <div class="rounded-xl bg-zinc-50 p-3 dark:bg-zinc-800/60">
+                    <div class="rounded-xl bg-zinc-50 p-3 text-end dark:bg-white/5">
                         <dt class="text-xs text-zinc-500">{{ __('app.weight') }}</dt>
                         <dd class="mt-1 font-medium tabular-nums">{{ $item->product->Weight !== null ? number_format($item->product->Weight, 2) : '—' }}</dd>
                     </div>

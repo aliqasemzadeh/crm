@@ -35,8 +35,8 @@
                     <span class="min-w-0 break-words">{{ $price['color'] ?: '—' }} — {{ $price['guarantee'] ?: '—' }}</span>
                 </div>
 
-                <div class="grid grid-cols-1 gap-3 sm:grid-cols-[minmax(0,1fr)_7rem]">
-                    <flux:field>
+                <div class="grid grid-cols-1 gap-3 sm:grid-cols-4">
+                    <flux:field class="sm:col-span-3">
                         <flux:label>{{ __('app.site_price') }}</flux:label>
                         <flux:input.group>
                             <flux:input
