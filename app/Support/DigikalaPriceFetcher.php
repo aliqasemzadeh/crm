@@ -6,6 +6,10 @@ use Illuminate\Support\Facades\Http;
 
 class DigikalaPriceFetcher
 {
+    private const MIN_TOMAN = 1000;
+
+    private const MAX_TOMAN = 2_000_000_000;
+
     public static function fetchPrice(string $url, $logger = null, ?string &$unit = null): ?int
     {
         $unit = null;
@@ -73,15 +77,32 @@ class DigikalaPriceFetcher
         return null;
     }
 
+    /**
+     * @return array<string, string>
+     */
+    private static function apiHeaders(): array
+    {
+        return [
+            'User-Agent' => 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
+            'Accept' => 'application/json',
+            'Accept-Language' => 'fa-IR,fa;q=0.9',
+            'Referer' => 'https://www.digikala.com/',
+            'X-Web-Client-Id' => 'web',
+            'X-Web-Client' => 'desktop',
+        ];
+    }
+
+    private static function productApiUrl(string $productId): string
+    {
+        return "https://api.digikala.com/product/v1/products/{$productId}/";
+    }
+
     private static function tryApiMethod(string $productId, $logger = null): ?int
     {
         try {
-            $response = Http::withoutVerifying()->withHeaders([
-                'User-Agent' => 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
-                'Accept' => 'application/json',
-                'Accept-Language' => 'fa-IR,fa;q=0.9',
-                'Referer' => 'https://www.digikala.com/',
-            ])->timeout(10)->get("https://api.digikala.com/v1/product/{$productId}/");
+            $response = Http::withoutVerifying()->withHeaders(self::apiHeaders())
+                ->timeout(10)
+                ->get(self::productApiUrl($productId));
 
             if ($response->successful()) {
                 $data = $response->json();
@@ -110,47 +131,32 @@ class DigikalaPriceFetcher
 
     private static function tryWebApiMethod(string $productId, $logger = null): ?int
     {
-        $endpoints = [
-            "https://www.digikala.com/api/v1/product/{$productId}/",
-            "https://api.digikala.com/v2/product/{$productId}/",
-            "https://www.digikala.com/api/v2/product/{$productId}/",
-        ];
+        $endpoint = self::productApiUrl($productId);
 
-        foreach ($endpoints as $endpoint) {
-            try {
-                $response = Http::withoutVerifying()->withHeaders([
-                    'User-Agent' => 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
-                    'Accept' => 'application/json',
-                    'Accept-Language' => 'fa-IR,fa;q=0.9',
-                    'Referer' => 'https://www.digikala.com/',
-                ])->timeout(10)->get($endpoint);
+        try {
+            $response = Http::withoutVerifying()->withHeaders(self::apiHeaders())
+                ->timeout(10)
+                ->get($endpoint);
 
-                if ($response->successful()) {
-                    $data = $response->json();
-                    if (is_array($data)) {
-                        $price = self::priceFromApiPayload($data, $logger);
-                        if ($price) {
-                            return $price;
-                        }
-                    } else {
-                        if ($logger) {
-                            $logger->warning("Web API endpoint {$endpoint} returned non-array data");
-                        }
-                    }
-                } else {
-                    if ($logger) {
-                        $logger->warning("Web API endpoint {$endpoint} failed with status: {$response->status()}");
-                    }
+            if ($response->successful()) {
+                $data = $response->json();
+                if (is_array($data)) {
+                    return self::priceFromApiPayload($data, $logger);
                 }
-            } catch (FetcherOutOfStockException $e) {
-                throw $e;
-            } catch (\Exception $e) {
+
                 if ($logger) {
-                    $logger->warning("Web API endpoint {$endpoint} exception: {$e->getMessage()}");
+                    $logger->warning("Web API endpoint {$endpoint} returned non-array data");
                 }
-
-                // Continue to next endpoint
-                continue;
+            } else {
+                if ($logger) {
+                    $logger->warning("Web API endpoint {$endpoint} failed with status: {$response->status()}");
+                }
+            }
+        } catch (FetcherOutOfStockException $e) {
+            throw $e;
+        } catch (\Exception $e) {
+            if ($logger) {
+                $logger->warning("Web API endpoint {$endpoint} exception: {$e->getMessage()}");
             }
         }
 
@@ -181,6 +187,12 @@ class DigikalaPriceFetcher
                             throw new FetcherOutOfStockException;
                         }
 
+                        $defaultVariant = self::getNestedValue($jsonData, 'props.pageProps.product.default_variant')
+                            ?? self::getNestedValue($jsonData, 'props.pageProps.product.defaultVariant');
+                        if (is_array($defaultVariant) && $defaultVariant === []) {
+                            throw new FetcherOutOfStockException;
+                        }
+
                         // Try different paths in Next.js data structure
                         $paths = [
                             'props.pageProps.product.default_variant.price.selling_price',
@@ -190,9 +202,9 @@ class DigikalaPriceFetcher
                         ];
 
                         foreach ($paths as $path) {
-                            $value = self::getNestedValue($jsonData, $path);
-                            if ($value && is_numeric($value)) {
-                                return (int) $value;
+                            $toman = self::rialToToman(self::getNestedValue($jsonData, $path));
+                            if ($toman !== null) {
+                                return $toman;
                             }
                         }
                     }
@@ -210,8 +222,8 @@ class DigikalaPriceFetcher
                     return $minPrice;
                 }
 
-                // Method 3: Look for price in various JSON patterns
-                $patterns = [
+                // Method 3: Look for price in various JSON patterns (API values are in Rial)
+                $rialPatterns = [
                     '/"selling_price"\s*:\s*(\d+)/',
                     '/"sellingPrice"\s*:\s*(\d+)/',
                     '/"price"\s*:\s*(\d+)/',
@@ -220,20 +232,19 @@ class DigikalaPriceFetcher
                     '/price["\']?\s*[:=]\s*["\']?(\d{4,})/',
                 ];
 
-                foreach ($patterns as $pattern) {
+                foreach ($rialPatterns as $pattern) {
                     if (preg_match($pattern, $html, $matches)) {
-                        $price = (int) $matches[1];
-                        // Validate price is reasonable (between 1000 and 100000000)
-                        if ($price >= 1000 && $price <= 100000000) {
-                            return $price;
+                        $toman = self::rialToToman((int) $matches[1]);
+                        if ($toman !== null) {
+                            return $toman;
                         }
                     }
                 }
 
-                // Method 4: Look for price in data attributes
+                // Method 4: Look for price in data attributes (displayed Toman)
                 if (preg_match('/data-price=["\'](\d+)["\']/', $html, $matches)) {
                     $price = (int) $matches[1];
-                    if ($price >= 1000 && $price <= 100000000) {
+                    if (self::isValidToman($price)) {
                         return $price;
                     }
                 }
@@ -270,6 +281,16 @@ class DigikalaPriceFetcher
             throw new FetcherOutOfStockException;
         }
 
+        $defaultVariant = self::getNestedValue($data, 'data.product.default_variant')
+            ?? self::getNestedValue($data, 'product.default_variant');
+        if (is_array($defaultVariant) && $defaultVariant === []) {
+            if ($logger) {
+                $logger->info('Digikala product is out of stock');
+            }
+
+            throw new FetcherOutOfStockException;
+        }
+
         $paths = [
             'data.product.default_variant.price.selling_price',
             'data.product.price.selling_price',
@@ -299,7 +320,7 @@ class DigikalaPriceFetcher
         if (preg_match('/<span[^>]*data-testid=["\']price-no-discount["\'][^>]*>([^<]+)<\/span>/i', $html, $matches)) {
             $priceText = trim($matches[1]);
             $price = self::parsePersianPrice($priceText);
-            if ($price && $price >= 1000 && $price <= 100000000) {
+            if ($price && self::isValidToman($price)) {
                 $prices[] = $price;
                 if ($logger) {
                     $logger->info("Found main price: {$priceText} -> {$price}");
@@ -315,7 +336,7 @@ class DigikalaPriceFetcher
             foreach ($sellerMatches as $match) {
                 $priceText = trim($match[1]);
                 $price = self::parsePersianPrice($priceText);
-                if ($price && $price >= 1000 && $price <= 100000000) {
+                if ($price && self::isValidToman($price)) {
                     $prices[] = $price;
                     if ($logger) {
                         $logger->info("Found seller price: {$priceText} -> {$price}");
@@ -331,7 +352,7 @@ class DigikalaPriceFetcher
             foreach ($altMatches as $match) {
                 $priceText = trim($match[1]);
                 $price = self::parsePersianPrice($priceText);
-                if ($price && $price >= 1000 && $price <= 100000000 && ! in_array($price, $prices)) {
+                if ($price && self::isValidToman($price) && ! in_array($price, $prices)) {
                     $prices[] = $price;
                     if ($logger) {
                         $logger->info("Found alternative seller price: {$priceText} -> {$price}");
@@ -365,6 +386,22 @@ class DigikalaPriceFetcher
         }
 
         return null;
+    }
+
+    private static function rialToToman(mixed $rial): ?int
+    {
+        if (! is_numeric($rial) || (int) $rial <= 0) {
+            return null;
+        }
+
+        $toman = (int) ((int) $rial / 10);
+
+        return self::isValidToman($toman) ? $toman : null;
+    }
+
+    private static function isValidToman(int $price): bool
+    {
+        return $price >= self::MIN_TOMAN && $price <= self::MAX_TOMAN;
     }
 
     /**
