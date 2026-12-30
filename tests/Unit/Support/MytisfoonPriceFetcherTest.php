@@ -45,6 +45,35 @@ class MytisfoonPriceFetcherTest extends TestCase
         MytisfoonPriceFetcher::fetchPrice('https://mytisfoon.com/product/b760-ds3h-ax-ddr4/');
     }
 
+    public function test_woo_price_is_used_with_a_single_request(): void
+    {
+        Http::fake([
+            'mytisfoon.com/*' => Http::response('<meta name="twitter:data1" content="18,800,000&nbsp;تومان" />', 200),
+        ]);
+
+        $unit = null;
+        $price = MytisfoonPriceFetcher::fetchPrice('https://mytisfoon.com/product/green-gp600a-eco-d/', null, $unit);
+
+        $this->assertSame(18800000, $price);
+        $this->assertSame('toman', $unit);
+        Http::assertSentCount(1);
+    }
+
+    public function test_sold_out_product_listed_at_zero_throws(): void
+    {
+        Http::fake([
+            'mytisfoon.com/*' => Http::response(
+                '<meta name="twitter:data1" content="0&nbsp;تومان" />'
+                .'<div id="product-1" class="product type-product post-1 outofstock product-type-simple"></div>',
+                200
+            ),
+        ]);
+
+        $this->expectException(FetcherOutOfStockException::class);
+
+        MytisfoonPriceFetcher::fetchPrice('https://mytisfoon.com/product/cpu-intel-10100-tray/');
+    }
+
     private function inStockHtml(): string
     {
         return <<<'HTML'
