@@ -17,6 +17,7 @@ use App\Support\SelePriceFetcher;
 use App\Support\SetareganPriceFetcher;
 use App\Support\SnappShopPriceFetcher;
 use App\Support\TechnolifePriceFetcher;
+use App\Support\TechnosunPriceFetcher;
 use App\Support\WooPriceFetcher;
 use Flux\Flux;
 use Illuminate\Support\Collection;
@@ -44,6 +45,7 @@ class FetcherCard extends Component
         'SamanPcPriceFetcher' => SamanPcPriceFetcher::class,
         'FeyzComputerPriceFetcher' => FeyzComputerPriceFetcher::class,
         'EtechShopPriceFetcher' => EtechShopPriceFetcher::class,
+        'TechnosunPriceFetcher' => TechnosunPriceFetcher::class,
         'WooCommerce' => WooPriceFetcher::class,
     ];
 

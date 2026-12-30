@@ -3,6 +3,7 @@
 namespace Tests\Unit\Support;
 
 use App\Support\FetcherOutOfStockException;
+use App\Support\FetcherPriceCheck;
 use App\Support\HadishPriceFetcher;
 use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
@@ -21,6 +22,25 @@ class HadishPriceFetcherTest extends TestCase
 
         $this->assertSame(12500000, $price);
         $this->assertNotSame(8800000, $price);
+    }
+
+    public function test_price_is_accepted_as_toman_without_a_warehouse_receipt(): void
+    {
+        Http::fake([
+            'www.ehadish.com/*' => Http::response($this->inStockHtml(), 200),
+        ]);
+
+        $unit = null;
+        $price = HadishPriceFetcher::fetchPrice(
+            'https://www.ehadish.com/product/category-power-supply/30816-green-gp400a-eco-d/',
+            null,
+            $unit
+        );
+        $check = FetcherPriceCheck::evaluate($price, $unit, 'auto', 0);
+
+        $this->assertSame('toman', $unit);
+        $this->assertSame('قبول', $check['status']);
+        $this->assertSame(12500000, $check['toman']);
     }
 
     public function test_out_of_stock_product_does_not_use_similar_product_price(): void

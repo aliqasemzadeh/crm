@@ -10,8 +10,10 @@ class HadishPriceFetcher
 
     private const MAX_TOMAN = 1_000_000_000;
 
-    public static function fetchPrice(string $url, $logger = null): ?int
+    public static function fetchPrice(string $url, $logger = null, ?string &$unit = null): ?int
     {
+        $unit = null;
+
         if ($logger) {
             $logger->info("Fetching price from Hadish: {$url}");
         }
@@ -23,8 +25,9 @@ class HadishPriceFetcher
         $price = self::tryHtmlScraping($url, $logger);
 
         if ($price) {
+            $unit = 'toman';
             if ($logger) {
-                $logger->info("Price found via HTML scraping: {$price}");
+                $logger->info("Price found via HTML scraping: {$price} Toman");
             }
 
             return $price;

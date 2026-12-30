@@ -19,6 +19,7 @@ use App\Support\SelePriceFetcher;
 use App\Support\SetareganPriceFetcher;
 use App\Support\SnappShopPriceFetcher;
 use App\Support\TechnolifePriceFetcher;
+use App\Support\TechnosunPriceFetcher;
 use App\Support\WooPriceFetcher;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
@@ -40,6 +41,7 @@ class FetcherUpdater
         'SamanPcPriceFetcher' => SamanPcPriceFetcher::class,
         'FeyzComputerPriceFetcher' => FeyzComputerPriceFetcher::class,
         'EtechShopPriceFetcher' => EtechShopPriceFetcher::class,
+        'TechnosunPriceFetcher' => TechnosunPriceFetcher::class,
         'WooCommerce' => WooPriceFetcher::class,
     ];
 
@@ -55,7 +57,7 @@ class FetcherUpdater
                 throw new \RuntimeException('Unsupported fetcher: '.$fetcher->fetcher);
             }
             $logger = Log::channel('single');
-            $amount = in_array($class, [DigikalaPriceFetcher::class, WooPriceFetcher::class], true)
+            $amount = in_array($class, [DigikalaPriceFetcher::class, HadishPriceFetcher::class, WooPriceFetcher::class], true)
                 ? $class::fetchPrice($fetcher->link, $logger, $detected)
                 : $class::fetchPrice($fetcher->link, $logger);
             if ($amount === null) {

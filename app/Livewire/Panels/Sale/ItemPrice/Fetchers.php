@@ -11,6 +11,7 @@ use App\Support\DigikalaPriceFetcher;
 use App\Support\FetcherOutOfStockException;
 use App\Support\FetcherPriceCheck;
 use App\Support\FetcherReceiptPrice;
+use App\Support\HadishPriceFetcher;
 use App\Support\Money;
 use App\Support\WooPriceFetcher;
 use Flux\Flux;
@@ -175,7 +176,7 @@ class Fetchers extends Component
         $amount = null;
         $outOfStock = false;
         try {
-            if (in_array($class, [DigikalaPriceFetcher::class, WooPriceFetcher::class], true)) {
+            if (in_array($class, [DigikalaPriceFetcher::class, HadishPriceFetcher::class, WooPriceFetcher::class], true)) {
                 $amount = $class::fetchPrice($row->link, Log::channel('single'), $detected);
             } elseif ($class) {
                 $amount = $class::fetchPrice($row->link, Log::channel('single'));
