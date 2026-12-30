@@ -120,6 +120,8 @@ class Fetchers extends Component
     {
         $this->authorize('sales_item_fetchers');
         abort_unless($this->itemId, 404);
+        // Livewire does not trim input, and pasted links often carry a space.
+        $this->form->link = trim($this->form->link);
         $this->form->validate();
 
         $isNew = ! $this->editingId;

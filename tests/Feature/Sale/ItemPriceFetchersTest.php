@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Sale;
 
+use App\Livewire\Panels\Accounting\PriceNote\Fetchers as PriceNoteFetchers;
 use App\Livewire\Panels\Sale\ItemPrice\FetcherCard;
 use App\Livewire\Panels\Sale\ItemPrice\Fetchers;
 use App\Models\Accounting\PriceNote\ItemPriceFetcher;
@@ -114,6 +115,37 @@ class ItemPriceFetchersTest extends TestCase
             ->assertHasErrors('form.link');
 
         $this->assertSame(0, ItemPriceFetcher::query()->count());
+    }
+
+    public function test_sale_form_accepts_a_pasted_link_with_spaces_around_it(): void
+    {
+        $this->manage(10049)
+            ->call('create')
+            ->set('form.fetcher', 'MytisfoonPriceFetcher')
+            ->set('form.link', ' https://mytisfoon.com/product/kingmax-zeus-3200mhz-ddr4-8g/ ')
+            ->call('save')
+            ->assertHasNoErrors();
+
+        $this->assertSame(
+            'https://mytisfoon.com/product/kingmax-zeus-3200mhz-ddr4-8g/',
+            ItemPriceFetcher::query()->sole()->link
+        );
+    }
+
+    public function test_price_note_form_accepts_a_pasted_link_with_spaces_around_it(): void
+    {
+        Livewire::actingAs($this->user)
+            ->test(PriceNoteFetchers::class)
+            ->set('itemId', 10049)
+            ->set('fetcher', 'MytisfoonPriceFetcher')
+            ->set('link', ' https://mytisfoon.com/product/kingmax-zeus-3200mhz-ddr4-8g/?utm_source=Torob ')
+            ->call('add')
+            ->assertHasNoErrors();
+
+        $this->assertSame(
+            'https://mytisfoon.com/product/kingmax-zeus-3200mhz-ddr4-8g/?utm_source=Torob',
+            ItemPriceFetcher::query()->sole()->link
+        );
     }
 
     public function test_fetcher_of_another_item_cannot_be_edited(): void

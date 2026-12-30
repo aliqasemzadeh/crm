@@ -84,6 +84,9 @@ class Fetchers extends Component
 
     public function add()
     {
+        // Livewire does not trim input, and pasted links often carry a space.
+        $this->link = trim((string) $this->link);
+
         $this->validate([
             'fetcher' => 'required',
             'link' => 'required|url',
