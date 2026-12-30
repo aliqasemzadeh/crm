@@ -2,27 +2,20 @@
 
 namespace App\Livewire\Panels\Sale\ItemPrice;
 
+use App\Livewire\Forms\Sale\ItemPriceFetcherForm;
 use App\Models\Accounting\PriceNote\ItemPriceFetcher;
 use App\Models\Sepidar\INV\Item;
 use App\Services\PriceFetcher\FetcherUpdater;
 use App\Services\Sale\SaleItemPriceStockSnapshot;
 use App\Support\DigikalaPriceFetcher;
-use App\Support\FafaitPriceFetcher;
-use App\Support\FaterPriceFetcher;
 use App\Support\FetcherOutOfStockException;
 use App\Support\FetcherPriceCheck;
 use App\Support\FetcherReceiptPrice;
-use App\Support\HadishPriceFetcher;
-use App\Support\MarkaziPriceFetcher;
 use App\Support\Money;
-use App\Support\SetareganPriceFetcher;
-use App\Support\SnappShopPriceFetcher;
-use App\Support\TechnolifePriceFetcher;
 use App\Support\WooPriceFetcher;
 use Flux\Flux;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
-use Illuminate\Validation\Rule;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Locked;
 use Livewire\Attributes\On;
@@ -30,32 +23,16 @@ use Livewire\Component;
 
 class Fetchers extends Component
 {
+    public ItemPriceFetcherForm $form;
+
     #[Locked]
     public $itemId;
 
     #[Locked]
     public ?int $editingId = null;
 
-    public $floor = 0;
-
-    public string $unit = 'auto';
-
-    public $fetcher;
-
-    public $link;
-
     #[Locked]
-    public array $supportedFetchers = [
-        'DigikalaPriceFetcher' => DigikalaPriceFetcher::class,
-        'FafaitPriceFetcher' => FafaitPriceFetcher::class,
-        'FaterPriceFetcher' => FaterPriceFetcher::class,
-        'MarkaziPriceFetcher' => MarkaziPriceFetcher::class,
-        'SetareganPriceFetcher' => SetareganPriceFetcher::class,
-        'HadishPriceFetcher' => HadishPriceFetcher::class,
-        'TechnolifePriceFetcher' => TechnolifePriceFetcher::class,
-        'SnappShopPriceFetcher' => SnappShopPriceFetcher::class,
-        'WooCommerce' => WooPriceFetcher::class,
-    ];
+    public array $supportedFetchers = FetcherUpdater::SUPPORTED_FETCHERS;
 
     #[On('panels.sale.item-price.fetchers.assign-data')]
     public function assignData($id)
@@ -65,7 +42,7 @@ class Fetchers extends Component
         $this->itemId = $id;
         $this->resetForm();
         unset($this->fetchers, $this->item);
-        $this->js('$flux.modal(\'panels.sale.item-price.fetchers.modal\').show()');
+        Flux::modal('panels.sale.item-price.fetchers.modal')->show();
     }
 
     #[On('panels.sale.item-price.items.refresh')]
@@ -108,7 +85,8 @@ class Fetchers extends Component
 
     public function resetForm(): void
     {
-        $this->reset(['editingId', 'fetcher', 'link', 'unit', 'floor']);
+        $this->editingId = null;
+        $this->form->resetDefaults();
         $this->resetValidation();
     }
 
@@ -119,51 +97,63 @@ class Fetchers extends Component
         return ItemPriceFetcher::where('item_id', $this->itemId)->findOrFail($id);
     }
 
+    public function create(): void
+    {
+        $this->authorize('sales_item_fetchers');
+        abort_unless($this->itemId, 404);
+
+        $this->resetForm();
+        Flux::modal('panels.sale.item-price.fetchers.form.modal')->show();
+    }
+
     public function edit(int $id): void
     {
         $row = $this->assignment($id);
         $this->editingId = $id;
-        $this->fetcher = $row->fetcher;
-        $this->link = $row->link;
-        $this->unit = $row->output_unit;
-        $this->floor = $row->floorRial();
+        $this->form->fetcher = (string) $row->fetcher;
+        $this->form->link = (string) $row->link;
+        $this->form->unit = $row->output_unit ?: 'auto';
+        $this->form->floor = $row->floorRial();
+        $this->resetValidation();
+        Flux::modal('panels.sale.item-price.fetchers.form.modal')->show();
     }
 
-    public function add()
+    public function save(): void
     {
         $this->authorize('sales_item_fetchers');
         abort_unless($this->itemId, 404);
-        $this->validate([
-            'fetcher' => ['required', Rule::in(array_keys($this->supportedFetchers))],
-            'link' => 'required|url:http,https|max:2048',
-            'unit' => 'required|in:auto,rial,toman',
-            'floor' => 'required|integer|min:0|max:99999999999999',
-        ]);
+        $this->form->validate();
 
         $isNew = ! $this->editingId;
-        if ($isNew && $this->unit === 'auto') {
-            $this->unit = ItemPriceFetcher::inheritedOutputUnit($this->fetcher, $this->link);
+        if ($isNew && $this->form->unit === 'auto') {
+            $this->form->unit = ItemPriceFetcher::inheritedOutputUnit($this->form->fetcher, $this->form->link);
         }
 
         $row = $this->editingId ? $this->assignment($this->editingId) : new ItemPriceFetcher;
         $row->fill([
-            'output_unit' => $this->unit,
-            'floor_toman' => (int) round(Money::rialToToman($this->floor)),
-            'last_test' => null,
+            'output_unit' => $this->form->unit,
+            'floor_toman' => (int) round(Money::rialToToman($this->form->floorRial())),
             'item_id' => $this->itemId,
-            'fetcher' => $this->fetcher,
-            'link' => $this->link,
+            'fetcher' => $this->form->fetcher,
+            'link' => $this->form->link,
         ]);
 
         if ($row->isDirty(['fetcher', 'link'])) {
             $row->price = null;
             $row->message = null;
+            $row->last_test = null;
         }
+
         $row->save();
-        $count = app(FetcherUpdater::class)->applyUnitToSameSource($row, $this->unit);
+        $count = app(FetcherUpdater::class)->applyUnitToSameSource($row, $this->form->unit);
         $this->bustFetchersCache();
         $this->resetForm();
-        Flux::toast(__('app.fetcher_unit_saved', ['count' => $count]));
+        Flux::modal('panels.sale.item-price.fetchers.form.modal')->close();
+        Flux::toast(
+            $count > 1
+                ? __('app.fetcher_unit_saved', ['count' => $count])
+                : __('app.saved_successfully', ['name' => __('app.fetcher')])
+        );
     }
 
     public function delete($id)
@@ -171,6 +161,7 @@ class Fetchers extends Component
         $this->assignment($id)->delete();
         if ($this->editingId === (int) $id) {
             $this->resetForm();
+            Flux::modal('panels.sale.item-price.fetchers.form.modal')->close();
         }
         $this->bustFetchersCache();
         Flux::toast(__('app.deleted_successfully', ['name' => __('app.fetcher')]));

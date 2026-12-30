@@ -5,10 +5,15 @@ namespace App\Livewire\Panels\Accounting\PriceNote;
 use App\Models\Accounting\PriceNote\ItemPriceFetcher;
 use App\Services\PriceFetcher\FetcherUpdater;
 use App\Support\DigikalaPriceFetcher;
+use App\Support\EtechShopPriceFetcher;
 use App\Support\FafaitPriceFetcher;
 use App\Support\FaterPriceFetcher;
+use App\Support\FeyzComputerPriceFetcher;
 use App\Support\HadishPriceFetcher;
 use App\Support\MarkaziPriceFetcher;
+use App\Support\MytisfoonPriceFetcher;
+use App\Support\SamanPcPriceFetcher;
+use App\Support\SelePriceFetcher;
 use App\Support\SetareganPriceFetcher;
 use App\Support\SnappShopPriceFetcher;
 use App\Support\TechnolifePriceFetcher;
@@ -34,6 +39,11 @@ class FetcherCard extends Component
         'HadishPriceFetcher' => HadishPriceFetcher::class,
         'TechnolifePriceFetcher' => TechnolifePriceFetcher::class,
         'SnappShopPriceFetcher' => SnappShopPriceFetcher::class,
+        'SelePriceFetcher' => SelePriceFetcher::class,
+        'MytisfoonPriceFetcher' => MytisfoonPriceFetcher::class,
+        'SamanPcPriceFetcher' => SamanPcPriceFetcher::class,
+        'FeyzComputerPriceFetcher' => FeyzComputerPriceFetcher::class,
+        'EtechShopPriceFetcher' => EtechShopPriceFetcher::class,
         'WooCommerce' => WooPriceFetcher::class,
     ];
 

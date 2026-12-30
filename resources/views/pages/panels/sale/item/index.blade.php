@@ -258,7 +258,7 @@ new #[Layout('layouts.panels.sale')] class extends Component
     #[On('panels.sale.item-price.items.refresh')]
     public function refreshAfterSiteCodeUpdate(): void
     {
-        unset($this->items, $this->stats);
+        unset($this->items, $this->stats, $this->pageFetchers);
     }
 
     /**
@@ -416,7 +416,9 @@ new #[Layout('layouts.panels.sale')] class extends Component
     public function pageFetchers(): Collection
     {
         $this->authorize('sales_item_fetchers');
-        return ItemPriceFetcher::whereIn('item_id', $this->items->getCollection()->modelKeys())->get()->groupBy('item_id');
+        return ItemPriceFetcher::whereIn('item_id', $this->items->getCollection()->modelKeys())
+            ->get()
+            ->groupBy(fn (ItemPriceFetcher $fetcher) => (int) $fetcher->item_id);
     }
 
     #[Computed]
@@ -595,7 +597,7 @@ new #[Layout('layouts.panels.sale')] class extends Component
                 <flux:table.column class="w-1 whitespace-nowrap">{{ __('app.options') }}</flux:table.column>
                 <flux:table.column sortable :sorted="$sortBy === 'Code'" :direction="$sortDirection" wire:click="sort('Code')">{{ __('app.code') }}</flux:table.column>
                 <flux:table.column sortable :sorted="$sortBy === 'Title'" :direction="$sortDirection" wire:click="sort('Title')">{{ __('app.title') }}</flux:table.column>
-                @if ($fetcherPage) @can('sales_item_fetchers') <flux:table.column>وضعیت دریافت‌کننده‌ها</flux:table.column> @endcan @endif
+                @if ($fetcherPage) @can('sales_item_fetchers') <flux:table.column>{{ __('app.sales_item_fetchers_status') }}</flux:table.column> @endcan @endif
                 <flux:table.column>{{ __('app.irancode') }}</flux:table.column>
                 <flux:table.column>{{ __('app.grouping') }}</flux:table.column>
                 @can('sales_item_stock_summary')
@@ -670,11 +672,11 @@ new #[Layout('layouts.panels.sale')] class extends Component
                         @if ($fetcherPage)
                             @can('sales_item_fetchers')
                                 <flux:table.cell>
-                                    @forelse ($this->pageFetchers->get($item->ItemID, []) as $assignment)
-                                        <div>{{ $assignment->fetcher }} · {{ $assignment->base_domain ?: '—' }} · {{ $assignment->crmPriceRial() !== null ? number_format($assignment->crmPriceRial()).' '.__('app.rial') : '—' }} · {{ $assignment->last_test['status'] ?? __('app.fetcher_not_tested') }}</div>
+                                    @forelse ($this->pageFetchers->get((int) $item->ItemID, []) as $assignment)
+                                        <div wire:key="item-page-fetcher-{{ $assignment->id }}-{{ $assignment->updated_at?->timestamp }}">{{ $assignment->fetcher }} · {{ $assignment->base_domain ?: '—' }} · {{ $assignment->crmPriceRial() !== null ? number_format($assignment->crmPriceRial()).' '.__('app.rial') : '—' }} · {{ $assignment->last_test['status'] ?? __('app.fetcher_not_tested') }}</div>
                                         <x-sale.fetcher.status :fetcher="$assignment" />
                                     @empty
-                                        بدون دریافت‌کننده
+                                        {{ __('app.sales_item_without_fetcher') }}
                                     @endforelse
                                 </flux:table.cell>
                             @endcan

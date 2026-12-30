@@ -4,11 +4,13 @@ namespace App\Livewire\Panels\Sale\ItemPrice;
 
 use App\Models\Accounting\PriceNote\ItemPriceFetcher;
 use App\Services\PriceFetcher\FetcherUpdater;
+use App\Services\Sale\SaleItemPriceStockSnapshot;
 use Flux\Flux;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Lazy;
+use Livewire\Attributes\On;
 use Livewire\Component;
 
 #[Lazy]
@@ -49,17 +51,30 @@ class FetcherCard extends Component
         return $value->every(fn ($item) => $item instanceof ItemPriceFetcher);
     }
 
-    protected function bustFetchersCache(): void
+    #[On('panels.sale.item-price.items.refresh')]
+    public function refreshFetchers(): void
+    {
+        $this->bustFetchersCache();
+    }
+
+    protected function bustFetchersCache(bool $notify = false): void
     {
         Cache::forget('item-fetchers-'.$this->itemId);
         unset($this->fetchers);
+
+        if ($notify) {
+            app(SaleItemPriceStockSnapshot::class)->forgetFetcherItemIds();
+            $this->dispatch('panels.sale.item-price.items.refresh');
+        }
     }
 
     public function run($id)
     {
         $this->authorize('sales_item_fetchers');
 
-        $itemFetcher = ItemPriceFetcher::find($id);
+        $itemFetcher = ItemPriceFetcher::query()
+            ->where('item_id', $this->itemId)
+            ->find($id);
 
         if (! $itemFetcher) {
             return;
@@ -74,13 +89,18 @@ class FetcherCard extends Component
             variant: $success ? 'success' : 'danger'
         );
 
-        $this->bustFetchersCache();
+        $this->bustFetchersCache(true);
     }
 
     public function delete($id)
     {
-        ItemPriceFetcher::find($id)?->delete();
-        $this->bustFetchersCache();
+        $this->authorize('sales_item_fetchers');
+
+        ItemPriceFetcher::query()
+            ->where('item_id', $this->itemId)
+            ->find($id)
+            ?->delete();
+        $this->bustFetchersCache(true);
         Flux::toast(__('app.deleted_successfully', ['name' => __('app.fetcher')]));
     }
 
