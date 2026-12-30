@@ -8,8 +8,10 @@ namespace App\Support;
  */
 class TechnosunPriceFetcher
 {
-    public static function fetchPrice(string $url, $logger = null): ?int
+    public static function fetchPrice(string $url, $logger = null, ?string &$unit = null): ?int
     {
+        $unit = 'toman';
+
         return WooShopHtmlPrice::fetch($url, 'https://technosun.ir/', 'Technosun', $logger);
     }
 }

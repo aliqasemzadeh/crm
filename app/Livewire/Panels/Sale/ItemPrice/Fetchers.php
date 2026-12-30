@@ -7,13 +7,10 @@ use App\Models\Accounting\PriceNote\ItemPriceFetcher;
 use App\Models\Sepidar\INV\Item;
 use App\Services\PriceFetcher\FetcherUpdater;
 use App\Services\Sale\SaleItemPriceStockSnapshot;
-use App\Support\DigikalaPriceFetcher;
 use App\Support\FetcherOutOfStockException;
 use App\Support\FetcherPriceCheck;
 use App\Support\FetcherReceiptPrice;
-use App\Support\HadishPriceFetcher;
 use App\Support\Money;
-use App\Support\WooPriceFetcher;
 use Flux\Flux;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
@@ -176,10 +173,8 @@ class Fetchers extends Component
         $amount = null;
         $outOfStock = false;
         try {
-            if (in_array($class, [DigikalaPriceFetcher::class, HadishPriceFetcher::class, WooPriceFetcher::class], true)) {
+            if ($class) {
                 $amount = $class::fetchPrice($row->link, Log::channel('single'), $detected);
-            } elseif ($class) {
-                $amount = $class::fetchPrice($row->link, Log::channel('single'));
             }
         } catch (FetcherOutOfStockException) {
             $outOfStock = true;

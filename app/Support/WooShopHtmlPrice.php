@@ -291,18 +291,24 @@ final class WooShopHtmlPrice
      */
     private static function variations(string $html): array
     {
-        if (! preg_match('/data-product_variations=(["\'])(.*?)\1/s', $html, $matches)) {
+        if (! preg_match_all('/(?:data-product_id=["\'](\d+)["\']\s+)?data-product_variations=(["\'])(.*?)\2/s', $html, $forms, PREG_SET_ORDER)) {
             return [];
         }
 
-        $decoded = html_entity_decode($matches[2], ENT_QUOTES | ENT_HTML5, 'UTF-8');
-        $variations = json_decode($decoded, true);
+        $mainProductId = preg_match('/<body\b[^>]*\bpostid-(\d+)\b/i', $html, $body) ? $body[1] : null;
 
-        if (! is_array($variations)) {
-            return [];
+        foreach ($forms as $form) {
+            // Related product cards can carry their own variation form.
+            if ($mainProductId !== null && $form[1] !== '' && $form[1] !== $mainProductId) {
+                continue;
+            }
+
+            $variations = json_decode(html_entity_decode($form[3], ENT_QUOTES | ENT_HTML5, 'UTF-8'), true);
+
+            return is_array($variations) ? array_values(array_filter($variations, 'is_array')) : [];
         }
 
-        return array_values(array_filter($variations, 'is_array'));
+        return [];
     }
 
     /**

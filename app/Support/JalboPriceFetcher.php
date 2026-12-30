@@ -14,8 +14,10 @@ class JalboPriceFetcher
 
     private const MAX_TOMAN = 2_000_000_000;
 
-    public static function fetchPrice(string $url, $logger = null): ?int
+    public static function fetchPrice(string $url, $logger = null, ?string &$unit = null): ?int
     {
+        $unit = 'toman';
+
         $logger?->info("Fetching price from jalbo.net: {$url}");
 
         try {

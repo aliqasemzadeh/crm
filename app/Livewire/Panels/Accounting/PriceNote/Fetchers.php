@@ -14,6 +14,7 @@ use App\Support\JalboPriceFetcher;
 use App\Support\MarkaziPriceFetcher;
 use App\Support\MytisfoonPriceFetcher;
 use App\Support\PcKosarPriceFetcher;
+use App\Support\PskMarketPriceFetcher;
 use App\Support\SamanPcPriceFetcher;
 use App\Support\SelePriceFetcher;
 use App\Support\SetareganPriceFetcher;
@@ -52,6 +53,7 @@ class Fetchers extends Component
         'TechnosunPriceFetcher' => TechnosunPriceFetcher::class,
         'JalboPriceFetcher' => JalboPriceFetcher::class,
         'PcKosarPriceFetcher' => PcKosarPriceFetcher::class,
+        'PskMarketPriceFetcher' => PskMarketPriceFetcher::class,
         'WooCommerce' => WooPriceFetcher::class,
     ];
 

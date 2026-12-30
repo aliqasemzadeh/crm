@@ -16,6 +16,7 @@ use App\Support\JalboPriceFetcher;
 use App\Support\MarkaziPriceFetcher;
 use App\Support\MytisfoonPriceFetcher;
 use App\Support\PcKosarPriceFetcher;
+use App\Support\PskMarketPriceFetcher;
 use App\Support\SamanPcPriceFetcher;
 use App\Support\SelePriceFetcher;
 use App\Support\SetareganPriceFetcher;
@@ -46,6 +47,7 @@ class FetcherUpdater
         'TechnosunPriceFetcher' => TechnosunPriceFetcher::class,
         'JalboPriceFetcher' => JalboPriceFetcher::class,
         'PcKosarPriceFetcher' => PcKosarPriceFetcher::class,
+        'PskMarketPriceFetcher' => PskMarketPriceFetcher::class,
         'WooCommerce' => WooPriceFetcher::class,
     ];
 
@@ -61,9 +63,8 @@ class FetcherUpdater
                 throw new \RuntimeException('Unsupported fetcher: '.$fetcher->fetcher);
             }
             $logger = Log::channel('single');
-            $amount = in_array($class, [DigikalaPriceFetcher::class, HadishPriceFetcher::class, WooPriceFetcher::class], true)
-                ? $class::fetchPrice($fetcher->link, $logger, $detected)
-                : $class::fetchPrice($fetcher->link, $logger);
+            // Fetchers that do not report a unit ignore the third argument and leave it null.
+            $amount = $class::fetchPrice($fetcher->link, $logger, $detected);
             if ($amount === null) {
                 throw new \RuntimeException('Could not fetch price');
             }
