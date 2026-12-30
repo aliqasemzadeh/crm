@@ -12,8 +12,10 @@ use App\Support\FetcherPriceCheck;
 use App\Support\FetcherReceiptPrice;
 use App\Support\FeyzComputerPriceFetcher;
 use App\Support\HadishPriceFetcher;
+use App\Support\JalboPriceFetcher;
 use App\Support\MarkaziPriceFetcher;
 use App\Support\MytisfoonPriceFetcher;
+use App\Support\PcKosarPriceFetcher;
 use App\Support\SamanPcPriceFetcher;
 use App\Support\SelePriceFetcher;
 use App\Support\SetareganPriceFetcher;
@@ -42,6 +44,8 @@ class FetcherUpdater
         'FeyzComputerPriceFetcher' => FeyzComputerPriceFetcher::class,
         'EtechShopPriceFetcher' => EtechShopPriceFetcher::class,
         'TechnosunPriceFetcher' => TechnosunPriceFetcher::class,
+        'JalboPriceFetcher' => JalboPriceFetcher::class,
+        'PcKosarPriceFetcher' => PcKosarPriceFetcher::class,
         'WooCommerce' => WooPriceFetcher::class,
     ];
 
