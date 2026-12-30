@@ -53,7 +53,7 @@ class FafaitPriceFetcher
 
             if ($response->successful()) {
                 $html = $response->body();
-                if (self::isOutOfStock($html)) {
+                if (self::isOutOfStock($html, $url)) {
                     if ($logger) {
                         $logger->info('Fafait product is out of stock');
                     }
@@ -89,32 +89,157 @@ class FafaitPriceFetcher
         return null;
     }
 
-    private static function isOutOfStock(string $html): bool
+    private static function isOutOfStock(string $html, string $url): bool
     {
-        $availability = strtolower((string) (self::metaContent($html, 'product:availability') ?? self::metaContent($html, 'availability') ?? ''));
-        if ($availability !== '' && (str_contains($availability, 'out of stock') || str_contains($availability, 'outofstock'))) {
-            return true;
+        $sku = self::skuFromUrl($url);
+
+        $variantAvailability = self::availabilityFromMatchingVariant($html, $sku);
+        if ($variantAvailability !== null) {
+            return $variantAvailability;
         }
 
-        if (preg_match_all('/<script[^>]*type=["\']application\/ld\+json["\'][^>]*>(.+?)<\/script>/s', $html, $scriptMatches)) {
-            foreach ($scriptMatches[1] as $scriptContent) {
-                $jsonData = json_decode($scriptContent, true);
-                if (! is_array($jsonData)) {
-                    continue;
-                }
+        $productAvailability = self::availabilityFromJsonLdProduct($html);
+        if ($productAvailability !== null) {
+            return $productAvailability;
+        }
 
-                foreach (self::productNodes($jsonData) as $product) {
-                    $offers = $product['offers'] ?? null;
-                    $offer = is_array($offers) && array_is_list($offers) ? ($offers[0] ?? null) : $offers;
-                    $offerAvailability = is_array($offer) ? (string) ($offer['availability'] ?? '') : '';
-                    if (str_contains($offerAvailability, 'OutOfStock')) {
-                        return true;
-                    }
-                }
+        $metaAvailability = self::availabilityTextIsOutOfStock(self::metaContent($html, 'product:availability'));
+        if ($metaAvailability !== null) {
+            return $metaAvailability;
+        }
+
+        return self::availabilityTextIsOutOfStock(self::metaContent($html, 'availability')) === true;
+    }
+
+    private static function availabilityFromMatchingVariant(string $html, ?string $sku): ?bool
+    {
+        if ($sku === null || $sku === '') {
+            return null;
+        }
+
+        foreach (self::jsonLdProducts($html) as $product) {
+            $variant = self::matchingVariant($product, $sku);
+            if ($variant === null) {
+                continue;
+            }
+
+            $availability = self::availabilityFromOffer($variant['offers'] ?? null);
+            if ($availability !== null) {
+                return $availability;
             }
         }
 
-        return FetcherSourceAvailability::htmlIsOutOfStock($html);
+        return null;
+    }
+
+    private static function availabilityFromJsonLdProduct(string $html): ?bool
+    {
+        foreach (self::jsonLdProducts($html) as $product) {
+            $availability = self::availabilityFromOffer($product['offers'] ?? null);
+            if ($availability !== null) {
+                return $availability;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * @param  array<string, mixed>  $product
+     * @return array<string, mixed>|null
+     */
+    private static function matchingVariant(array $product, string $sku): ?array
+    {
+        $variants = $product['hasVariant'] ?? null;
+        if (! is_array($variants)) {
+            return null;
+        }
+
+        $prefix = null;
+
+        foreach ($variants as $variant) {
+            if (! is_array($variant)) {
+                continue;
+            }
+
+            $variantSku = isset($variant['sku']) ? (string) $variant['sku'] : '';
+            if ($variantSku === '') {
+                continue;
+            }
+
+            if ($variantSku === $sku) {
+                return $variant;
+            }
+
+            if ($prefix === null && (str_starts_with($variantSku, $sku) || str_starts_with($sku, $variantSku))) {
+                $prefix = $variant;
+            }
+        }
+
+        return $prefix;
+    }
+
+    private static function availabilityFromOffer(mixed $offers): ?bool
+    {
+        if (! is_array($offers)) {
+            return null;
+        }
+
+        if (array_is_list($offers)) {
+            foreach ($offers as $offer) {
+                $availability = self::availabilityFromOffer($offer);
+                if ($availability !== null) {
+                    return $availability;
+                }
+            }
+
+            return null;
+        }
+
+        $value = isset($offers['availability']) ? (string) $offers['availability'] : '';
+        if ($value === '') {
+            return null;
+        }
+
+        return str_contains($value, 'OutOfStock');
+    }
+
+    private static function availabilityTextIsOutOfStock(?string $availability): ?bool
+    {
+        if ($availability === null || trim($availability) === '') {
+            return null;
+        }
+
+        $normalized = strtolower($availability);
+
+        return str_contains($normalized, 'out of stock')
+            || str_contains($normalized, 'outofstock')
+            || str_contains($normalized, 'out_of_stock');
+    }
+
+    /**
+     * @return list<array<string, mixed>>
+     */
+    private static function jsonLdProducts(string $html): array
+    {
+        if (! preg_match_all('/<script[^>]*type=["\']application\/ld\+json["\'][^>]*>(.+?)<\/script>/s', $html, $scriptMatches)) {
+            return [];
+        }
+
+        $products = [];
+
+        foreach ($scriptMatches[1] as $scriptContent) {
+            $jsonData = json_decode($scriptContent, true);
+            if (! is_array($jsonData)) {
+                continue;
+            }
+
+            foreach (self::productNodes($jsonData) as $product) {
+                $products[] = $product;
+            }
+        }
+
+        return $products;
     }
 
     /**

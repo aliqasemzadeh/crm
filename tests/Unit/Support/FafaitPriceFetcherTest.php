@@ -89,12 +89,52 @@ class FafaitPriceFetcherTest extends TestCase
         $this->assertSame(67850000, $price);
     }
 
+    public function test_stale_outofstock_meta_does_not_hide_in_stock_price(): void
+    {
+        Http::fake([
+            'fafait.net/*' => Http::response($this->staleOutOfStockMetaHtml(), 200),
+        ]);
+
+        $price = FafaitPriceFetcher::fetchPrice(
+            'https://fafait.net/product/cpu/intel-core-i3-14100/?query=14100&sku=15150041242000112'
+        );
+
+        $this->assertSame(31900000, $price);
+    }
+
+    public function test_in_stock_sku_is_used_when_another_variant_is_out_of_stock(): void
+    {
+        Http::fake([
+            'fafait.net/*' => Http::response($this->mixedVariantHtml(), 200),
+        ]);
+
+        $price = FafaitPriceFetcher::fetchPrice(
+            'https://fafait.net/product/power/green-gp430a-eud/?sku=15150760353000115'
+        );
+
+        $this->assertSame(13470000, $price);
+    }
+
+    public function test_selected_out_of_stock_sku_throws(): void
+    {
+        Http::fake([
+            'fafait.net/*' => Http::response($this->mixedVariantHtml(), 200),
+        ]);
+
+        $this->expectException(FetcherOutOfStockException::class);
+
+        FafaitPriceFetcher::fetchPrice(
+            'https://fafait.net/product/power/green-gp430a-eud/?sku=14140760353000115'
+        );
+    }
+
     private function inStockHtml(): string
     {
         return <<<'HTML'
 <!DOCTYPE html>
 <html>
 <head>
+<meta name="availability" content="outofstock"/>
 <meta name="product_price" content="0"/>
 <meta name="product:price:amount" content="134700000"/>
 <meta name="product:price:currency" content="IRR"/>
@@ -108,7 +148,7 @@ class FafaitPriceFetcherTest extends TestCase
 <span class="price">۶۷٬۸۵۰٬۰۰۰ ت</span>
 <span class="price">۵۶٬۵۰۰٬۰۰۰ ت</span>
 </div>
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"Product","name":"GP430A-EUD","offers":{"@type":"Offer","priceCurrency":"IRR","price":134700000,"availability":"https://schema.org/InStock"},"hasVariant":[{"@type":"Product","sku":"15150760353000115","offers":{"@type":"Offer","priceCurrency":"IRR","price":134700000}},{"@type":"Product","sku":"14140760353000115","offers":{"@type":"Offer","priceCurrency":"IRR","price":0}}]}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"Product","name":"GP430A-EUD","offers":{"@type":"Offer","priceCurrency":"IRR","price":134700000,"availability":"https://schema.org/InStock"},"hasVariant":[{"@type":"Product","sku":"15150760353000115","offers":{"@type":"Offer","priceCurrency":"IRR","price":134700000,"availability":"https://schema.org/InStock"}},{"@type":"Product","sku":"14140760353000115","offers":{"@type":"Offer","priceCurrency":"IRR","price":0,"availability":"https://schema.org/OutOfStock"}}]}</script>
 </body>
 </html>
 HTML;
@@ -191,6 +231,51 @@ HTML;
 <div id="pageProduct">
 <div class="price">۶۷٬۸۵۰٬۰۰۰ ت</div>
 </div>
+</body>
+</html>
+HTML;
+    }
+
+    private function staleOutOfStockMetaHtml(): string
+    {
+        return <<<'HTML'
+<!DOCTYPE html>
+<html>
+<head>
+<meta name="availability" content="outofstock"/>
+<meta name="product_price" content="0"/>
+<meta name="product_old_price" content="0"/>
+<meta name="product:price:amount" content="319000000"/>
+<meta name="product:price:currency" content="IRR"/>
+<meta name="product:availability" content="in stock"/>
+</head>
+<body>
+<div id="pageProduct">
+<div class="price"><div class="font-bold text-4">۳۱٬۹۰۰٬۰۰۰ ت</div></div>
+</div>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"Product","name":"Intel Core i3 14100","offers":{"@type":"Offer","priceCurrency":"IRR","price":319000000,"availability":"https://schema.org/InStock"},"hasVariant":[{"@type":"Product","sku":"15150041242000112","offers":{"@type":"Offer","priceCurrency":"IRR","price":319000000,"availability":"https://schema.org/InStock"}}]}</script>
+</body>
+</html>
+HTML;
+    }
+
+    private function mixedVariantHtml(): string
+    {
+        return <<<'HTML'
+<!DOCTYPE html>
+<html>
+<head>
+<meta name="availability" content="outofstock"/>
+<meta name="product_price" content="0"/>
+<meta name="product:price:amount" content="134700000"/>
+<meta name="product:price:currency" content="IRR"/>
+<meta name="product:availability" content="in stock"/>
+</head>
+<body>
+<div id="pageProduct">
+<div class="price"><div class="font-bold text-4">۱۳٬۴۷۰٬۰۰۰ ت</div></div>
+</div>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"Product","name":"GP430A-EUD","offers":{"@type":"Offer","priceCurrency":"IRR","price":134700000,"availability":"https://schema.org/InStock"},"hasVariant":[{"@type":"Product","sku":"15150760353000115","offers":{"@type":"Offer","priceCurrency":"IRR","price":134700000,"availability":"https://schema.org/InStock"}},{"@type":"Product","sku":"14140760353000115","offers":{"@type":"Offer","priceCurrency":"IRR","price":134700000,"availability":"https://schema.org/OutOfStock"}}]}</script>
 </body>
 </html>
 HTML;
